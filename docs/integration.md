@@ -112,6 +112,8 @@ UpdatesPage(updates, name = "login/signin", host = host)
 
 `start()` 必须先于页面挂载：回滚是「发一个新版本」，要靠检查才送得到。新版本下次启动生效；下发的页面出错时当场换回内置包。各接口见 [native-api.md](./native-api.md)，`Updates` 见 [updates.md](./updates.md) §4。
 
+页面放在哪有三种用法：导航栈里的整页、底部弹层、嵌进宿主界面的一块区域（tab 内容区）。怎么选、各自要接什么线，见 [page-hosting.md](./page-hosting.md)。
+
 ### 2.4 两个宿主测试
 
 写成能在 JVM 上跑的宿主测试，照 `sample/shared` 里的 `HostSnapshotTest` 与 `EmbeddedPackageTest`：

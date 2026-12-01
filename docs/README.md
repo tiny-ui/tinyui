@@ -127,6 +127,7 @@ app.tinyui.bundle       发包（updates.md）：Bundle、BuildManifest，以及
 |---|---|---|
 | [build-chain.md](./build-chain.md) | 构建链：TSX → ESM 模块字节码，esbuild 选型，字节码由 CLI 经 `qjsc-kmp` 生成；§7 错误上报与 source map 回映射 | 已完成（2026-09-16；§7 2026-09-17） |
 | [app-model.md](./app-model.md) | 应用模型：路由、生命周期、跨页状态在 Kotlin；页面之间经 Kotlin 中转的四种通信 | 已对齐（2026-09-16），API 面归 C 组 |
+| [page-hosting.md](./page-hosting.md) | 页面的三种用法：整页、弹层、嵌入；各自什么时候用、宿主与页面各做什么；嵌入（tab 内容区等）的约定 | 已对齐（2026-12-01） |
 | [js-runtime.html](./js-runtime.html) | **JS 层总览**：七样运行时对象、四个时期、响应式闭环、一个页面的一生、规则表。先读这份（浏览器打开） | 已定（2026-09-16） |
 | [runtime-api.md](./runtime-api.md) | `tinyui-core` v1 的 API 定义、页面模块契约、桥入口 | 已定（2026-09-16） |
 | [jsx-transform.md](./jsx-transform.md) | CLI 的 JSX 变换：thunk 包裹规则、编译期报错、source map | 已定（2026-09-16） |

@@ -15,7 +15,7 @@ JS 侧不存在长生命周期的"应用对象"：没有 `app.tsx`、没有 `onL
 | 应用生命周期 | 宿主事件 | 前后台、内存警告、主题经 K5 `__emit(topic)` 投给每个订阅了的活页面；语言与登录会话是框架标准接口，各有固定 topic（native-api.md §8、§9）；`TinyUIPage` 跟随 Lifecycle 的 START / STOP 发 K1 `__visible`（前后台切换、被其他页面覆盖都算）。页面只有挂载、卸载、可见性三个钩子 |
 | 跨页状态 | 框架的 App 级内存 store（`TinyUIHost.store`） | 见第 3 节；登录会话见第 3.1 节 |
 
-**TinyUI 页从宿主看只是一个 Composable**，导航栈里可以混放原生页与 TinyUI 页。v1 不内置路由器：库提供页面 Composable 与 `Navigator` 接口，宿主用自己的导航框架实现，JS 的 `navigation.*` 委托给它（sample 是标签页结构、没有返回栈，它的 `Navigator` 只打日志；带返回栈的写法见 native-api.md §3）。
+**TinyUI 页从宿主看只是一个 Composable**，导航栈里可以混放原生页与 TinyUI 页。v1 不内置路由器：库提供页面 Composable 与 `Navigator` 接口，宿主用自己的导航框架实现，JS 的 `navigation.*` 委托给它（sample 是标签页结构、没有返回栈，它的 `Navigator` 只打日志；带返回栈的写法见 native-api.md §3）。页面放进导航栈（整页、弹层）与嵌进宿主界面的一块区域（tab 内容区）各要做什么，见 [page-hosting.md](./page-hosting.md)。
 
 ## 3. 页面之间怎么通信
 
