@@ -22,6 +22,8 @@ import app.tinyui.components.impl.RowComponent
 import app.tinyui.components.impl.SectionHeaderComponent
 import app.tinyui.components.impl.SelectComponent
 import app.tinyui.components.impl.SpacerComponent
+import app.tinyui.components.impl.TabComponent
+import app.tinyui.components.impl.TabPagerComponent
 import app.tinyui.components.impl.TabsComponent
 import app.tinyui.components.impl.TextComponent
 import app.tinyui.components.impl.TextFieldComponent
@@ -57,4 +59,6 @@ fun ComponentRegistry.registerBuiltins(): ComponentRegistry = apply {
     register(BuiltinSchemas.SectionHeader) { scope -> SectionHeaderComponent(scope) }
     register(BuiltinSchemas.IndexBar) { scope -> IndexBarComponent(scope) }
     register(BuiltinSchemas.Divider) { scope -> DividerComponent(scope) }
+    register(BuiltinSchemas.TabPager) { scope -> TabPagerComponent(scope) }
+    register(BuiltinSchemas.Tab) { scope -> TabComponent(scope) }
 }

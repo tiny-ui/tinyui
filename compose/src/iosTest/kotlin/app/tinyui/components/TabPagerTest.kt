@@ -1,0 +1,209 @@
+package app.tinyui.components
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * `TabPager` owns which tab is showing: a tap, a swipe and the `select` command all move it, and the page hears
+ * `onChange` once it has come to rest (docs/tab-pager.md §5).
+ */
+@OptIn(ExperimentalTestApi::class)
+class TabPagerTest {
+    private val problems = ArrayList<PatchProblem>()
+    private val reported = ArrayList<String>()
+    private val dispatched = ArrayList<Pair<String, String>>()
+    private val registry = ComponentRegistry().registerBuiltins()
+    private val tree = NodeTree(registry) { problems += it }
+
+    private val renderer = NodeRenderer(
+        registry,
+        onEvent = { _, event, payload -> dispatched += event to payload },
+        onProblem = { _, reason -> reported += reason },
+    )
+
+    /** Tab [id] of pager 1 at [index], named [value], whose content is the one Text `[value] content` (node id + 100). */
+    private fun tab(id: Int, value: String, index: Int) =
+        """["c",$id,"Tab"],["p",$id,"value","$value"],["p",$id,"text","${value.uppercase()}"],""" +
+            """["c",${id + 100},"Text"],["p",${id + 100},"text","$value content"],["i",$id,${id + 100},0],["i",1,$id,$index],"""
+
+    /** A pager of three tabs, all / unpaid / done, with an `onChange` handler and the props in [extra]. */
+    private fun pager(extra: String = "", block: ComposeUiTest.() -> Unit) = runComposeUiTest {
+        tree.apply("""[["c",1,"TabPager"],["p",1,"onChange",true],$extra${tab(2, "all", 0)}${tab(3, "unpaid", 1)}${tab(4, "done", 2)}["i",0,1,0]]""")
+        setContent { MaterialTheme { Box(Modifier.size(360.dp, 400.dp)) { renderer.Render(tree.node(1)!!) } } }
+        waitForIdle()
+        assertTrue(problems.isEmpty(), problems.toString())
+        block()
+    }
+
+    @Test
+    fun startsAtTheFirstTabAndComposesOnlyThatOne() = pager {
+        onNodeWithText("ALL").assertIsSelected()
+        onNodeWithText("UNPAID").assertIsNotSelected()
+        onNodeWithText("all content").assertIsDisplayed()
+        onNodeWithText("unpaid content").assertDoesNotExist()
+        assertTrue(dispatched.isEmpty(), "where it starts is not a change: $dispatched")
+        assertTrue(reported.isEmpty(), reported.toString())
+    }
+
+    @Test
+    fun initialValueNamesTheStartingTab() = pager("""["p",1,"initialValue","done"],""") {
+        onNodeWithText("DONE").assertIsSelected()
+        onNodeWithText("done content").assertIsDisplayed()
+        onNodeWithText("all content").assertDoesNotExist()
+        assertTrue(dispatched.isEmpty(), dispatched.toString())
+    }
+
+    @Test
+    fun anUnmatchedInitialValueStartsAtTheFirstTab() = pager("""["p",1,"initialValue","refunded"],""") {
+        onNodeWithText("ALL").assertIsSelected()
+        onNodeWithText("all content").assertIsDisplayed()
+    }
+
+    /** Across two tabs: the one in between is passed over, and is never reported. */
+    @Test
+    fun aTapOnATabShowsItAndReportsItOnce() = pager {
+        onNodeWithText("DONE").performClick()
+        waitForIdle()
+        onNodeWithText("DONE").assertIsSelected()
+        onNodeWithText("ALL").assertIsNotSelected()
+        onNodeWithText("done content").assertIsDisplayed()
+        assertEquals(listOf("onChange" to """{"value":"done"}"""), dispatched)
+    }
+
+    @Test
+    fun aSwipeShowsTheNextTabAndReportsIt() = pager {
+        onNodeWithText("all content").performTouchInput { swipeLeft() }
+        waitForIdle()
+        onNodeWithText("UNPAID").assertIsSelected()
+        onNodeWithText("unpaid content").assertIsDisplayed()
+        assertEquals(listOf("onChange" to """{"value":"unpaid"}"""), dispatched)
+    }
+
+    @Test
+    fun withSwipeOffOnlyTheTabsSwitch() = pager("""["p",1,"swipe",false],""") {
+        onNodeWithText("all content").performTouchInput { swipeLeft() }
+        waitForIdle()
+        onNodeWithText("ALL").assertIsSelected()
+        assertTrue(dispatched.isEmpty(), dispatched.toString())
+        onNodeWithText("UNPAID").performClick()
+        waitForIdle()
+        onNodeWithText("unpaid content").assertIsDisplayed()
+        assertEquals(listOf("onChange" to """{"value":"unpaid"}"""), dispatched)
+    }
+
+    @Test
+    fun theSelectCommandShowsATabByItsValue() = pager {
+        tree.apply("""[["x",1,"select",{"value":"unpaid"}]]""")
+        waitForIdle()
+        onNodeWithText("UNPAID").assertIsSelected()
+        onNodeWithText("unpaid content").assertIsDisplayed()
+        assertEquals(listOf("onChange" to """{"value":"unpaid"}"""), dispatched)
+        assertTrue(reported.isEmpty(), reported.toString())
+    }
+
+    @Test
+    fun selectingAValueNoTabHasIsReportedAndChangesNothing() = pager {
+        tree.apply("""[["x",1,"select",{"value":"refunded"}]]""")
+        waitForIdle()
+        onNodeWithText("ALL").assertIsSelected()
+        assertTrue(dispatched.isEmpty(), dispatched.toString())
+        assertEquals(1, reported.size, reported.toString())
+    }
+
+    /** The command runs once its flush is applied, before the recomposition: the pager must already know the new tab. */
+    @Test
+    fun aTabAddedAndSelectedInOneFlushIsReached() = pager {
+        tree.apply("""[${tab(5, "refunded", 3)}["x",1,"select",{"value":"refunded"}]]""")
+        waitForIdle()
+        assertTrue(reported.isEmpty(), reported.toString())
+        onNodeWithText("REFUNDED").assertIsSelected()
+        onNodeWithText("refunded content").assertIsDisplayed()
+        assertEquals(listOf("onChange" to """{"value":"refunded"}"""), dispatched)
+    }
+
+    /** The tab showing is a node, not a position: one added before it moves its page and is not a change. */
+    @Test
+    fun aTabAddedBeforeTheOneShowingLeavesItShowing() = pager("""["p",1,"initialValue","unpaid"],""") {
+        tree.apply("[${tab(5, "refunded", 0).trimEnd(',')}]")
+        waitForIdle()
+        onNodeWithText("REFUNDED").assertExists()
+        onNodeWithText("UNPAID").assertIsSelected()
+        onNodeWithText("unpaid content").assertIsDisplayed()
+        assertTrue(dispatched.isEmpty(), dispatched.toString())
+    }
+
+    @Test
+    fun removingTheTabShowingShowsAnotherAndReportsIt() = pager("""["p",1,"initialValue","done"],""") {
+        tree.apply("""[["r",4]]""")
+        waitForIdle()
+        onNodeWithText("DONE").assertDoesNotExist()
+        onNodeWithText("UNPAID").assertIsSelected()
+        onNodeWithText("unpaid content").assertIsDisplayed()
+        assertEquals(listOf("onChange" to """{"value":"unpaid"}"""), dispatched)
+    }
+
+    /** What a tab's content retains outlives its leaving the composition: a list comes back where it was scrolled to. */
+    @Test
+    fun aTabComesBackAsItWasLeft() = runComposeUiTest {
+        val rows = (20..79).joinToString("") { id -> """["c",$id,"Text"],["p",$id,"text","row $id"],["i",10,$id,${id - 20}],""" }
+        tree.apply(
+            """[["c",1,"TabPager"],["c",2,"Tab"],["p",2,"value","list"],["p",2,"text","LIST"],""" +
+                """["c",10,"LazyColumn"],["p",10,"width","fill"],["p",10,"height","fill"],$rows["i",2,10,0],["i",1,2,0],""" +
+                """${tab(3, "other", 1)}${tab(4, "far", 2)}["i",0,1,0]]""",
+        )
+        setContent { MaterialTheme { Box(Modifier.size(360.dp, 400.dp)) { renderer.Render(tree.node(1)!!) } } }
+        waitForIdle()
+        tree.apply("""[["x",10,"scrollTo",{"index":50}]]""")
+        waitForIdle()
+        onNodeWithText("row 70").assertIsDisplayed()
+        // two tabs away: the list is out of the composition, not just off screen
+        onNodeWithText("FAR").performClick()
+        waitForIdle()
+        onNodeWithText("row 70").assertDoesNotExist()
+        onNodeWithText("LIST").performClick()
+        waitForIdle()
+        onNodeWithText("row 70").assertIsDisplayed()
+        onNodeWithText("row 20").assertDoesNotExist()
+        assertTrue(problems.isEmpty(), problems.toString())
+    }
+
+    @Test
+    fun childrenThatAreNotTabsAndRepeatedValuesAreLeftOutAndReported() = runComposeUiTest {
+        tree.apply(
+            """[["c",1,"TabPager"],${tab(2, "all", 0)}["c",5,"Text"],["p",5,"text","stray"],["i",1,5,1],""" +
+                """["c",6,"Tab"],["p",6,"value","all"],["p",6,"text","AGAIN"],["i",1,6,2],["i",0,1,0]]""",
+        )
+        setContent { MaterialTheme { Box(Modifier.size(360.dp, 400.dp)) { renderer.Render(tree.node(1)!!) } } }
+        waitForIdle()
+        onNodeWithText("ALL").assertIsSelected()
+        onNodeWithText("stray").assertDoesNotExist()
+        onNodeWithText("AGAIN").assertDoesNotExist()
+        assertEquals(2, reported.size, reported.toString())
+    }
+
+    @Test
+    fun aTabOutsideATabPagerShowsNothingAndIsReported() = runComposeUiTest {
+        tree.apply("""[["c",1,"Column"],${tab(2, "all", 0)}["i",0,1,0]]""")
+        setContent { MaterialTheme { Box(Modifier.size(360.dp, 400.dp)) { renderer.Render(tree.node(1)!!) } } }
+        waitForIdle()
+        onNodeWithText("ALL").assertDoesNotExist()
+        onNodeWithText("all content").assertDoesNotExist()
+        assertEquals(1, reported.size, reported.toString())
+    }
+}
