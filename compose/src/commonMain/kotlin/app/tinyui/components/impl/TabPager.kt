@@ -35,6 +35,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal const val TAB = "Tab"
@@ -88,6 +89,9 @@ private class PagerHolder(node: UINode, initialValue: String?) {
         heading = tab
         try {
             repeat(3) {
+                // a command runs before the pager has laid out the tabs its flush brought: until then the pager's
+                // current page is a number among the old tabs, and may be the very one this tab has among the new
+                snapshotFlow { state.inStepWith(shape.value) }.first { it }
                 val page = shape.value.tabs.indexOf(tab)
                 if (page < 0) return
                 state.animateScrollToPage(page)
@@ -97,6 +101,13 @@ private class PagerHolder(node: UINode, initialValue: String?) {
             if (heading === tab) heading = null
         }
     }
+}
+
+/** Whether the page the pager calls current is, in [shape], the one it last laid out as current; true before any layout. */
+private fun PagerState.inStepWith(shape: PagerShape): Boolean {
+    val page = currentPage
+    val key = layoutInfo.visiblePagesInfo.firstOrNull { it.index == page }?.key ?: return true
+    return shape.tabs.getOrNull(page)?.id == key
 }
 
 /**

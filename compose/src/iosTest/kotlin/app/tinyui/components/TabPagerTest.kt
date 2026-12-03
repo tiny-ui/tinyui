@@ -210,6 +210,16 @@ class TabPagerTest {
         assertEquals(listOf("onChange" to """{"value":"done"}"""), dispatched)
     }
 
+    /** In one flush the tab asked for takes the page number the one showing had: the pager has not counted again yet. */
+    @Test
+    fun aSelectOfTheTabThatTookThePageOfTheOneShowingIsReached() = pager("""["p",1,"initialValue","unpaid"],""") {
+        tree.apply("""[${tab(5, "refunded", 0)}["x",1,"select",{"value":"all"}]]""")
+        waitForIdle()
+        onNodeWithText("ALL").assertIsSelected()
+        onNodeWithText("all content").assertIsDisplayed()
+        assertEquals(listOf("onChange" to """{"value":"all"}"""), dispatched)
+    }
+
     /** What a tab's content retains outlives its leaving the composition: a list comes back where it was scrolled to. */
     @Test
     fun aTabComesBackAsItWasLeft() = runComposeUiTest {
