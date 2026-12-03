@@ -16,9 +16,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.retain.retain
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.retain.retainRetainedValuesStoreRegistry
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -73,6 +75,28 @@ private fun shapeOf(node: UINode): PagerShape {
 private class PagerHolder(node: UINode, initialValue: String?) {
     val shape = derivedStateOf { shapeOf(node) }
     val state = PagerState(currentPage = shape.value.indexOf(initialValue).coerceAtLeast(0)) { shape.value.tabs.size }
+
+    /** The tab a tap or a command is scrolling to; null when nothing is, and once a finger takes over. */
+    var heading by mutableStateOf<UINode?>(null)
+        private set
+
+    /**
+     * Scrolls to [tab], not to the page it has now: the pager animates to a page number, and a tab that comes or goes
+     * on the way leaves that number naming another tab. Where it stops is checked against the tab, and corrected.
+     */
+    suspend fun scrollTo(tab: UINode) {
+        heading = tab
+        try {
+            repeat(3) {
+                val page = shape.value.tabs.indexOf(tab)
+                if (page < 0) return
+                state.animateScrollToPage(page)
+                if (state.restingTab(shape.value) === tab) return
+            }
+        } finally {
+            if (heading === tab) heading = null
+        }
+    }
 }
 
 /**
@@ -103,9 +127,9 @@ internal fun TabPagerComponent(scope: NodeScope) {
     scope.Commands { command ->
         if (command.name != "select") return@Commands
         val value = command.args["value"] as? String
-        val page = shape.value.indexOf(value)
-        if (page < 0) scope.reportProblem("select: this TabPager has no Tab with value \"$value\"")
-        else scrolls.launch(start = CoroutineStart.UNDISPATCHED) { state.animateScrollToPage(page) }
+        val tab = shape.value.tabs.getOrNull(shape.value.indexOf(value))
+        if (tab == null) scope.reportProblem("select: this TabPager has no Tab with value \"$value\"")
+        else scrolls.launch(start = CoroutineStart.UNDISPATCHED) { holder.scrollTo(tab) }
     }
     if (scope.has("onChange")) {
         // by value, not by page: a tab added or removed before the one showing moves its page but changes nothing.
@@ -127,7 +151,7 @@ internal fun TabPagerComponent(scope: NodeScope) {
         snapshotFlow { shape.value.tabs.mapTo(HashSet()) { it.id } }.collect { ids -> stores.clearChildren { it !in ids } }
     }
     Column(scope.modifier(clickable = false)) {
-        TabRow(shape.value.tabs, state) { page -> scrolls.launch { state.animateScrollToPage(page) } }
+        TabRow(shape.value.tabs, state, holder.heading) { tab -> scrolls.launch { holder.scrollTo(tab) } }
         HorizontalPager(
             state = state,
             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -153,7 +177,7 @@ internal fun TabPagerComponent(scope: NodeScope) {
  * indicator is where the pager is, between two tabs while it slides.
  */
 @Composable
-private fun TabRow(tabs: List<UINode>, state: PagerState, onTap: (page: Int) -> Unit) {
+private fun TabRow(tabs: List<UINode>, state: PagerState, heading: UINode?, onTap: (UINode) -> Unit) {
     // how far the pager's page numbers are behind [tabs]: when tabs come or go before the one showing, the row is
     // composed and laid out from the new tabs a frame before the pager counts its pages again. The page it last laid
     // out as current is found in the new tabs by its key; derived, as the layout changes every frame of a swipe
@@ -165,7 +189,8 @@ private fun TabRow(tabs: List<UINode>, state: PagerState, onTap: (page: Int) -> 
             if (now < 0) 0 else now - page
         }
     }
-    val target = (state.targetPage + behind).coerceIn(0, maxOf(0, tabs.size - 1))
+    // a scroll to a tab lights that tab, wherever its page is by now; a swipe lights the page it will settle on
+    val target = tabs.indexOf(heading).takeIf { it >= 0 } ?: (state.targetPage + behind).coerceIn(0, maxOf(0, tabs.size - 1))
     PrimaryTabRow(
         selectedTabIndex = target,
         indicator = {
@@ -192,7 +217,7 @@ private fun TabRow(tabs: List<UINode>, state: PagerState, onTap: (page: Int) -> 
         for ((page, tab) in tabs.withIndex()) key(tab.id) {
             Tab(
                 selected = page == target,
-                onClick = { onTap(page) },
+                onClick = { onTap(tab) },
                 text = { Text(tab.props["text"] as? String ?: "") },
                 // M3's inactive label is onSurfaceVariant (primary-navigation-tab tokens); Compose's Tab defaults it to the active color
                 unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,

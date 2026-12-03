@@ -196,6 +196,20 @@ class TabPagerTest {
         assertEquals(listOf("onChange" to """{"value":"done"}"""), dispatched)
     }
 
+    /** Between where the scroll is and where it is going: the page of the tab it is going to moves, the one it is on does not. */
+    @Test
+    fun aTabAddedBetweenHereAndThereDoesNotDivertTheScroll() = pager {
+        mainClock.autoAdvance = false
+        tree.apply("""[["x",1,"select",{"value":"done"}]]""")
+        repeat(3) { mainClock.advanceTimeByFrame() }
+        tree.apply("[${tab(5, "refunded", 2).trimEnd(',')}]")
+        mainClock.autoAdvance = true
+        waitForIdle()
+        onNodeWithText("DONE").assertIsSelected()
+        onNodeWithText("done content").assertIsDisplayed()
+        assertEquals(listOf("onChange" to """{"value":"done"}"""), dispatched)
+    }
+
     /** What a tab's content retains outlives its leaving the composition: a list comes back where it was scrolled to. */
     @Test
     fun aTabComesBackAsItWasLeft() = runComposeUiTest {
