@@ -154,16 +154,27 @@ internal fun TabPagerComponent(scope: NodeScope) {
  */
 @Composable
 private fun TabRow(tabs: List<UINode>, state: PagerState, onTap: (page: Int) -> Unit) {
-    val target = state.targetPage
+    // how far the pager's page numbers are behind [tabs]: when tabs come or go before the one showing, the row is
+    // composed and laid out from the new tabs a frame before the pager counts its pages again. The page it last laid
+    // out as current is found in the new tabs by its key; derived, as the layout changes every frame of a swipe
+    val behind by remember(tabs, state) {
+        derivedStateOf {
+            val page = state.currentPage
+            val key = state.layoutInfo.visiblePagesInfo.firstOrNull { it.index == page }?.key
+            val now = tabs.indexOfFirst { it.id == key }
+            if (now < 0) 0 else now - page
+        }
+    }
+    val target = (state.targetPage + behind).coerceIn(0, maxOf(0, tabs.size - 1))
     PrimaryTabRow(
-        selectedTabIndex = target.coerceIn(0, maxOf(0, tabs.size - 1)),
+        selectedTabIndex = target,
         indicator = {
             TabRowDefaults.PrimaryIndicator(
                 // read in the layout pass: the offset changes every frame of a swipe, and only this is laid out again
                 Modifier.tabIndicatorLayout { measurable, constraints, positions ->
                     if (positions.isEmpty()) return@tabIndicatorLayout layout(0, 0) {}
                     val last = positions.size - 1
-                    val at = (state.currentPage + state.currentPageOffsetFraction).coerceIn(0f, last.toFloat())
+                    val at = (state.currentPage + behind + state.currentPageOffsetFraction).coerceIn(0f, last.toFloat())
                     val from = at.toInt()
                     val to = minOf(from + 1, last)
                     val fraction = at - from

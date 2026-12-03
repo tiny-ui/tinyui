@@ -158,6 +158,44 @@ class TabPagerTest {
         assertEquals(listOf("onChange" to """{"value":"unpaid"}"""), dispatched)
     }
 
+    /** A command sent with the patches that make the pager: where it started is still the first tab, so this is a change. */
+    @Test
+    fun aSelectSentWithThePagerItselfIsReported() = runComposeUiTest {
+        tree.apply("""[["c",1,"TabPager"],["p",1,"onChange",true],${tab(2, "all", 0)}${tab(3, "unpaid", 1)}${tab(4, "done", 2)}["i",0,1,0]]""")
+        setContent { MaterialTheme { Box(Modifier.size(360.dp, 400.dp)) { renderer.Render(tree.node(1)!!) } } }
+        tree.apply("""[["x",1,"select",{"value":"done"}]]""")
+        waitForIdle()
+        onNodeWithText("DONE").assertIsSelected()
+        assertEquals(listOf("onChange" to """{"value":"done"}"""), dispatched)
+    }
+
+    /** The tab row is drawn from the new tabs in the same frame the pager still counts pages the old way. */
+    @Test
+    fun aTabAddedBeforeTheOneShowingNeverLightsItsNeighbour() = pager("""["p",1,"initialValue","unpaid"],""") {
+        mainClock.autoAdvance = false
+        tree.apply("[${tab(5, "refunded", 0).trimEnd(',')}]")
+        repeat(4) {
+            mainClock.advanceTimeByFrame()
+            onNodeWithText("UNPAID").assertIsSelected()
+            onNodeWithText("ALL").assertIsNotSelected()
+        }
+    }
+
+    /** A scroll is to a tab, not to the page it had when the scroll began. */
+    @Test
+    fun aTabAddedWhileScrollingToAnotherDoesNotDivertIt() = pager {
+        mainClock.autoAdvance = false
+        tree.apply("""[["x",1,"select",{"value":"done"}]]""")
+        repeat(3) { mainClock.advanceTimeByFrame() }
+        onNodeWithText("unpaid content").assertExists() // on its way, passing the tab in between
+        tree.apply("[${tab(5, "refunded", 0).trimEnd(',')}]")
+        mainClock.autoAdvance = true
+        waitForIdle()
+        onNodeWithText("DONE").assertIsSelected()
+        onNodeWithText("done content").assertIsDisplayed()
+        assertEquals(listOf("onChange" to """{"value":"done"}"""), dispatched)
+    }
+
     /** What a tab's content retains outlives its leaving the composition: a list comes back where it was scrolled to. */
     @Test
     fun aTabComesBackAsItWasLeft() = runComposeUiTest {
