@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
@@ -218,6 +219,25 @@ class TabPagerTest {
         onNodeWithText("ALL").assertIsSelected()
         onNodeWithText("all content").assertIsDisplayed()
         assertEquals(listOf("onChange" to """{"value":"all"}"""), dispatched)
+    }
+
+    /**
+     * A swipe is a distance, not a destination: a tab that comes in between the one being left and the one the swipe
+     * was settling on is where it stops. The label lit, the content and the report all say so.
+     */
+    @Test
+    fun aSwipeSettlesOnATabAddedInItsWay() = pager("""["p",1,"initialValue","unpaid"],""") {
+        mainClock.autoAdvance = false
+        onNodeWithText("unpaid content").performTouchInput { swipeRight() }
+        mainClock.advanceTimeByFrame()
+        onNodeWithText("ALL").assertIsSelected() // settling, not there yet
+        onNodeWithText("unpaid content").assertExists()
+        tree.apply("[${tab(5, "refunded", 1).trimEnd(',')}]")
+        mainClock.autoAdvance = true
+        waitForIdle()
+        onNodeWithText("REFUNDED").assertIsSelected()
+        onNodeWithText("refunded content").assertIsDisplayed()
+        assertEquals(listOf("onChange" to """{"value":"refunded"}"""), dispatched)
     }
 
     /** What a tab's content retains outlives its leaving the composition: a list comes back where it was scrolled to. */
