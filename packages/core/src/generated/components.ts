@@ -434,6 +434,38 @@ export interface ImageProps extends LayoutProps {
     label?: string;
 }
 
+export interface TabPagerChangePayload {
+    /** of the Tab now showing; once it has come to rest, not while it slides */
+    value: string;
+}
+
+export interface TabPagerSelectArgs {
+    value: string;
+}
+
+export type TabPagerCommands = {
+    select: TabPagerSelectArgs;
+};
+
+/** A row of tabs over the content they switch between, which also follows a sideways swipe (docs/tab-pager.md). Each `Tab` child is one tab and its content. Which tab is showing lives on the Kotlin side: the page names where to start, hears `onChange` and sends `select`. */
+export interface TabPagerProps extends LayoutProps {
+    /** value of the Tab to start at; unset or unmatched starts at the first */
+    initialValue?: string;
+    /** off for content with a sideways gesture of its own: the tabs and `select` still switch */
+    swipe?: boolean;
+    onChange?: (e: TabPagerChangePayload) => void;
+    ref?: Ref<TabPagerCommands>;
+    children?: Children;
+}
+
+/** One tab of its parent TabPager: `text` on the tab row, the children as what shows under it. Renders nothing anywhere else. */
+export interface TabProps {
+    /** names this tab in `initialValue`, `onChange` and `select`; unique within its TabPager */
+    value: string;
+    text: string;
+    children?: Children;
+}
+
 export interface IntrinsicElements {
     Column: ColumnProps;
     Row: RowProps;
@@ -460,6 +492,8 @@ export interface IntrinsicElements {
     SectionHeader: SectionHeaderProps;
     IndexBar: IndexBarProps;
     Image: ImageProps;
+    TabPager: TabPagerProps;
+    Tab: TabProps;
 }
 
 export const Column = "Column";
@@ -487,3 +521,5 @@ export const Tabs = "Tabs";
 export const SectionHeader = "SectionHeader";
 export const IndexBar = "IndexBar";
 export const Image = "Image";
+export const TabPager = "TabPager";
+export const Tab = "Tab";

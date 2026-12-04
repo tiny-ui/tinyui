@@ -25,5 +25,7 @@ import Tabs from "./components/tabs.ts";
 import SectionHeader from "./components/section-header.ts";
 import IndexBar from "./components/index-bar.ts";
 import Image from "./components/image.ts";
+import TabPager from "./components/tab-pager.ts";
+import Tab from "./components/tab.ts";
 
-export default [Column, Row, Box, Text, Button, RadioButton, TextField, LazyColumn, Spacer, Icon, Loading, BottomSheet, Divider, Checkbox, CodeField, Select, Option, Popover, TopAppBar, BackHandler, Menu, Tabs, SectionHeader, IndexBar, Image];
+export default [Column, Row, Box, Text, Button, RadioButton, TextField, LazyColumn, Spacer, Icon, Loading, BottomSheet, Divider, Checkbox, CodeField, Select, Option, Popover, TopAppBar, BackHandler, Menu, Tabs, SectionHeader, IndexBar, Image, TabPager, Tab];

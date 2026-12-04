@@ -1,0 +1,43 @@
+import { Button, Column, For, LazyColumn, ref, Row, signal, Tab, TabPager, Text, type TabPagerCommands } from "tinyui-core";
+
+const statuses = [
+    { value: "all", text: "All" },
+    { value: "unpaid", text: "Unpaid" },
+    { value: "done", text: "Done" },
+];
+
+/** Tabs over content that swipes: each tab keeps its own scroll position, and the page only hears which one is showing (docs/tab-pager.md). */
+export default function Tabs() {
+    // where the pager is, as the page last heard it; the pager itself owns it
+    const [tab, setTab] = signal("all");
+    const pager = ref<TabPagerCommands>();
+
+    return (
+        <Column width="fill" height="fill">
+            <Row width="fill" padding={16} gap={12} align="center">
+                <Text text={`showing: ${tab()}`} weight={1} />
+                <Button text="Go to Done" variant="outlined" onClick={() => pager.cmd("select", { value: "done" })} />
+            </Row>
+            <TabPager ref={pager} width="fill" weight={1} onChange={(e) => setTab(e.value)}>
+                <For each={statuses} key={(s) => s.value}>
+                    {(s) => (
+                        <Tab value={s().value} text={s().text}>
+                            <Orders status={s().value} />
+                        </Tab>
+                    )}
+                </For>
+            </TabPager>
+        </Column>
+    );
+}
+
+function Orders(props: { status: string }) {
+    const rows = Array.from({ length: 40 }, (_, i) => i + 1);
+    return (
+        <LazyColumn width="fill" height="fill">
+            <For each={rows} key={(n) => n}>
+                {(n) => <Text text={`${props.status} order #${n()}`} width="fill" padding={16} />}
+            </For>
+        </LazyColumn>
+    );
+}
