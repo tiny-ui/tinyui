@@ -213,6 +213,7 @@ i18n.locales()  // App 可以切换到的语言，如 ["en", "zh"]
 await i18n.setLocale("zh")   // 请求宿主切换 App 的语言
 i18n.timeZone() // accessor，如 "Asia/Shanghai"
 i18n.formatDate(1767225600000, "yyyy-MM-dd HH:mm:ss")   // 当前时区下的 "2026-01-01 08:00:00"
+i18n.parseDate("2026-01-01", "yyyy-MM-dd")              // 当前时区下这一天 0 点的毫秒数
 ```
 
 - 字典在包里：`i18n/<locale>.json`，扁平的 key → 字符串，包的默认语言写在 `tinyui.config.json`（build-chain.md §8）
@@ -235,6 +236,7 @@ class LocaleSource(
 - 插值只有 `{name}`，值按字符串替换；没有复数与数字格式化（引擎无 `Intl`）
 - 当前时区：`TinyUIHost.timeZone` 的值（IANA id），缺省为系统时区；变化时经 K5 topic `i18n.timeZone` 通知活页面，`timeZone()` 与 `formatDate()` 的绑定重算。不给 `timeZone` 时跟系统时区：公共代码里没有系统时区的变化回调，页面每次回到前台（`pageVisible()` 变 true，用户可能刚在设置里改过）时重新读一次，变了才推 K5；iOS 每次读前清掉进程内的系统时区缓存。平台不认识的 id 按系统时区显示，并经 `PageSink` 每个 id 上报一次
 - `formatDate(epochMs, pattern)`：Unicode 日期模式的纯数字子集——`yyyy MM M dd d HH H mm ss SSS`，字母之外原样输出，`'…'` 内是字面量，`''` 是一个单引号；其他字母（`MMM`、`yy`、`a`、`EEE`…）以及超出 JS `Date` 范围（±8.64e15 ms）的时间以 `E_INVALID` 抛出。2026-10-12 加（第一个需要的业务页面触发：后端给毫秒时间戳，按用户设置的时区显示）
+- `parseDate(text, pattern)`（2026-12-07 加，与 `ui.pickDate` 一起）：`formatDate` 的反向，把按 `pattern` 写的时间读成当前时区下的时刻（毫秒）。字段与 `formatDate` 相同，模式里没写的字段取起点（只有日期就是那天 0 点）；`text` 与模式对不上、或不是一个真实的时间（`2026-02-30`、`24:00`）以 `E_INVALID` 抛出。夏令时切换处：出现两次的时间读成前一次，被跳过的时间按跳过的长度顺延（`02:30` 读成 `03:30`），与 java.time、Temporal 的缺省相同。实现在 JS 里，只用 J2 `i18n.zoneOffset`：先问那一刻前后各一天的偏移，两者相同就是它，不同再逐个核对
 - 分工：JS 唯一拿不到的是时区规则，所以原生只答 J2 `i18n.zoneOffset`（那一刻的偏移，夏令时随日期走），模式在 JS 里格式化——全是数字字段，不需要语言数据，同步、可在 node 测试。月份名、星期、上下午这类随语言变的文字字段，以及复数与数字格式化，都不支持
 - key 的 TS 类型由 CLI 生成（build-chain.md §8），写错的 key 编译期报
 
@@ -261,11 +263,18 @@ class SessionSource(val state: StateFlow<Session>, val signIn: suspend (source: 
 const r = await ui.toast("已复制", { action: "撤销", duration: "short" })   // "action" | "dismissed"
 await ui.alert({ title?, message, confirm? })
 const ok = await ui.confirm({ title?, message, confirm?, cancel? })         // boolean
+const day = await ui.pickDate({ value?, min?, max?, title?, confirm?, cancel? })   // "2026-12-07" | null
 ```
 
 - toast 由 `TinyUIPage` 自带的 SnackbarHost 显示为 M3 Snackbar，位于页面区域底部；`BottomSheet` 开着时改为浮在最上面那个弹层的上沿之外（2026-11-12 改：弹层是盖住整页的独立窗口，此前提示被压在它下面，页面只能在弹层里自己放一行错误文字），页面的写法不变；对话框为 M3 AlertDialog，只有纯文本。样式经 `MaterialTheme` 跟随宿主主题
 - 按钮文字缺省用框架内置的文案（随 §8 的当前语言，内置中英文，其余回退英文）
 - 页面关闭时未结束的 toast 与对话框随之消失，Promise 以 `E_CANCELLED` reject
+- 选日期（2026-12-07 加，第一个需要自选起止日期的业务页面触发）：`ui.pickDate` 弹出 M3 的模态日期选择器，只有日历一种形态。选一天、点确定返回这一天，取消、点遮罩或按返回是 `null`；没选中任何一天时确定按钮不可点。与 `ui.confirm` 同一类东西（弹一次、问一件事、有结果、可取消），所以是命令式的；对话框与选择器共用一个队列，一次只显示一个
+    - **日期是日历日期，写成 `yyyy-MM-dd`**（同 Web `<input type="date">` 的值）：`value` 是打开时选中的那天，`min` / `max` 是可选范围的首尾两天（含），返回值同样写法。它不带时区，不是一个时刻：要时间戳时用 `i18n.parseDate(day, "yyyy-MM-dd")` 换成这一天在当前时区的 0 点（§8）。三个参数写得不是这个格式、不是日历上有的一天（`2026-02-30`），或 `min` 晚于 `max`，以 `E_INVALID` reject
+    - 只给一头时另一头是开放的，但年份列表总有尽头：开放的一侧列到 M3 自己的边界（1900、2100），离给出的那一头不足一百年时列到它之外一百年（`min` 是 2200 年就列到 2300 年）；两头都不给是 1900–2100；无论哪种都不出 0001–9999，选出的日子总能写成 `yyyy-MM-dd`
+    - `value` 不在可选范围内时不选中；没有选中的日子时，日历打开在离今天（当前时区）最近、有日子可选的那个月
+    - 月份与星期的名字跟当前语言（§8），不跟系统语言；标题缺省是框架内置的「选择日期」，按钮文字同对话框
+    - 不做：一次选起止两天的范围选择（M3 的 `DateRangePicker` 是全屏的另一个界面，页面现在用两次 `pickDate`）、选时间、键盘输入日期的形态、声明式的内嵌日历组件
 
 ## 11. `linking`
 

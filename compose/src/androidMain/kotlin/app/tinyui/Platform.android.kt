@@ -1,5 +1,8 @@
 package app.tinyui
 
+import androidx.compose.material3.DatePickerState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
 import android.content.ClipData
 import android.content.res.Resources
 import android.os.Build
@@ -32,6 +35,10 @@ internal actual fun systemTimeZone(): String = TimeZone.getDefault().id
 // getTimeZone answers GMT for an id it does not know rather than failing
 internal actual fun zoneOffsetMinutes(zone: String, epochMs: Long): Int? =
     TimeZone.getTimeZone(zone).takeIf { it.id == zone }?.getOffset(epochMs)?.div(60_000)
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal actual fun datePickerState(tag: String, selected: Long?, displayed: Long?, years: IntRange, selectable: SelectableDates): DatePickerState =
+    DatePickerState(locale = Locale.forLanguageTag(tag), initialSelectedDateMillis = selected, initialDisplayedMonthMillis = displayed, yearRange = years, selectableDates = selectable)
 
 internal actual fun plainTextClipEntry(text: String): ClipEntry = ClipEntry(ClipData.newPlainText(null, text))
 

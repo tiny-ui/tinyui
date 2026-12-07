@@ -69,6 +69,7 @@ class PageHostTest {
                 if (event === "onI18nSubscribe") { __host_send("i18n.subscribe", "{}"); patches.push(["p",1,"text","subscribed"]); }
                 if (event === "onTagged") { __host_call("http.request", 21, JSON.stringify({ channel: "app", method: "POST", url: "/code", body: {}, tags: { captchaScene: "signup" } })); __host_call("http.request", 22, JSON.stringify({ channel: "app", method: "GET", url: "/code", tags: { n: 1 } })); }
                 if (event === "onEncrypt") { __host_call("crypto.rsaEncrypt", 23, JSON.stringify({ text: "s3cret", publicKey: payloadJson })); __host_call("crypto.rsaEncrypt", 24, JSON.stringify({ text: "s3cret", publicKey: "bm9wZQ==" })); }
+                if (event === "onPickDate") { __host_call("ui.pickDate", 41, JSON.stringify({ value: "2026-2-30" })); __host_call("ui.pickDate", 42, JSON.stringify({ min: "2026-12-08", max: "2026-12-07" })); __host_call("ui.pickDate", 43, JSON.stringify({ value: "2026-12-07", max: "2026-12-20" })); __host_call("ui.pickDate", 44, "{}"); }
                 if (event === "onNavigate") { __host_send("navigation.push", JSON.stringify({ page: "pages/detail", params: { id: 42 } })); __host_send("navigation.pop", JSON.stringify({ result: { saved: true } })); __host_send("navigation.replace", JSON.stringify({ page: "pages/next", params: {}, since: "pages/first" })); __host_send("navigation.pop", JSON.stringify({ result: null, since: "pages/first" })); patches.push(["p",1,"text","navigated"]); }
                 if (event === "onStall") patches.push(["p",999,"text","stall"]);
                 if (event === "onSeq") { seq.push(JSON.parse(payloadJson).i); patches.push(["p",1,"text","seq " + seq.length + " " + (seq.every((v, i) => v === i) ? "ordered" : "shuffled")]); }
@@ -323,6 +324,37 @@ class PageHostTest {
         assertTrue((none.tree.node(1)!!.props["text"] as String).contains("rejected 31"))
         assertEquals(emptyList(), asked)
         none.close()
+    }
+
+    /** Dates cross the bridge as `yyyy-MM-dd`; pickers queue like dialogs, and a dismissed one answers null. */
+    @Test
+    fun pickDateChecksItsDatesAndAnswersTheDayPicked() = runTest {
+        val host = host()
+        host.start()
+        host.await { host.tree.root.children.isNotEmpty() }
+        host.dispatch(2, "onPickDate", "{}")
+        // 43 and 44 are up one after the other, in whichever order their calls reached the queue
+        var seen: DatePickerRequest? = null
+        repeat(2) {
+            host.await { host.ui.datePicker.let { it != null && it !== seen } }
+            val request = host.ui.datePicker!!
+            seen = request
+            if (request.max != null) {
+                assertEquals(isoDateToUtcMillis("2026-12-07"), request.selected)
+                assertEquals(isoDateToUtcMillis("2026-12-20"), request.max)
+                request.result.complete(isoDateToUtcMillis("2026-12-15"))
+            } else {
+                assertEquals(null, request.selected)
+                request.result.complete(null)
+            }
+        }
+        host.await { (host.tree.node(1)!!.props["text"] as String).count { it == ';' } == 3 }
+        val text = host.tree.node(1)!!.props["text"] as String
+        assertTrue(text.contains("rejected 41") && text.contains("value is a date as yyyy-MM-dd"), text)
+        assertTrue(text.contains("rejected 42") && text.contains("min is after max"), text)
+        assertTrue(text.contains("""ok 43 "2026-12-15""""), text)
+        assertTrue(text.contains("ok 44 null"), text)
+        host.close()
     }
 
     @Test

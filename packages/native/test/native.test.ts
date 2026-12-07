@@ -159,6 +159,54 @@ describe("tinyui-native", () => {
         assert.throws(() => i18n.formatDate(8.64e15, "yyyy"), (e: HostError) => e.code === "E_INVALID");
     });
 
+    it("i18n.parseDate reads a wall time in the current zone, and is formatDate the other way", () => {
+        bridge.queries["i18n.zoneOffset"] = 480;
+        assert.equal(i18n.parseDate("2026-01-02", "yyyy-MM-dd"), Date.UTC(2026, 0, 1, 16), "a date alone is its midnight in the zone");
+        assert.equal(i18n.parseDate("2026-01-02 11:04:05.006", "yyyy-MM-dd HH:mm:ss.SSS"), Date.UTC(2026, 0, 2, 3, 4, 5, 6));
+        assert.equal(i18n.parseDate("2026年9月7日 8:09", "yyyy'年'M'月'd'日' H:mm"), Date.UTC(2026, 8, 7, 0, 9));
+        assert.equal(i18n.parseDate("0099.12.31", "yyyy.MM.dd"), new Date(Date.UTC(2000, 11, 30, 16)).setUTCFullYear(99));
+        for (const pattern of ["yyyy-MM-dd HH:mm:ss.SSS", "d/M/yyyy H:mm", "yyyyMMdd'T'HHmmss"]) {
+            const at = Date.UTC(2026, 10, 9, 21, 5, 7, pattern.includes("SSS") ? 89 : 0) - (pattern.includes("ss") ? 0 : 7000);
+            assert.equal(i18n.parseDate(i18n.formatDate(at, pattern), pattern), at, pattern);
+        }
+    });
+
+    it("i18n.parseDate rejects what does not fit the pattern or is no real time", () => {
+        bridge.queries["i18n.zoneOffset"] = 0;
+        const invalid = (e: HostError) => e.code === "E_INVALID";
+        for (const [text, pattern] of [
+            ["2026-1-2", "yyyy-MM-dd"], ["2026-01-02 ", "yyyy-MM-dd"], ["2026/01/02", "yyyy-MM-dd"], ["26-01-02", "yyyy-MM-dd"],
+            ["2026-02-30", "yyyy-MM-dd"], ["2026-13-01", "yyyy-MM-dd"], ["2026-01-00", "yyyy-MM-dd"], ["2026-01-02 24:00", "yyyy-MM-dd HH:mm"],
+            ["2026-01-02 10:60", "yyyy-MM-dd HH:mm"], ["2026x01", "yyyy.MM"], ["", "yyyy"],
+            // nothing after the last field, a line end included; a field written twice with two values
+            ["2026-01-02\n", "yyyy-MM-dd"], ["2026-01 (2025)", "yyyy-MM (yyyy)"], ["2026-01-02 1:02", "yyyy-MM-dd H:HH"],
+        ] as const) assert.throws(() => i18n.parseDate(text, pattern), invalid, `${text} as ${pattern}`);
+        assert.equal(i18n.parseDate("2026-01 (2026)", "yyyy-MM (yyyy)"), Date.UTC(2026, 0, 1), "a field written twice with one value is that value");
+        assert.throws(() => i18n.parseDate("7 Sep 2026", "d MMM yyyy"), (e: HostError) => invalid(e) && e.message.includes("MMM"));
+        assert.throws(() => i18n.parseDate(20260102 as unknown as string, "yyyyMMdd"), invalid);
+    });
+
+    it("i18n.parseDate around a change of offset: a time that comes twice is the first, one that never comes is later", () => {
+        // clocks an hour ahead from 2026-03-08 07:00Z to 2026-11-01 06:00Z, as New York's are
+        const forward = Date.UTC(2026, 2, 8, 7), back = Date.UTC(2026, 10, 1, 6);
+        bridge.queries["i18n.zoneOffset"] = (a: { ms: number }) => (a.ms >= forward && a.ms < back ? -240 : -300);
+        const read = (text: string) => i18n.parseDate(text, "yyyy-MM-dd HH:mm");
+        assert.equal(read("2026-03-08 01:30"), Date.UTC(2026, 2, 8, 6, 30));
+        assert.equal(read("2026-03-08 03:30"), Date.UTC(2026, 2, 8, 7, 30));
+        assert.equal(read("2026-03-08 02:30"), Date.UTC(2026, 2, 8, 7, 30), "skipped: read as 03:30");
+        assert.equal(read("2026-11-01 01:30"), Date.UTC(2026, 10, 1, 5, 30), "comes twice: the first");
+        assert.equal(read("2026-11-01 00:30"), Date.UTC(2026, 10, 1, 4, 30));
+        assert.equal(read("2026-11-01 02:30"), Date.UTC(2026, 10, 1, 7, 30));
+        assert.equal(read("2026-03-07 12:00"), Date.UTC(2026, 2, 7, 17), "the day before a change keeps its own offset");
+        assert.equal(read("2026-03-09 00:00"), Date.UTC(2026, 2, 9, 4));
+        // east of Greenwich the same holds: an hour ahead from 2026-03-29 01:00Z to 2026-10-25 01:00Z, as Berlin's are
+        const on = Date.UTC(2026, 2, 29, 1), off = Date.UTC(2026, 9, 25, 1);
+        bridge.queries["i18n.zoneOffset"] = (a: { ms: number }) => (a.ms >= on && a.ms < off ? 120 : 60);
+        assert.equal(read("2026-03-29 02:30"), Date.UTC(2026, 2, 29, 1, 30), "skipped: read as 03:30");
+        assert.equal(read("2026-10-25 02:30"), Date.UTC(2026, 9, 25, 0, 30), "comes twice: the first");
+        assert.equal(read("2026-10-25 03:30"), Date.UTC(2026, 9, 25, 2, 30));
+    });
+
     it("session.state follows K5 and signIn is a J3", () => {
         bridge.queries["session.get"] = { loggedIn: false, userId: null };
         tinyui().mount(() => h(Text, { text: thunk(() => String(session.state().loggedIn)) }), "{}", HOST);
@@ -176,6 +224,10 @@ describe("tinyui-native", () => {
         assert.deepEqual([bridge.calls.at(-1)!.name, bridge.calls.at(-1)!.args], ["ui.toast", { message: "hi", action: "undo" }]);
         void ui.confirm({ message: "sure?" });
         assert.equal(bridge.calls.at(-1)!.name, "ui.confirm");
+        void ui.pickDate({ value: "2026-12-07", min: "2023-12-07" });
+        assert.deepEqual([bridge.calls.at(-1)!.name, bridge.calls.at(-1)!.args], ["ui.pickDate", { value: "2026-12-07", min: "2023-12-07" }]);
+        void ui.pickDate();
+        assert.deepEqual(bridge.calls.at(-1)!.args, {});
         void linking.openUrl("https://x");
         assert.deepEqual([bridge.calls.at(-1)!.name, bridge.calls.at(-1)!.args], ["linking.openUrl", { url: "https://x" }]);
         void clipboard.setText("ORD-1024");

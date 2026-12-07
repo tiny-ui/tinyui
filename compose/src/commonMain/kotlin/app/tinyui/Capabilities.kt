@@ -44,7 +44,7 @@ internal enum class J2(val wire: String) {
 /** J3: answered later, with a resolve or a reject. A name that is not here is looked up among the host's capabilities. */
 internal enum class J3(val wire: String) {
     TimerSchedule("timer.schedule"), HttpRequest("http.request"), SessionSignIn("session.signIn"), I18nSetLocale("i18n.setLocale"),
-    UiToast("ui.toast"), UiAlert("ui.alert"), UiConfirm("ui.confirm"),
+    UiToast("ui.toast"), UiAlert("ui.alert"), UiConfirm("ui.confirm"), UiPickDate("ui.pickDate"),
     CryptoRsaEncrypt("crypto.rsaEncrypt"), ClipboardSetText("clipboard.setText"), LinkingOpenUrl("linking.openUrl");
 
     companion object {

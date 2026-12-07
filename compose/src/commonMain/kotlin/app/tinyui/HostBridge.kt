@@ -2,6 +2,7 @@ package app.tinyui
 
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -120,6 +121,28 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
                     ),
                 )
                 if (known == J3.UiConfirm) confirmed.toString() else ""
+            }
+            J3.UiPickDate -> settle(cbId) {
+                fun day(key: String): Long? = a.str(key)?.let { isoDateToUtcMillis(it) ?: throw HostException("E_INVALID", "ui.pickDate: $key is a date as yyyy-MM-dd, got \"$it\"") }
+                val min = day("min")
+                val max = day("max")
+                if (min != null && max != null && min > max) throw HostException("E_INVALID", "ui.pickDate: min is after max")
+                // read once: the buttons and the calendar are in one language
+                val locale = host.currentLocale()
+                val texts = DialogTexts.of(locale)
+                // today in the App's time zone: a wall clock shifted by its offset reads, as UTC, the local date
+                val now = Clock.System.now().toEpochMilliseconds()
+                val today = isoDateToUtcMillis(utcMillisToIsoDate(now + zoneOffset(now.toDouble()) * 60_000L))!!
+                val picked = ui.pickDate(
+                    DatePickerRequest(
+                        value = day("value"), min = min, max = max, today = today,
+                        title = a.str("title") ?: texts.selectDate,
+                        confirm = a.str("confirm") ?: texts.ok,
+                        cancel = a.str("cancel") ?: texts.cancel,
+                        locale = locale,
+                    ),
+                )
+                picked?.let { JsonPrimitive(utcMillisToIsoDate(it)).toString() } ?: "null"
             }
             J3.CryptoRsaEncrypt -> settle(cbId) {
                 // strings only: a number would be encrypted as its decimal text, which is not what the page holds
