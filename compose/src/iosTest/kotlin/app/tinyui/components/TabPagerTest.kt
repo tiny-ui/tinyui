@@ -3,6 +3,10 @@ package app.tinyui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -268,11 +272,15 @@ class TabPagerTest {
         assertTrue(problems.isEmpty(), problems.toString())
     }
 
-    /** Eight tabs t1 … t8 (nodes 11 … 18) in a pager 360dp wide, with the props in [props]. */
-    private fun eightTabs(props: String, block: ComposeUiTest.() -> Unit) = runComposeUiTest {
+    /** Eight tabs t1 … t8 (nodes 11 … 18) in a pager 360dp wide, with the props in [props] and the host's [defaults]. */
+    private fun eightTabs(props: String, defaults: TinyUIDefaults = TinyUIDefaults(), block: ComposeUiTest.() -> Unit) = runComposeUiTest {
         val tabs = (1..8).joinToString("") { tab(10 + it, "t$it", it - 1) }
         tree.apply("""[["c",1,"TabPager"],["p",1,"onChange",true],$props$tabs["i",0,1,0]]""")
-        setContent { MaterialTheme { Box(Modifier.size(360.dp, 400.dp)) { renderer.Render(tree.node(1)!!) } } }
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalTinyUIDefaults provides defaults) { Box(Modifier.size(360.dp, 400.dp)) { renderer.Render(tree.node(1)!!) } }
+            }
+        }
         waitForIdle()
         assertTrue(problems.isEmpty(), problems.toString())
         block()
@@ -296,6 +304,29 @@ class TabPagerTest {
         // the row scrolled, the pager did not move
         onNodeWithText("t1 content").assertIsDisplayed()
         assertTrue(dispatched.isEmpty(), dispatched.toString())
+    }
+
+    /** M3 starts a scrolling row 52dp in when the host says nothing. */
+    @Test
+    fun scrollableTabsStartWhereM3StartsThem() = eightTabs("""["p",1,"scrollable",true],""") {
+        assertEquals(52.dp, onNodeWithText("T1").getBoundsInRoot().left)
+    }
+
+    /** A host that sets the edge padding and least tab width to 0 has tabs from the edge, as wide as their labels. */
+    @Test
+    fun theHostSetsWhereScrollableTabsStartAndHowNarrowTheyGo() =
+        eightTabs("""["p",1,"scrollable",true],""", TinyUIDefaults(tabPager = TabPagerStyle(edgePadding = 0.dp, minTabWidth = 0.dp))) {
+            val first = onNodeWithText("T1").getBoundsInRoot()
+            assertEquals(0.dp, first.left)
+            // M3's 16dp either side of the label, and no more
+            assertTrue(first.width < 90.dp, first.width.toString())
+            assertEquals(first.right, onNodeWithText("T2").getBoundsInRoot().left)
+        }
+
+    /** The host's tab row style is for the scrolling row only: equal-width tabs share the width as before. */
+    @Test
+    fun equalWidthTabsIgnoreTheHostsScrollingRowStyle() = eightTabs("", TinyUIDefaults(tabPager = TabPagerStyle(edgePadding = 0.dp, minTabWidth = 0.dp))) {
+        assertEquals(45.dp, onNodeWithText("T8").getBoundsInRoot().width)
     }
 
     /** The row follows the pager: a tab that was past the edge is brought into view when it becomes the one showing. */
@@ -323,6 +354,26 @@ class TabPagerTest {
         onNodeWithText("t8 content").assertIsDisplayed()
         onNodeWithText("T8").assertIsDisplayed().assertIsSelected()
         assertEquals(listOf("onChange" to """{"value":"t8"}"""), dispatched)
+    }
+
+    /** A host that changes its tab row style while the page runs (a theme swapped) keeps the tab showing in view. */
+    @Test
+    fun theTabShowingStaysInViewWhenTheHostChangesTheRowStyle() = runComposeUiTest {
+        val tabs = (1..8).joinToString("") { tab(10 + it, "t$it", it - 1) }
+        tree.apply("""[["c",1,"TabPager"],["p",1,"onChange",true],["p",1,"scrollable",true],$tabs["i",0,1,0]]""")
+        var defaults by mutableStateOf(TinyUIDefaults(tabPager = TabPagerStyle(edgePadding = 0.dp, minTabWidth = 0.dp)))
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalTinyUIDefaults provides defaults) { Box(Modifier.size(360.dp, 400.dp)) { renderer.Render(tree.node(1)!!) } }
+            }
+        }
+        waitForIdle()
+        tree.apply("""[["x",1,"select",{"value":"t8"}]]""")
+        waitForIdle()
+        onNodeWithText("T8").assertIsDisplayed()
+        defaults = TinyUIDefaults(tabPager = TabPagerStyle(edgePadding = 0.dp, minTabWidth = 160.dp))
+        waitForIdle()
+        onNodeWithText("T8").assertIsDisplayed().assertIsSelected()
     }
 
     @Test
