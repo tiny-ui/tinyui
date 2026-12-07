@@ -1,5 +1,8 @@
 package app.tinyui
 
+import androidx.compose.material3.DatePickerState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.ClipEntry
 import io.ktor.client.HttpClient
@@ -37,6 +40,10 @@ internal actual fun systemTimeZone(): String {
 
 internal actual fun zoneOffsetMinutes(zone: String, epochMs: Long): Int? =
     NSTimeZone.timeZoneWithName(zone)?.secondsFromGMTForDate(NSDate.dateWithTimeIntervalSince1970(epochMs / 1000.0))?.toInt()?.div(60)
+
+@OptIn(ExperimentalMaterial3Api::class)
+internal actual fun datePickerState(tag: String, selected: Long?, displayed: Long?, years: IntRange, selectable: SelectableDates): DatePickerState =
+    DatePickerState(locale = NSLocale(localeIdentifier = tag), initialSelectedDateMillis = selected, initialDisplayedMonthMillis = displayed, yearRange = years, selectableDates = selectable)
 
 @OptIn(ExperimentalComposeUiApi::class)
 internal actual fun plainTextClipEntry(text: String): ClipEntry = ClipEntry.withPlainText(text)

@@ -1,5 +1,5 @@
 import { BackHandler, Box, Button, Checkbox, CodeField, Column, Icon, Menu, Option, Popover, ref, Row, Select, Show, signal, Tabs, Text, TextField, TopAppBar, type CodeFieldCommands } from "tinyui-core";
-import { crypto, navigation, ui } from "tinyui-native";
+import { crypto, i18n, navigation, ui } from "tinyui-native";
 import visibility from "@material-symbols/svg-400/outlined/visibility.svg";
 import visibilityOff from "@material-symbols/svg-400/outlined/visibility_off.svg";
 import check from "@material-symbols/svg-400/outlined/check.svg";
@@ -10,7 +10,7 @@ import arrowDown from "@material-symbols/svg-400/outlined/keyboard_arrow_down.sv
 // a throwaway demo key; a real page fetches its server's key over its channel
 const DEMO_PUBLIC_KEY = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu1h+fpBuEFQRG4A5eKK2zLAc9a2+gKiLeKfbQxYAe8/ty4avmzchM9s5C7wbCGpvPu6ptU4IXNKWv9tjDAZdAW79uYhaLBIXARR4xUBbUTBicFIVCUTEoByaTDuqXnavkg4OoE5iSGqqq0klRMBtloKQ42V70epl89PTwlYEYp6MHGLAwNx2G95SufWoXca6AWZmxjWwIvImwpIN51mMjTXv8JLv5apwf6SitQwAwp4xnibb4Rlt4SpgbKFDBylCkfxuNXJ4TBExYC17/90+j6w8FMYs/IFfBPVS0MyAnV/jd5IcLmPMGBDHLl/ODhvn4lqO1XJ0fVikqR9Rj2skzwIDAQAB";
 
-/** The form pieces a sign-up flow needs: top bar with back and a menu, back guard, checkbox, field adornments, rule popover, code cells, dropdown, inline links, RSA. */
+/** The form pieces a sign-up flow needs: top bar with back and a menu, back guard, checkbox, field adornments, rule popover, code cells, dropdown, inline links, RSA, a date picker. */
 export default function Form() {
     const [method, setMethod] = signal("email");
     const [email, setEmail] = signal("");
@@ -26,6 +26,15 @@ export default function Form() {
     const [menuOpen, setMenuOpen] = signal(false);
     const [guarded, setGuarded] = signal(false);
     const pin = ref<CodeFieldCommands>();
+    const [birthday, setBirthday] = signal<string | null>(null);
+    async function pickBirthday() {
+        // a calendar date, as text; an instant only once a time zone is applied to it
+        const today = i18n.formatDate(Date.now(), "yyyy-MM-dd");
+        const day = await ui.pickDate({ ...(birthday() !== null && { value: birthday()! }), max: today, title: "Date of birth" });
+        if (day === null) return;
+        setBirthday(day);
+        void ui.toast(`midnight of ${day} here is ${i18n.parseDate(day, "yyyy-MM-dd")} ms`);
+    }
     async function encrypt() {
         // the plain password never leaves this page: only the ciphertext would go on to the next step
         const cipher = await crypto.rsaEncrypt(password(), { publicKey: DEMO_PUBLIC_KEY });
@@ -112,6 +121,7 @@ export default function Form() {
                         </Box>
                     </Button>
                 </Row>
+                <Button width="fill" variant="outlined" text={birthday() ?? "Date of birth"} onClick={() => void pickBirthday()} />
                 <Text text="Transaction PIN (1234 is wrong)" style="titleSmall" />
                 <CodeField
                     width="fill" secure error={pinError()} ref={pin}

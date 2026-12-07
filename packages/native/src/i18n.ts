@@ -96,3 +96,68 @@ export function formatDate(epochMs: number, pattern: string): string {
         }
     });
 }
+
+/** What a field of [parseDate] accepts and where it goes: a run of digits of that length, into that part of the date. */
+const FIELDS: Record<string, [digits: string, part: number]> = {
+    yyyy: ["\\d{4}", 0], MM: ["\\d{2}", 1], M: ["\\d{1,2}", 1], dd: ["\\d{2}", 2], d: ["\\d{1,2}", 2],
+    HH: ["\\d{2}", 3], H: ["\\d{1,2}", 3], mm: ["\\d{2}", 4], ss: ["\\d{2}", 5], SSS: ["\\d{3}", 6],
+};
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\\/-]/g, "\\$&");
+const DAY = 86_400_000;
+
+/**
+ * The instant [text] names in the current [timeZone], read by [pattern]: [formatDate] the other way, with the same
+ * fields. A field the pattern leaves out is the start of its range, so `parseDate("2026-01-01", "yyyy-MM-dd")` is that
+ * day's midnight. Throws HostError E_INVALID when [text] does not fit [pattern] or names no real time (`2026-02-30`).
+ *
+ * Where clocks go back, a time that comes twice reads as the first of the two; where they go forward, a time that
+ * never comes reads as later by the hour skipped (02:30 as 03:30), as java.time and Temporal's "compatible" do.
+ */
+export function parseDate(text: string, pattern: string): number {
+    follow();
+    zone();
+    // the pattern as a regular expression, one group per field; `into` says which part of the date each group is
+    const into: number[] = [];
+    let source = "";
+    let last = 0;
+    for (const m of pattern.matchAll(TOKEN)) {
+        source += literal(pattern.slice(last, m.index));
+        last = m.index + m[0].length;
+        if (m[1] !== undefined) {
+            source += literal(m[1] === "" ? "'" : m[1].replaceAll("''", "'"));
+            continue;
+        }
+        const field = FIELDS[m[0]];
+        if (!field) throw new HostError("E_INVALID", `i18n.parseDate: "${m[0]}" in "${pattern}" is not a supported field`);
+        source += `(${field[0]})`;
+        into.push(field[1]);
+    }
+    source += literal(pattern.slice(last));
+    const invalid = () => new HostError("E_INVALID", `i18n.parseDate: "${text}" is not a time written as "${pattern}"`);
+    const found = typeof text === "string" ? new RegExp(`^${source}$`).exec(text) : null;
+    if (!found) throw invalid();
+    const parts = [1970, 1, 1, 0, 0, 0, 0];
+    into.forEach((part, i) => { parts[part] = Number(found[i + 1]); });
+    const [year, month, day, hour, minute, second, ms] = parts as [number, number, number, number, number, number, number];
+    // the wall time as if it were UTC; setUTCFullYear because Date.UTC reads a year under 100 as 19xx
+    const date = new Date(0);
+    date.setUTCFullYear(year, month - 1, day);
+    date.setUTCHours(hour, minute, second, ms);
+    // Date rolls what is out of range over (month 13, the 30th of February): what comes back must be what went in
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day
+        || date.getUTCHours() !== hour || date.getUTCMinutes() !== minute || date.getUTCSeconds() !== second) throw invalid();
+    const wall = date.getTime();
+    const offset = (at: number) => internal.query<number>("i18n.zoneOffset", { ms: at }) * 60_000;
+    // the offset can only be asked of an instant, which is what is being looked for. A day either side of the wall
+    // time gives the offset before and after any change near it; an instant is right when the zone, asked there,
+    // answers the offset it was made with
+    const before = offset(wall - DAY);
+    const after = offset(wall + DAY);
+    if (before === after) return wall - before;
+    // the greater offset makes the earlier instant: tried first, so a time that comes twice is its first coming
+    for (const tried of [Math.max(before, after), Math.min(before, after)]) {
+        if (offset(wall - tried) === tried) return wall - tried;
+    }
+    // no such wall time that day: the clocks skipped it
+    return wall - before;
+}

@@ -1,5 +1,8 @@
 package app.tinyui
 
+import androidx.compose.material3.DatePickerState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SelectableDates
 import androidx.compose.ui.platform.ClipEntry
 import io.ktor.client.HttpClient
 
@@ -13,6 +16,13 @@ internal expect fun systemTimeZone(): String
 
 /** Minutes [zone] is ahead of UTC at [epochMs] (daylight saving included); null when the platform does not know [zone]. */
 internal expect fun zoneOffsetMinutes(zone: String, epochMs: Long): Int?
+
+/**
+ * The state of M3's date picker with months and weekdays named in [tag] (BCP 47). Made per platform: the locale M3
+ * takes is a platform type (`CalendarLocale`), which the common code cannot name.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+internal expect fun datePickerState(tag: String, selected: Long?, displayed: Long?, years: IntRange, selectable: SelectableDates): DatePickerState
 
 internal expect fun plainTextClipEntry(text: String): ClipEntry
 
