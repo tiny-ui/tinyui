@@ -49,13 +49,14 @@ internal class DatePickerRequest(
 
     // M3 lists these years and refuses a selection or a month outside them. A side the page leaves open ends where
     // M3's own list does (1900, 2100), or a century past the bound on the other side when that is further: from 2200
-    // on is 2200 to 2300, not a list that ends before it starts
+    // on is 2200 to 2300, not a list that ends before it starts. Never past the years a date can be written in: the day
+    // picked goes back to the page as `yyyy-MM-dd`
     val years: IntRange = run {
         val from = min?.let(::utcYear)
         val to = max?.let(::utcYear)
         val first = from ?: minOf(DatePickerDefaults.YearRange.first, (to ?: Int.MAX_VALUE) - OPEN_YEARS)
         val last = to ?: maxOf(DatePickerDefaults.YearRange.last, (from ?: Int.MIN_VALUE + OPEN_YEARS) + OPEN_YEARS)
-        first..last
+        maxOf(first, ISO_YEARS.first)..minOf(last, ISO_YEARS.last)
     }
     val selected: Long? = value?.takeIf { isSelectableDate(it) && utcYear(it) in years }
 

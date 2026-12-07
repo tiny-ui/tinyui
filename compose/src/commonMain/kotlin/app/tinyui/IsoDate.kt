@@ -7,6 +7,9 @@ package app.tinyui
 
 private const val DAY_MS = 86_400_000L
 
+/** The years `yyyy-MM-dd` writes: four digits, and no year zero. */
+internal val ISO_YEARS = 1..9999
+
 /** [text] as the UTC midnight of that day; null when it is not `yyyy-MM-dd` or not a day of the calendar (`2026-02-30`). */
 internal fun isoDateToUtcMillis(text: String): Long? {
     if (text.length != 10 || text[4] != '-' || text[7] != '-') return null
@@ -14,7 +17,7 @@ internal fun isoDateToUtcMillis(text: String): Long? {
     val year = digits(0, 4) ?: return null
     val month = digits(5, 7) ?: return null
     val day = digits(8, 10) ?: return null
-    if (year < 1 || month !in 1..12 || day < 1 || day > daysIn(year, month)) return null
+    if (year !in ISO_YEARS || month !in 1..12 || day < 1 || day > daysIn(year, month)) return null
     return daysFromCivil(year, month, day) * DAY_MS
 }
 

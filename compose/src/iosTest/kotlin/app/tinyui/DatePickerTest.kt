@@ -116,6 +116,13 @@ class DatePickerTest {
         assertEquals(2023..2026, request(min = "2023-12-07", max = "2026-12-07").years)
     }
 
+    /** The years listed stay within what `yyyy-MM-dd` writes (0001 to 9999): a day picked can always go back in. */
+    @Test
+    fun theYearsListedStayWithinWhatADateWrites() {
+        assertEquals(9950..9999, request(min = "9950-01-01").years)
+        assertEquals(1..50, request(max = "0050-06-20").years)
+    }
+
     /** A bound on one side only, beyond the years M3 lists by default: the list reaches it, and the day can be picked. */
     @Test
     fun aBoundOnOneSideBeyondM3sYearsStillOpens() {
