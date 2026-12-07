@@ -129,6 +129,7 @@ app.tinyui.bundle       发包（updates.md）：Bundle、BuildManifest，以及
 | [app-model.md](./app-model.md) | 应用模型：路由、生命周期、跨页状态在 Kotlin；页面之间经 Kotlin 中转的四种通信 | 已对齐（2026-09-16），API 面归 C 组 |
 | [page-hosting.md](./page-hosting.md) | 页面的三种用法：整页、弹层、嵌入；各自什么时候用、宿主与页面各做什么；嵌入（tab 内容区等）的约定 | 已对齐（2026-12-01） |
 | [tab-pager.md](./tab-pager.md) | 标签页 `TabPager`：标签栏加可滑动的内容区（`TabLayout` + `ViewPager` 那一套）；写法、接口、状态归属，与 `Tabs` 的分工，以后的纯 `Pager` | 已定并实现（2026-12-03） |
+| [pull-to-refresh.md](./pull-to-refresh.md) | 下拉刷新 `PullToRefresh`：包住滚动内容的容器，`onRefresh` 返回 Promise；「刷新中」为什么不做成受控 prop | 已定并实现（2026-12-07） |
 | [js-runtime.html](./js-runtime.html) | **JS 层总览**：七样运行时对象、四个时期、响应式闭环、一个页面的一生、规则表。先读这份（浏览器打开） | 已定（2026-09-16） |
 | [runtime-api.md](./runtime-api.md) | `tinyui-core` v1 的 API 定义、页面模块契约、桥入口 | 已定（2026-09-16） |
 | [jsx-transform.md](./jsx-transform.md) | CLI 的 JSX 变换：thunk 包裹规则、编译期报错、source map | 已定（2026-09-16） |
