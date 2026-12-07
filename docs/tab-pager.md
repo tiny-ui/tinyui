@@ -1,6 +1,6 @@
 # 标签页：`TabPager`
 
-- 状态：已定并实现（2026-12-03）。组件清单在 [components.md](./components.md) §3，本文讲写法、约定与取舍
+- 状态：已定并实现（2026-12-03）；2026-12-07 加 `scrollable`（第一个栏数由服务端下发的页面触发）。组件清单在 [components.md](./components.md) §3，本文讲写法、约定与取舍
 - 来源：[components.md](./components.md) §3 的 `Tabs` 明确不做标签内容区；[ADR-004](./adr-004-events-and-input-ownership.md) §3.1 事件三分与状态归属；[app-model.md](./app-model.md) §5 保留存储
 - 读者：要实现这个组件的人，和要用它写页面的人
 
@@ -77,6 +77,7 @@ const [tab, setTab] = signal("all");
 | | 名字 | 说明 |
 |---|---|---|
 | prop | `initialValue` | 起始栏的 `value`，只在挂载时读；不设或对不上就是第一栏 |
+| prop | `scrollable` | 缺省 false：各标签等分宽度。true 时标签按文字定宽、标签栏可以横向滚动，用在栏数多或不固定、等分放不下的时候（§5.2） |
 | prop | `swipe` | 缺省 true。false 时内容区不响应横滑，只能点标签或发命令切换 |
 | 事件 | `onChange{value}` | 换到另一栏并停稳后报一次（§5.3） |
 | 命令 | `select{value}` | 带动画切到某一栏；`value` 对不上时不动，按 E5 上报 |
@@ -111,6 +112,14 @@ const [tab, setTab] = signal("all");
 - 点标签调 `animateScrollToPage`
 
 外观沿用 `Tabs`：`PrimaryTabRow`、标签等分宽度、未选中 `onSurfaceVariant`，与设计系统的偏离按 components.md §6 的宿主默认值规则处理。
+
+`scrollable` 时换成 `PrimaryScrollableTabRow`，其余不变（指示条跟手、选中色取目的栏、点标签滚动内容区）：
+
+- 标签按文字定宽，不少于 M3 的最小宽度（90dp）；第一个标签离左边 52dp，这是 M3 给滚动标签栏定的，让用户看出左边没有更多、右边被截断的那个后面还有
+- 标签栏自己跟着当前栏滚：换到一个在屏幕外的栏（滑动内容区、`select`），它的标签被带进视野
+- 手指横滑标签栏只滚动标签，不换栏
+
+等分还是滚动由页面按内容定，不由框架按栏数自动切：同一个页面的标签栏在两种排法之间跳，比哪一种都差。
 
 ### 5.3 `onChange` 的时机
 
@@ -197,7 +206,6 @@ effect(() => { if (tab() === props.status && pageVisible()) load(); });
 ## 9. 这一版不做
 
 - 头部折叠、标签吸顶的嵌套滚动。foundation 的示例里有 Pager 配 `NestedScrollConnection` 收起顶栏的写法，可行；将来做成 `TabPager` 的能力
-- 滚动标签栏（`PrimaryScrollableTabRow`），等出现栏数多或不固定的页面再加
 - 次级标签栏、图标或角标标签
 - 纵向翻页
 
@@ -209,6 +217,7 @@ effect(() => { if (tab() === props.status && pageVisible()) load(); });
 - 滑动、点标签、`select` 命令三种切换各报一次 `onChange`；点标签跨多栏时不报中间的栏
 - 增删栏：在当前栏之前加一栏不报 `onChange`、当前栏不变；删掉当前栏后落到相邻栏并报一次；同一次 flush 里加栏并 `select` 它能到达
 - 指示条跟手：Android 模拟器上慢速横拖，指示条停在两个标签之间，位置与内容区的偏移一致
+- `scrollable`：八栏时标签不再等分、末尾的在屏幕外；`select` 到末栏、连续滑动内容区后，当前栏的标签都在视野内并点亮；横滑标签栏不换栏、不报 `onChange`
 
 增删栏时页码与栏的对应有一个时间差：页码要到 Pager 下一次布局才跟上。`onChange` 因此按 Pager 布局时用的 key（`Tab` 的节点 id）找当前栏，不拿页码去查；标签栏的选中与指示条同样按这个 key 在新的栏里找位置，补上页码落后的那一帧（逐帧测试：在当前栏之前加一栏，每一帧选中的都是原来那一栏）；点标签和 `select` 滚向的是栏而不是页码，停下后不在那一栏就再滚过去（测试：滚动途中在当前栏与目的栏之间加一栏，仍停在目的栏，`onChange` 只报一次）；Pager 向组件要某一页时该页已不在，就给它一个空页。
 

@@ -7,8 +7,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -263,6 +266,61 @@ class TabPagerTest {
         onNodeWithText("row 70").assertIsDisplayed()
         onNodeWithText("row 20").assertDoesNotExist()
         assertTrue(problems.isEmpty(), problems.toString())
+    }
+
+    /** Eight tabs t1 … t8 (nodes 11 … 18) in a pager 360dp wide, with the props in [props]. */
+    private fun eightTabs(props: String, block: ComposeUiTest.() -> Unit) = runComposeUiTest {
+        val tabs = (1..8).joinToString("") { tab(10 + it, "t$it", it - 1) }
+        tree.apply("""[["c",1,"TabPager"],["p",1,"onChange",true],$props$tabs["i",0,1,0]]""")
+        setContent { MaterialTheme { Box(Modifier.size(360.dp, 400.dp)) { renderer.Render(tree.node(1)!!) } } }
+        waitForIdle()
+        assertTrue(problems.isEmpty(), problems.toString())
+        block()
+    }
+
+    @Test
+    fun byDefaultTheTabsShareTheWidthHoweverMany() = eightTabs("") {
+        onNodeWithText("T8").assertIsDisplayed()
+        assertEquals(45.dp, onNodeWithText("T8").getBoundsInRoot().width)
+    }
+
+    /** As wide as M3 lets a tab be at least, so the row runs past the edge and what is past it is not on screen. */
+    @Test
+    fun scrollableTabsKeepTheirWidthAndTheRowScrolls() = eightTabs("""["p",1,"scrollable",true],""") {
+        onNodeWithText("T1").assertIsDisplayed().assertIsSelected()
+        assertTrue(onNodeWithText("T1").getBoundsInRoot().width >= 90.dp)
+        onNodeWithText("T8").assertIsNotDisplayed()
+        onNodeWithText("T1").performTouchInput { swipeLeft(startX = centerX, endX = centerX - 300.dp.toPx()) }
+        waitForIdle()
+        onNodeWithText("T1").assertIsNotDisplayed()
+        // the row scrolled, the pager did not move
+        onNodeWithText("t1 content").assertIsDisplayed()
+        assertTrue(dispatched.isEmpty(), dispatched.toString())
+    }
+
+    /** The row follows the pager: a tab that was past the edge is brought into view when it becomes the one showing. */
+    @Test
+    fun theScrollableRowBringsTheTabShowingIntoView() = eightTabs("""["p",1,"scrollable",true],""") {
+        tree.apply("""[["x",1,"select",{"value":"t8"}]]""")
+        waitForIdle()
+        onNodeWithText("T8").assertIsDisplayed().assertIsSelected()
+        onNodeWithText("t8 content").assertIsDisplayed()
+        assertEquals(listOf("onChange" to """{"value":"t8"}"""), dispatched)
+        onNodeWithText("T7").performClick()
+        waitForIdle()
+        onNodeWithText("T7").assertIsSelected()
+        onNodeWithText("t7 content").assertIsDisplayed()
+    }
+
+    @Test
+    fun aSwipeOfTheContentMovesAScrollableRowToo() = eightTabs("""["p",1,"scrollable",true],""") {
+        repeat(4) {
+            // across most of the pager: the content is a short text at its left edge
+            onNodeWithText("t${it + 1} content").performTouchInput { swipeLeft(startX = 300.dp.toPx(), endX = 20.dp.toPx()) }
+            waitForIdle()
+        }
+        onNodeWithText("T5").assertIsDisplayed().assertIsSelected()
+        assertEquals((2..5).map { "onChange" to """{"value":"t$it"}""" }, dispatched)
     }
 
     @Test

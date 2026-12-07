@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabIndicatorScope
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -162,7 +164,7 @@ internal fun TabPagerComponent(scope: NodeScope) {
         snapshotFlow { shape.value.tabs.mapTo(HashSet()) { it.id } }.collect { ids -> stores.clearChildren { it !in ids } }
     }
     Column(scope.modifier(clickable = false)) {
-        TabRow(shape.value.tabs, state, holder.heading) { tab -> scrolls.launch { holder.scrollTo(tab) } }
+        TabRow(shape.value.tabs, state, holder.heading, scope.get<Boolean>("scrollable") == true) { tab -> scrolls.launch { holder.scrollTo(tab) } }
         HorizontalPager(
             state = state,
             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -183,12 +185,12 @@ internal fun TabPagerComponent(scope: NodeScope) {
 }
 
 /**
- * The tab row of a pager: the look of [TabsComponent], the selection from [state]. The label that is lit is the tab
+ * The tab row of a pager: the look of [TabsComponent], or with [scrollable] M3's scrolling row; the selection from [state]. The label that is lit is the tab
  * the pager is heading for, so a tap across several tabs lights its own at once and none of those in between; the
  * indicator is where the pager is, between two tabs while it slides.
  */
 @Composable
-private fun TabRow(tabs: List<UINode>, state: PagerState, heading: UINode?, onTap: (UINode) -> Unit) {
+private fun TabRow(tabs: List<UINode>, state: PagerState, heading: UINode?, scrollable: Boolean, onTap: (UINode) -> Unit) {
     // how far the pager's page numbers are behind [tabs]: when tabs come or go before the one showing, the row is
     // composed and laid out from the new tabs a frame before the pager counts its pages again. The page it last laid
     // out as current is found in the new tabs by its key; derived, as the layout changes every frame of a swipe
@@ -202,29 +204,27 @@ private fun TabRow(tabs: List<UINode>, state: PagerState, heading: UINode?, onTa
     }
     // a scroll to a tab lights that tab, wherever its page is by now; a swipe lights the page it will settle on
     val target = tabs.indexOf(heading).takeIf { it >= 0 } ?: (state.targetPage + behind).coerceIn(0, maxOf(0, tabs.size - 1))
-    PrimaryTabRow(
-        selectedTabIndex = target,
-        indicator = {
-            TabRowDefaults.PrimaryIndicator(
-                // read in the layout pass: the offset changes every frame of a swipe, and only this is laid out again
-                Modifier.tabIndicatorLayout { measurable, constraints, positions ->
-                    if (positions.isEmpty()) return@tabIndicatorLayout layout(0, 0) {}
-                    val last = positions.size - 1
-                    val at = (state.currentPage + behind + state.currentPageOffsetFraction).coerceIn(0f, last.toFloat())
-                    val from = at.toInt()
-                    val to = minOf(from + 1, last)
-                    val fraction = at - from
-                    val width = lerp(positions[from].contentWidth, positions[to].contentWidth, fraction).roundToPx()
-                    val left = lerp(positions[from].left, positions[to].left, fraction).roundToPx()
-                    // as wide as the label and centred in its tab: the row measures the indicator a tab wide, and
-                    // centres what comes back narrower (M3's own indicator, with matchContentSize, does the same)
-                    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-                    layout(placeable.width, placeable.height) { placeable.place(if (layoutDirection == LayoutDirection.Ltr) left else -left, 0) }
-                },
-                width = Dp.Unspecified,
-            )
-        },
-    ) {
+    val indicator: @Composable TabIndicatorScope.() -> Unit = {
+        TabRowDefaults.PrimaryIndicator(
+            // read in the layout pass: the offset changes every frame of a swipe, and only this is laid out again
+            Modifier.tabIndicatorLayout { measurable, constraints, positions ->
+                if (positions.isEmpty()) return@tabIndicatorLayout layout(0, 0) {}
+                val last = positions.size - 1
+                val at = (state.currentPage + behind + state.currentPageOffsetFraction).coerceIn(0f, last.toFloat())
+                val from = at.toInt()
+                val to = minOf(from + 1, last)
+                val fraction = at - from
+                val width = lerp(positions[from].contentWidth, positions[to].contentWidth, fraction).roundToPx()
+                val left = lerp(positions[from].left, positions[to].left, fraction).roundToPx()
+                // as wide as the label and centred in its tab: the row measures the indicator a tab wide, and
+                // centres what comes back narrower (M3's own indicator, with matchContentSize, does the same)
+                val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                layout(placeable.width, placeable.height) { placeable.place(if (layoutDirection == LayoutDirection.Ltr) left else -left, 0) }
+            },
+            width = Dp.Unspecified,
+        )
+    }
+    val labels: @Composable () -> Unit = {
         for ((page, tab) in tabs.withIndex()) key(tab.id) {
             Tab(
                 selected = page == target,
@@ -235,4 +235,8 @@ private fun TabRow(tabs: List<UINode>, state: PagerState, heading: UINode?, onTa
             )
         }
     }
+    // the scrolling row keeps the lit tab in view by itself: it scrolls to `selectedTabIndex` whenever that changes.
+    // Its edge padding and least tab width are M3's
+    if (scrollable) PrimaryScrollableTabRow(selectedTabIndex = target, indicator = indicator, tabs = labels)
+    else PrimaryTabRow(selectedTabIndex = target, indicator = indicator, tabs = labels)
 }
