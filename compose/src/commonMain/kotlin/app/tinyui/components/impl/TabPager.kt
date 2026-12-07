@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
@@ -235,8 +236,13 @@ private fun TabRow(tabs: List<UINode>, state: PagerState, heading: UINode?, scro
             )
         }
     }
-    // the scrolling row keeps the lit tab in view by itself: it scrolls to `selectedTabIndex` whenever that changes.
-    // Its edge padding and least tab width are M3's
-    if (scrollable) PrimaryScrollableTabRow(selectedTabIndex = target, indicator = indicator, tabs = labels)
-    else PrimaryTabRow(selectedTabIndex = target, indicator = indicator, tabs = labels)
+    if (!scrollable) return PrimaryTabRow(selectedTabIndex = target, indicator = indicator, tabs = labels)
+    // the scrolling row keeps the lit tab in view by itself, but only looks when `selectedTabIndex` changes: labels
+    // that change width under the same index (the App's language switched) can push the lit tab out. A row made anew
+    // looks again, and with the scroll kept outside it starts from where the old one was. Its edge padding and least
+    // tab width are M3's
+    val scroll = rememberScrollState()
+    key(tabs.map { it.props["text"] }) {
+        PrimaryScrollableTabRow(selectedTabIndex = target, scrollState = scroll, indicator = indicator, tabs = labels)
+    }
 }

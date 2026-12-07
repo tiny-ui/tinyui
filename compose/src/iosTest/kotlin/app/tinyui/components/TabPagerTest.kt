@@ -312,6 +312,19 @@ class TabPagerTest {
         onNodeWithText("t7 content").assertIsDisplayed()
     }
 
+    /** Labels before the tab showing grow under it (the language changed): the row brings it back into view. */
+    @Test
+    fun theTabShowingStaysInViewWhenLabelsChangeWidth() = eightTabs("""["p",1,"scrollable",true],""") {
+        tree.apply("""[["x",1,"select",{"value":"t8"}]]""")
+        waitForIdle()
+        onNodeWithText("T8").assertIsDisplayed()
+        tree.apply("[" + (1..7).joinToString(",") { """["p",${10 + it},"text","A MUCH LONGER LABEL $it"]""" } + "]")
+        waitForIdle()
+        onNodeWithText("t8 content").assertIsDisplayed()
+        onNodeWithText("T8").assertIsDisplayed().assertIsSelected()
+        assertEquals(listOf("onChange" to """{"value":"t8"}"""), dispatched)
+    }
+
     @Test
     fun aSwipeOfTheContentMovesAScrollableRowToo() = eightTabs("""["p",1,"scrollable",true],""") {
         repeat(4) {
