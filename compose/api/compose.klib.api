@@ -373,6 +373,15 @@ final class app.tinyui.components/IconValue { // app.tinyui.components/IconValue
         final fun <get-vector>(): androidx.compose.ui.graphics.vector/ImageVector // app.tinyui.components/IconValue.vector.<get-vector>|<get-vector>(){}[0]
 }
 
+final class app.tinyui.components/TabPagerStyle { // app.tinyui.components/TabPagerStyle|null[0]
+    constructor <init>(androidx.compose.ui.unit/Dp? = ..., androidx.compose.ui.unit/Dp? = ...) // app.tinyui.components/TabPagerStyle.<init>|<init>(androidx.compose.ui.unit.Dp?;androidx.compose.ui.unit.Dp?){}[0]
+
+    final val edgePadding // app.tinyui.components/TabPagerStyle.edgePadding|{}edgePadding[0]
+        final fun <get-edgePadding>(): androidx.compose.ui.unit/Dp? // app.tinyui.components/TabPagerStyle.edgePadding.<get-edgePadding>|<get-edgePadding>(){}[0]
+    final val minTabWidth // app.tinyui.components/TabPagerStyle.minTabWidth|{}minTabWidth[0]
+        final fun <get-minTabWidth>(): androidx.compose.ui.unit/Dp? // app.tinyui.components/TabPagerStyle.minTabWidth.<get-minTabWidth>|<get-minTabWidth>(){}[0]
+}
+
 final class app.tinyui.components/TextFieldStyle { // app.tinyui.components/TextFieldStyle|null[0]
     constructor <init>(androidx.compose.material3/TextFieldColors? = ..., androidx.compose.foundation.layout/PaddingValues? = ..., androidx.compose.ui.unit/Dp? = ...) // app.tinyui.components/TextFieldStyle.<init>|<init>(androidx.compose.material3.TextFieldColors?;androidx.compose.foundation.layout.PaddingValues?;androidx.compose.ui.unit.Dp?){}[0]
 
@@ -385,7 +394,7 @@ final class app.tinyui.components/TextFieldStyle { // app.tinyui.components/Text
 }
 
 final class app.tinyui.components/TinyUIDefaults { // app.tinyui.components/TinyUIDefaults|null[0]
-    constructor <init>(app.tinyui.components/TextFieldStyle? = ..., app.tinyui.components/TextFieldStyle? = ..., app.tinyui.components/ButtonStyle? = ..., app.tinyui.components/ButtonStyle? = ..., app.tinyui.components/ButtonStyle? = ..., app.tinyui.components/CheckboxStyle? = ..., androidx.compose.ui.text/TextLinkStyles? = ..., app.tinyui.components/BottomSheetStyle? = ..., app.tinyui.components/TopAppBarStyle? = ...) // app.tinyui.components/TinyUIDefaults.<init>|<init>(app.tinyui.components.TextFieldStyle?;app.tinyui.components.TextFieldStyle?;app.tinyui.components.ButtonStyle?;app.tinyui.components.ButtonStyle?;app.tinyui.components.ButtonStyle?;app.tinyui.components.CheckboxStyle?;androidx.compose.ui.text.TextLinkStyles?;app.tinyui.components.BottomSheetStyle?;app.tinyui.components.TopAppBarStyle?){}[0]
+    constructor <init>(app.tinyui.components/TextFieldStyle? = ..., app.tinyui.components/TextFieldStyle? = ..., app.tinyui.components/ButtonStyle? = ..., app.tinyui.components/ButtonStyle? = ..., app.tinyui.components/ButtonStyle? = ..., app.tinyui.components/CheckboxStyle? = ..., androidx.compose.ui.text/TextLinkStyles? = ..., app.tinyui.components/BottomSheetStyle? = ..., app.tinyui.components/TopAppBarStyle? = ..., app.tinyui.components/TabPagerStyle? = ...) // app.tinyui.components/TinyUIDefaults.<init>|<init>(app.tinyui.components.TextFieldStyle?;app.tinyui.components.TextFieldStyle?;app.tinyui.components.ButtonStyle?;app.tinyui.components.ButtonStyle?;app.tinyui.components.ButtonStyle?;app.tinyui.components.CheckboxStyle?;androidx.compose.ui.text.TextLinkStyles?;app.tinyui.components.BottomSheetStyle?;app.tinyui.components.TopAppBarStyle?;app.tinyui.components.TabPagerStyle?){}[0]
 
     final val bottomSheet // app.tinyui.components/TinyUIDefaults.bottomSheet|{}bottomSheet[0]
         final fun <get-bottomSheet>(): app.tinyui.components/BottomSheetStyle? // app.tinyui.components/TinyUIDefaults.bottomSheet.<get-bottomSheet>|<get-bottomSheet>(){}[0]
@@ -397,6 +406,8 @@ final class app.tinyui.components/TinyUIDefaults { // app.tinyui.components/Tiny
         final fun <get-outlinedButton>(): app.tinyui.components/ButtonStyle? // app.tinyui.components/TinyUIDefaults.outlinedButton.<get-outlinedButton>|<get-outlinedButton>(){}[0]
     final val smallTextField // app.tinyui.components/TinyUIDefaults.smallTextField|{}smallTextField[0]
         final fun <get-smallTextField>(): app.tinyui.components/TextFieldStyle? // app.tinyui.components/TinyUIDefaults.smallTextField.<get-smallTextField>|<get-smallTextField>(){}[0]
+    final val tabPager // app.tinyui.components/TinyUIDefaults.tabPager|{}tabPager[0]
+        final fun <get-tabPager>(): app.tinyui.components/TabPagerStyle? // app.tinyui.components/TinyUIDefaults.tabPager.<get-tabPager>|<get-tabPager>(){}[0]
     final val textButton // app.tinyui.components/TinyUIDefaults.textButton|{}textButton[0]
         final fun <get-textButton>(): app.tinyui.components/ButtonStyle? // app.tinyui.components/TinyUIDefaults.textButton.<get-textButton>|<get-textButton>(){}[0]
     final val textField // app.tinyui.components/TinyUIDefaults.textField|{}textField[0]
@@ -943,6 +954,7 @@ final val app.tinyui.components/app_tinyui_components_PropSpec_Str$stableprop //
 final val app.tinyui.components/app_tinyui_components_SizeValue_Fill$stableprop // app.tinyui.components/app_tinyui_components_SizeValue_Fill$stableprop|#static{}app_tinyui_components_SizeValue_Fill$stableprop[0]
 final val app.tinyui.components/app_tinyui_components_SizeValue_Fixed$stableprop // app.tinyui.components/app_tinyui_components_SizeValue_Fixed$stableprop|#static{}app_tinyui_components_SizeValue_Fixed$stableprop[0]
 final val app.tinyui.components/app_tinyui_components_SizeValue_Wrap$stableprop // app.tinyui.components/app_tinyui_components_SizeValue_Wrap$stableprop|#static{}app_tinyui_components_SizeValue_Wrap$stableprop[0]
+final val app.tinyui.components/app_tinyui_components_TabPagerStyle$stableprop // app.tinyui.components/app_tinyui_components_TabPagerStyle$stableprop|#static{}app_tinyui_components_TabPagerStyle$stableprop[0]
 final val app.tinyui.components/app_tinyui_components_TextFieldStyle$stableprop // app.tinyui.components/app_tinyui_components_TextFieldStyle$stableprop|#static{}app_tinyui_components_TextFieldStyle$stableprop[0]
 final val app.tinyui.components/app_tinyui_components_Theme$stableprop // app.tinyui.components/app_tinyui_components_Theme$stableprop|#static{}app_tinyui_components_Theme$stableprop[0]
 final val app.tinyui.components/app_tinyui_components_TinyUIDefaults$stableprop // app.tinyui.components/app_tinyui_components_TinyUIDefaults$stableprop|#static{}app_tinyui_components_TinyUIDefaults$stableprop[0]
@@ -1014,6 +1026,7 @@ final fun app.tinyui.components/app_tinyui_components_PropSpec_Str$stableprop_ge
 final fun app.tinyui.components/app_tinyui_components_SizeValue_Fill$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_SizeValue_Fill$stableprop_getter|app_tinyui_components_SizeValue_Fill$stableprop_getter(){}[0]
 final fun app.tinyui.components/app_tinyui_components_SizeValue_Fixed$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_SizeValue_Fixed$stableprop_getter|app_tinyui_components_SizeValue_Fixed$stableprop_getter(){}[0]
 final fun app.tinyui.components/app_tinyui_components_SizeValue_Wrap$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_SizeValue_Wrap$stableprop_getter|app_tinyui_components_SizeValue_Wrap$stableprop_getter(){}[0]
+final fun app.tinyui.components/app_tinyui_components_TabPagerStyle$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_TabPagerStyle$stableprop_getter|app_tinyui_components_TabPagerStyle$stableprop_getter(){}[0]
 final fun app.tinyui.components/app_tinyui_components_TextFieldStyle$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_TextFieldStyle$stableprop_getter|app_tinyui_components_TextFieldStyle$stableprop_getter(){}[0]
 final fun app.tinyui.components/app_tinyui_components_Theme$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_Theme$stableprop_getter|app_tinyui_components_Theme$stableprop_getter(){}[0]
 final fun app.tinyui.components/app_tinyui_components_TinyUIDefaults$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_TinyUIDefaults$stableprop_getter|app_tinyui_components_TinyUIDefaults$stableprop_getter(){}[0]

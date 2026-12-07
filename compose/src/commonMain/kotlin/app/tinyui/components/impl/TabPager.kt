@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.lerp
 import app.tinyui.components.Commands
+import app.tinyui.components.LocalTinyUIDefaults
 import app.tinyui.components.NodeScope
 import app.tinyui.components.UINode
 import kotlinx.coroutines.CoroutineStart
@@ -240,9 +241,17 @@ private fun TabRow(tabs: List<UINode>, state: PagerState, heading: UINode?, scro
     // the scrolling row keeps the lit tab in view by itself, but only looks when `selectedTabIndex` changes: labels
     // that change width under the same index (the App's language switched) can push the lit tab out. A row made anew
     // looks again, and with the scroll kept outside it starts from where the old one was. Its edge padding and least
-    // tab width are M3's
+    // tab width are M3's unless the host says otherwise (TinyUIDefaults.tabPager)
+    val style = LocalTinyUIDefaults.current.tabPager
     val scroll = rememberScrollState()
     key(tabs.map { it.props["text"] }) {
-        PrimaryScrollableTabRow(selectedTabIndex = target, scrollState = scroll, indicator = indicator, tabs = labels)
+        PrimaryScrollableTabRow(
+            selectedTabIndex = target,
+            scrollState = scroll,
+            edgePadding = style?.edgePadding ?: TabRowDefaults.ScrollableTabRowEdgeStartPadding,
+            indicator = indicator,
+            minTabWidth = style?.minTabWidth ?: TabRowDefaults.ScrollableTabRowMinTabWidth,
+            tabs = labels,
+        )
     }
 }

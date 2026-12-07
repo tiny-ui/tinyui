@@ -54,6 +54,19 @@ class TinyUIDefaults(
     val bottomSheet: BottomSheetStyle? = null,
     /** The size of `TopAppBar`: the bar's height and its back icon. */
     val topAppBar: TopAppBarStyle? = null,
+    /** The layout of a `TabPager`'s scrolling tab row: where the first tab starts and how narrow a tab may be. */
+    val tabPager: TabPagerStyle? = null,
+)
+
+/**
+ * What a host may set on the tab row of a `TabPager` with `scrollable`: [edgePadding] before the first tab (M3: 52dp)
+ * and [minTabWidth], the least width of a tab (M3: 90dp). A design system whose tabs start at the page's margin and
+ * are as wide as their labels sets both to 0: M3's tab keeps 16dp on each side of its label, so the first label lines
+ * up with a 16dp page margin. The equal-width row of a `TabPager` without `scrollable` has neither.
+ */
+class TabPagerStyle(
+    val edgePadding: Dp? = null,
+    val minTabWidth: Dp? = null,
 )
 
 /**
