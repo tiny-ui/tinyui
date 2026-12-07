@@ -59,7 +59,7 @@ class UINode(val id: Int, val type: String) {
 C 把最重的活放在最稀缺的线程上，排除。A 与 B 的差别只有 apply 放哪个线程。选 B，依据是 Compose 快照系统的设计本身：`Snapshot.withMutableSnapshot` 可在任意线程调用，块内所有写入在 apply 时**原子地**对其他线程可见，Recomposer 观察到 apply 后在主线程调度重组——这是为跨线程写状态准备的机制。三个理由：主线程只剩重组（JS 线程此刻反正被 flush 占着，J1 是 K 入口返回前的最后一件事）；不需要 op 中间形态，流式解析器读到 `["p", 2, "text", "x"]` 直接写 `nodes[2].props["text"]`，零分配；顺序天然正确——节点表只有一个写者（JS 线程，单车道），主线程只读，事务原子性由 `withMutableSnapshot` 保证，与 ADR-002"完整一次 flush 或什么都没有"一致。
 
 **纪律**（B 的全部风险所在）：
-- 节点表**只允许 JS 线程写**；Kotlin 侧任何逻辑不得改 `props` / `children`，想改 UI 只能经 K 入口让 JS 发 patch。唯一例外是 unmount 清表，发生在页面作用域 cancel、引擎关闭之后
+- 节点表**只允许 JS 线程写**；Kotlin 侧任何逻辑不得改 `props` / `children`，想改 UI 只能经 K 入口让 JS 发 patch。唯一例外是卸载时清表：页面作用域 cancel 后，在引擎锁内、unmount 之后、引擎关闭之前清空，与正在 apply 的 entry 串行
 - 锁序：JS 线程持 `JsRuntime` Mutex 时短暂取快照全局锁；主线程从不在持快照锁时去拿 Mutex——K 入口是 `launch` 出去的挂起调用，不在 composable 或快照块内阻塞。禁止在 composable 里 `runBlocking` 进引擎
 - E5 的"跳过并上报"在解析器里就地处理，坏 op 不进快照
 

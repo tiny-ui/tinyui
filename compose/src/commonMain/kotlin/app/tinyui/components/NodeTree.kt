@@ -21,7 +21,7 @@ internal class PatchProblem(val op: String, val reason: String) {
 }
 
 /**
- * The page's node table. Only the JS thread writes it, inside [apply]; the main thread only recomposes
+ * The page's node table. Only whoever holds the page's engine writes it, in [apply] or [clear]; the main thread only recomposes
  * (docs/adr-003-kotlin-node-tree-and-registry.md §3.2). Op semantics: docs/patch-protocol.md.
  */
 internal class NodeTree(private val registry: ComponentRegistry, private val report: (PatchProblem) -> Unit) {
@@ -67,7 +67,7 @@ internal class NodeTree(private val registry: ComponentRegistry, private val rep
         for (p in flush.problems) report(p)
     }
 
-    /** Drops every node like `r` would: their queues close, so nothing waits on a node that is gone. */
+    /** Drops every node like `r` would: their queues close, so nothing waits on a node that is gone. Under the engine lock, like [apply]. */
     fun clear() {
         for (node in nodes.values) if (node !== root) node.commands.cancel()
         root.children.clear()

@@ -10,6 +10,7 @@ import kotlinx.coroutines.withTimeout
 import wang.harlon.quickjs.JsBytecode
 import app.tinyui.components.registerBuiltins
 import app.tinyui.components.ComponentRegistry
+import kotlin.concurrent.Volatile
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -69,6 +70,7 @@ class PageHostTest {
                 if (event === "onTagged") { __host_call("http.request", 21, JSON.stringify({ channel: "app", method: "POST", url: "/code", body: {}, tags: { captchaScene: "signup" } })); __host_call("http.request", 22, JSON.stringify({ channel: "app", method: "GET", url: "/code", tags: { n: 1 } })); }
                 if (event === "onEncrypt") { __host_call("crypto.rsaEncrypt", 23, JSON.stringify({ text: "s3cret", publicKey: payloadJson })); __host_call("crypto.rsaEncrypt", 24, JSON.stringify({ text: "s3cret", publicKey: "bm9wZQ==" })); }
                 if (event === "onNavigate") { __host_send("navigation.push", JSON.stringify({ page: "pages/detail", params: { id: 42 } })); __host_send("navigation.pop", JSON.stringify({ result: { saved: true } })); __host_send("navigation.replace", JSON.stringify({ page: "pages/next", params: {}, since: "pages/first" })); __host_send("navigation.pop", JSON.stringify({ result: null, since: "pages/first" })); patches.push(["p",1,"text","navigated"]); }
+                if (event === "onStall") patches.push(["p",999,"text","stall"]);
                 if (event === "onSeq") { seq.push(JSON.parse(payloadJson).i); patches.push(["p",1,"text","seq " + seq.length + " " + (seq.every((v, i) => v === i) ? "ordered" : "shuffled")]); }
             },
             emit(topic, json) { if (topic === "probe") __host_send("navigation.pop", JSON.stringify({ result: "probe" })); emits++; patches.push(["p",1,"text", topic + " " + json + " #" + emits]); },
@@ -203,6 +205,34 @@ class PageHostTest {
         withContext(Dispatchers.Default) { delay(300) }
         assertEquals(emptyList(), errors.map { it.kind })
         assertNull(host.failure)
+    }
+
+    @Test
+    fun closingLeavesTheTreeToTheEntryThatIsApplyingIt() = runTest {
+        // the host closes from the main thread while the JS thread is inside apply (here: held in the E5 report it makes)
+        val gate = Gate()
+        val stalling = TinyUIHost(ComponentRegistry().registerBuiltins(), object : PageSink {
+            override fun error(error: PageError) {
+                if ("unknown node 999" !in error.message) return
+                gate.entered = true
+                while (!gate.open) { /* hold the JS thread inside apply until the test lets go */ }
+            }
+            override fun log(line: String) {}
+        })
+        val host = host(app = stalling)
+        host.start()
+        host.await { host.tree.root.children.isNotEmpty() }
+        val mounted = host.tree.size
+        host.dispatch(2, "onStall", "{}")
+        try {
+            host.await { gate.entered }
+            host.close()
+            assertEquals(mounted, host.tree.size, "close() must not touch the tree while an entry is in it")
+        } finally {
+            gate.open = true // a failing assertion must not strand the JS thread
+        }
+        host.await { host.tree.size == 1 }
+        assertTrue(host.tree.root.children.isEmpty())
     }
 
     @Test
@@ -515,3 +545,8 @@ class PageHostTest {
 }
 
 private val Merchant = PageLocal<String>()
+
+private class Gate {
+    @Volatile var entered = false
+    @Volatile var open = false
+}

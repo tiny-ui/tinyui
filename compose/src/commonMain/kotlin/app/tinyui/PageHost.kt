@@ -225,14 +225,19 @@ class PageHost internal constructor(
 
     internal fun close() {
         scope.cancel() // pending entries and timers are its children
-        tree.clear()
         // not a child of `scope`: cancelling the page must not cancel its own teardown; the lock orders it after any running entry
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 runtime.withEngine {
-                    bridge.close()
-                    entries?.let { e -> runCatching { e.call("unmount") }; e.close() }
-                    entries = null
+                    try {
+                        bridge.close()
+                        entries?.let { e -> runCatching { e.call("unmount") }; e.close() }
+                        entries = null
+                    } finally {
+                        // under the lock and after unmount: an entry or unmount may still be applying a flush, and the
+                        // tree is only ever written by whoever holds the engine (NodeTree)
+                        tree.clear()
+                    }
                 }
             } finally {
                 runtime.close()
