@@ -1,6 +1,6 @@
 # 内置组件：schema、布局 prop、首批清单
 
-- 状态：已定（2026-09-16）；M2 的实现依据；2026-09-25 按 [ADR-007](./adr-007-host-boundary.md) 加 `Icon`、`Loading` 与公共 prop `role` / `selected`；2026-10-28 为注册流程加 `Checkbox`、`CodeField`、`Select` / `Option`、`TextField` 外观与焦点、`Text` 内联链接；2026-11-03 为登录流程加 `Tabs`；2026-11-05 为登录流程加 `LazyColumn` 的分组（`SectionHeader`、`IndexBar`）；2026-11-12 `BottomSheet` 的内容改为每次打开重建（破坏性：children 只收函数），`TextField` / `CodeField` 加 `autoFocus`；2026-12-03 加 `TabPager` / `Tab`（[tab-pager.md](./tab-pager.md)）
+- 状态：已定（2026-09-16）；M2 的实现依据；2026-09-25 按 [ADR-007](./adr-007-host-boundary.md) 加 `Icon`、`Loading` 与公共 prop `role` / `selected`；2026-10-28 为注册流程加 `Checkbox`、`CodeField`、`Select` / `Option`、`TextField` 外观与焦点、`Text` 内联链接；2026-11-03 为登录流程加 `Tabs`；2026-11-05 为登录流程加 `LazyColumn` 的分组（`SectionHeader`、`IndexBar`）；2026-11-12 `BottomSheet` 的内容改为每次打开重建（破坏性：children 只收函数），`TextField` / `CodeField` 加 `autoFocus`；2026-12-03 加 `TabPager` / `Tab`（[tab-pager.md](./tab-pager.md)），2026-12-07 加它的 `scrollable`
 - 来源：ADR-003 §3.3 / §3.4（注册表、schema、公共布局 prop）、ADR-004（事件三分、命令、文本框）；roadmap C 组
 - 相关：[runtime-api.md](./runtime-api.md) §3（`h()` 怎么处理 prop）、[patch-protocol.md](./patch-protocol.md) §4（值类型）
 
@@ -105,7 +105,7 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 | `BackHandler` | `enabled`（默认 true）；不接受布局 prop | `onBack` | | |
 | `Menu` | `open`（必填）；不接受布局 prop | `onSelect{value}`、`onDismiss`（点了菜单外面） | | 是：`Option` |
 | `Tabs` | `value`（选中的 `Option` 的 value；不设或对不上就一个都不选） | `onSelect{value}` | | 是：`Option` |
-| `TabPager` | `initialValue`（起始栏的 `value`，只在挂载时读）、`swipe`（缺省 true） | `onChange{value}` | `select{value}` | 是：`Tab` |
+| `TabPager` | `initialValue`（起始栏的 `value`，只在挂载时读）、`scrollable`（缺省 false：标签等分；true 时标签按文字定宽、标签栏可横向滚动）、`swipe`（缺省 true） | `onChange{value}` | `select{value}` | 是：`Tab` |
 | `Tab` | `value`（必填）、`text`（必填）；不接受布局 prop；只在 `TabPager` 的直接 children 里起作用 | | | 是：这一栏的内容 |
 | `Divider` | `thickness`（dp，默认 1）、`color`（默认 `outlineVariant`） | | | |
 

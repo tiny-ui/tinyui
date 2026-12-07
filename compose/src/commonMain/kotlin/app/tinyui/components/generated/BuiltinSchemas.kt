@@ -452,6 +452,7 @@ object BuiltinSchemas {
         type = "TabPager",
         props = mapOf(
             "initialValue" to PropSpec.Str(default = null, required = false, initial = true),
+            "scrollable" to PropSpec.Bool(default = false, required = false, initial = false),
             "swipe" to PropSpec.Bool(default = true, required = false, initial = false),
         ),
         events = mapOf(

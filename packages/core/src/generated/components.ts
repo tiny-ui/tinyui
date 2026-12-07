@@ -451,6 +451,8 @@ export type TabPagerCommands = {
 export interface TabPagerProps extends LayoutProps {
     /** value of the Tab to start at; unset or unmatched starts at the first */
     initialValue?: string;
+    /** tabs as wide as their labels in a row that scrolls, for more tabs than fit side by side; off, they share the width equally */
+    scrollable?: boolean;
     /** off for content with a sideways gesture of its own: the tabs and `select` still switch */
     swipe?: boolean;
     onChange?: (e: TabPagerChangePayload) => void;
