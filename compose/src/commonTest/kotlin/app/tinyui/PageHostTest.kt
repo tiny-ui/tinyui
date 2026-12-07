@@ -12,8 +12,6 @@ import app.tinyui.components.registerBuiltins
 import app.tinyui.components.ComponentRegistry
 import kotlin.concurrent.Volatile
 import kotlin.test.Test
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -217,8 +215,7 @@ class PageHostTest {
             override fun error(error: PageError) {
                 if ("unknown node 999" !in error.message) return
                 gate.entered = true
-                val since = TimeSource.Monotonic.markNow()
-                while (!gate.open && since.elapsedNow() < 3.seconds) { /* hold the JS thread inside apply */ }
+                while (!gate.open) { /* hold the JS thread inside apply until the test lets go */ }
             }
             override fun log(line: String) {}
         })
@@ -227,10 +224,13 @@ class PageHostTest {
         host.await { host.tree.root.children.isNotEmpty() }
         val mounted = host.tree.size
         host.dispatch(2, "onStall", "{}")
-        host.await { gate.entered }
-        host.close()
-        assertEquals(mounted, host.tree.size, "close() must not touch the tree while an entry is in it")
-        gate.open = true
+        try {
+            host.await { gate.entered }
+            host.close()
+            assertEquals(mounted, host.tree.size, "close() must not touch the tree while an entry is in it")
+        } finally {
+            gate.open = true // a failing assertion must not strand the JS thread
+        }
         host.await { host.tree.size == 1 }
         assertTrue(host.tree.root.children.isEmpty())
     }
