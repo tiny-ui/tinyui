@@ -178,7 +178,10 @@ describe("tinyui-native", () => {
             ["2026-1-2", "yyyy-MM-dd"], ["2026-01-02 ", "yyyy-MM-dd"], ["2026/01/02", "yyyy-MM-dd"], ["26-01-02", "yyyy-MM-dd"],
             ["2026-02-30", "yyyy-MM-dd"], ["2026-13-01", "yyyy-MM-dd"], ["2026-01-00", "yyyy-MM-dd"], ["2026-01-02 24:00", "yyyy-MM-dd HH:mm"],
             ["2026-01-02 10:60", "yyyy-MM-dd HH:mm"], ["2026x01", "yyyy.MM"], ["", "yyyy"],
+            // nothing after the last field, a line end included; a field written twice with two values
+            ["2026-01-02\n", "yyyy-MM-dd"], ["2026-01 (2025)", "yyyy-MM (yyyy)"], ["2026-01-02 1:02", "yyyy-MM-dd H:HH"],
         ] as const) assert.throws(() => i18n.parseDate(text, pattern), invalid, `${text} as ${pattern}`);
+        assert.equal(i18n.parseDate("2026-01 (2026)", "yyyy-MM (yyyy)"), Date.UTC(2026, 0, 1), "a field written twice with one value is that value");
         assert.throws(() => i18n.parseDate("7 Sep 2026", "d MMM yyyy"), (e: HostError) => invalid(e) && e.message.includes("MMM"));
         assert.throws(() => i18n.parseDate(20260102 as unknown as string, "yyyyMMdd"), invalid);
     });

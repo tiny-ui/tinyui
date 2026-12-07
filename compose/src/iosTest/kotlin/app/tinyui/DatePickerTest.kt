@@ -103,4 +103,23 @@ class DatePickerTest {
         assertTrue(onAllNodes(hasText("2026年12月15日", substring = true)).fetchSemanticsNodes().isNotEmpty(), "the 15th, described in Chinese")
         onNode(hasText("December 15, 2026", substring = true)).assertDoesNotExist()
     }
+
+    /** A bound on one side only, beyond the years M3 lists by default: the list reaches it, and the day can be picked. */
+    @Test
+    fun aBoundOnOneSideBeyondM3sYearsStillOpens() {
+        picker(request(min = "2200-01-10")) { answer ->
+            onNode(hasText("January 15, 2200", substring = true)).performClick()
+            waitForIdle()
+            onNodeWithText("Use it").performClick()
+            waitForIdle()
+            assertEquals(day("2200-01-15"), answer())
+        }
+        picker(request(max = "1850-06-20")) { answer ->
+            onNode(hasText("June 15, 1850", substring = true)).performClick()
+            waitForIdle()
+            onNodeWithText("Use it").performClick()
+            waitForIdle()
+            assertEquals(day("1850-06-15"), answer())
+        }
+    }
 }

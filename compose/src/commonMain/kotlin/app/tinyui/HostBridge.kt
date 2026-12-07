@@ -127,7 +127,9 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
                 val min = day("min")
                 val max = day("max")
                 if (min != null && max != null && min > max) throw HostException("E_INVALID", "ui.pickDate: min is after max")
-                val texts = DialogTexts.of(host.currentLocale())
+                // read once: the buttons and the calendar are in one language
+                val locale = host.currentLocale()
+                val texts = DialogTexts.of(locale)
                 // today in the App's time zone: a wall clock shifted by its offset reads, as UTC, the local date
                 val now = Clock.System.now().toEpochMilliseconds()
                 val today = isoDateToUtcMillis(utcMillisToIsoDate(now + zoneOffset(now.toDouble()) * 60_000L))!!
@@ -137,7 +139,7 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
                         title = a.str("title") ?: texts.selectDate,
                         confirm = a.str("confirm") ?: texts.ok,
                         cancel = a.str("cancel") ?: texts.cancel,
-                        locale = host.currentLocale(),
+                        locale = locale,
                     ),
                 )
                 picked?.let { JsonPrimitive(utcMillisToIsoDate(it)).toString() } ?: "null"

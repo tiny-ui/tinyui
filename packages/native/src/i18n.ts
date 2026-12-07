@@ -137,7 +137,14 @@ export function parseDate(text: string, pattern: string): number {
     const found = typeof text === "string" ? new RegExp(`^${source}$`).exec(text) : null;
     if (!found) throw invalid();
     const parts = [1970, 1, 1, 0, 0, 0, 0];
-    into.forEach((part, i) => { parts[part] = Number(found[i + 1]); });
+    const given = new Set<number>();
+    into.forEach((part, i) => {
+        const value = Number(found[i + 1]);
+        // a field written twice says one thing: "2026-01 (2025)" as "yyyy-MM (yyyy)" is no time
+        if (given.has(part) && parts[part] !== value) throw invalid();
+        given.add(part);
+        parts[part] = value;
+    });
     const [year, month, day, hour, minute, second, ms] = parts as [number, number, number, number, number, number, number];
     // the wall time as if it were UTC; setUTCFullYear because Date.UTC reads a year under 100 as 19xx
     const date = new Date(0);

@@ -47,8 +47,13 @@ internal class DatePickerRequest(
     /** The picked day; null when the dialog was dismissed. */
     val result = CompletableDeferred<Long?>()
 
-    // M3 lists these years and refuses a selection or a month outside them; its own default where the page gives no bound
-    val years: IntRange = (min?.let(::utcYear) ?: DatePickerDefaults.YearRange.first)..(max?.let(::utcYear) ?: DatePickerDefaults.YearRange.last)
+    // M3 lists these years and refuses a selection or a month outside them; its own default where the page gives no
+    // bound, stretched to reach a bound given on the other side alone (from 2200 on: M3's own list ends at 2100)
+    val years: IntRange = run {
+        val from = min?.let(::utcYear)
+        val to = max?.let(::utcYear)
+        (from ?: minOf(DatePickerDefaults.YearRange.first, to ?: Int.MAX_VALUE))..(to ?: maxOf(DatePickerDefaults.YearRange.last, from ?: Int.MIN_VALUE))
+    }
     val selected: Long? = value?.takeIf { isSelectableDate(it) && utcYear(it) in years }
 
     /** The month the calendar opens on: the selected day's, else the one nearest [today] that has a day to pick. */
