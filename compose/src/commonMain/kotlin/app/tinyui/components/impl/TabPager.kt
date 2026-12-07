@@ -241,16 +241,19 @@ private fun TabRow(tabs: List<UINode>, state: PagerState, heading: UINode?, scro
     // the scrolling row keeps the lit tab in view by itself, but only looks when `selectedTabIndex` changes: labels
     // that change width under the same index (the App's language switched) can push the lit tab out. A row made anew
     // looks again, and with the scroll kept outside it starts from where the old one was. Its edge padding and least
-    // tab width are M3's unless the host says otherwise (TinyUIDefaults.tabPager)
+    // tab width are M3's unless the host says otherwise (TinyUIDefaults.tabPager); a host that changes them while the
+    // page runs moves the tabs the same way, so they are part of the key too
     val style = LocalTinyUIDefaults.current.tabPager
+    val edgePadding = style?.edgePadding ?: TabRowDefaults.ScrollableTabRowEdgeStartPadding
+    val minTabWidth = style?.minTabWidth ?: TabRowDefaults.ScrollableTabRowMinTabWidth
     val scroll = rememberScrollState()
-    key(tabs.map { it.props["text"] }) {
+    key(tabs.map { it.props["text"] }, edgePadding, minTabWidth) {
         PrimaryScrollableTabRow(
             selectedTabIndex = target,
             scrollState = scroll,
-            edgePadding = style?.edgePadding ?: TabRowDefaults.ScrollableTabRowEdgeStartPadding,
+            edgePadding = edgePadding,
             indicator = indicator,
-            minTabWidth = style?.minTabWidth ?: TabRowDefaults.ScrollableTabRowMinTabWidth,
+            minTabWidth = minTabWidth,
             tabs = labels,
         )
     }
