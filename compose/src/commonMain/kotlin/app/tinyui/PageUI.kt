@@ -47,12 +47,15 @@ internal class DatePickerRequest(
     /** The picked day; null when the dialog was dismissed. */
     val result = CompletableDeferred<Long?>()
 
-    // M3 lists these years and refuses a selection or a month outside them; its own default where the page gives no
-    // bound, stretched to reach a bound given on the other side alone (from 2200 on: M3's own list ends at 2100)
+    // M3 lists these years and refuses a selection or a month outside them. A side the page leaves open ends where
+    // M3's own list does (1900, 2100), or a century past the bound on the other side when that is further: from 2200
+    // on is 2200 to 2300, not a list that ends before it starts
     val years: IntRange = run {
         val from = min?.let(::utcYear)
         val to = max?.let(::utcYear)
-        (from ?: minOf(DatePickerDefaults.YearRange.first, to ?: Int.MAX_VALUE))..(to ?: maxOf(DatePickerDefaults.YearRange.last, from ?: Int.MIN_VALUE))
+        val first = from ?: minOf(DatePickerDefaults.YearRange.first, (to ?: Int.MAX_VALUE) - OPEN_YEARS)
+        val last = to ?: maxOf(DatePickerDefaults.YearRange.last, (from ?: Int.MIN_VALUE + OPEN_YEARS) + OPEN_YEARS)
+        first..last
     }
     val selected: Long? = value?.takeIf { isSelectableDate(it) && utcYear(it) in years }
 
@@ -61,6 +64,11 @@ internal class DatePickerRequest(
 
     override fun isSelectableDate(utcTimeMillis: Long): Boolean = (min == null || utcTimeMillis >= min) && (max == null || utcTimeMillis <= max)
     override fun isSelectableYear(year: Int): Boolean = year in years
+
+    private companion object {
+        /** How many years an open side lists past the bound on the other side, at the least. */
+        const val OPEN_YEARS = 100
+    }
 }
 
 /** The page's own snackbar and dialog (docs/native-api.md `ui`), drawn by [TinyUIPage] over the page. */

@@ -104,6 +104,18 @@ class DatePickerTest {
         onNode(hasText("December 15, 2026", substring = true)).assertDoesNotExist()
     }
 
+    /** The side left open ends where M3's list does (1900, 2100), or a century past the other bound when that is further. */
+    @Test
+    fun anOpenSideListsM3sYearsOrACenturyPastTheBound() {
+        assertEquals(1900..2100, request().years)
+        assertEquals(2023..2123, request(min = "2023-12-07").years)
+        assertEquals(1900..2026, request(max = "2026-12-07").years)
+        assertEquals(2050..2150, request(min = "2050-01-01").years)
+        assertEquals(2200..2300, request(min = "2200-01-10").years)
+        assertEquals(1750..1850, request(max = "1850-06-20").years)
+        assertEquals(2023..2026, request(min = "2023-12-07", max = "2026-12-07").years)
+    }
+
     /** A bound on one side only, beyond the years M3 lists by default: the list reaches it, and the day can be picked. */
     @Test
     fun aBoundOnOneSideBeyondM3sYearsStillOpens() {
