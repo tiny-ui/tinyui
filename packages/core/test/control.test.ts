@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { bridge } from "./host-stub.ts";
-import { mount, tinyui, transaction, unmount } from "./helpers.ts";
-import { BottomSheet, Button, Column, For, h, Keyed, onCleanup, Show, signal, Text, thunk, type Children } from "../src/index.ts";
+import { drain, mount, tinyui, transaction, unmount } from "./helpers.ts";
+import { BottomSheet, Button, Column, For, h, Keyed, onCleanup, PullToRefresh, Show, signal, Text, thunk, type Children } from "../src/index.ts";
 
 const g = globalThis as Record<string, unknown>;
 afterEach(() => unmount());
@@ -253,5 +253,68 @@ describe("BottomSheet", () => {
 
     it("rejects static children", () => {
         assert.throws(() => mount(() => h(Column, null, h(BottomSheet as never, { open: false }, h(Text, { text: "static" })))), /children must be a function/);
+    });
+});
+
+describe("PullToRefresh", () => {
+    const dispatch = (node: number) => transaction(() => tinyui().dispatch(node, "onRefresh", "{}"));
+
+    it("hands its props on to the node, and without a handler binds no event", () => {
+        mount(() => {
+            const [on, setOn] = signal(true);
+            g["__setOn"] = setOn;
+            return h(PullToRefresh, { width: "fill", enabled: thunk(() => on()) }, h(Text, { text: "list" }));
+        });
+        assert.deepEqual(bridge.ops(), [["c", 1, "Text"], ["p", 1, "text", "list"], ["c", 2, "PullToRefresh"], ["p", 2, "width", "fill"], ["p", 2, "enabled", true], ["i", 2, 1, 0], ["i", 0, 2, 0]]);
+        assert.deepEqual(transaction(() => (g["__setOn"] as (v: boolean) => void)(false)), [["p", 2, "enabled", false]]);
+        unmount();
+    });
+
+    it("ends the refresh when what the handler returned settles, either way", async () => {
+        let settle: { resolve: () => void; reject: (e: Error) => void } | null = null;
+        mount(() => h(PullToRefresh, { onRefresh: () => new Promise<void>((resolve, reject) => { settle = { resolve, reject }; }) }));
+        assert.deepEqual(bridge.ops(), [["c", 1, "PullToRefresh"], ["p", 1, "onRefresh", true], ["i", 0, 1, 0]]);
+
+        assert.deepEqual(dispatch(1), [], "still refreshing");
+        settle!.resolve();
+        await drain();
+        assert.deepEqual(transaction(() => {}), [["x", 1, "finish", {}]]);
+
+        // the test runner fails a test on any unhandled rejection: stand in for it while one is expected
+        const unhandled: unknown[] = [];
+        const runner = process.listeners("unhandledRejection");
+        process.removeAllListeners("unhandledRejection");
+        process.on("unhandledRejection", (e) => { unhandled.push(e); });
+        dispatch(1);
+        settle!.reject(new Error("offline"));
+        await drain();
+        process.removeAllListeners("unhandledRejection");
+        for (const listener of runner) process.on("unhandledRejection", listener);
+        assert.deepEqual(transaction(() => {}), [["x", 1, "finish", {}]]);
+        assert.equal((unhandled[0] as Error).message, "offline", "the failure is the handler's: let out, it is unhandled");
+        unmount();
+    });
+
+    it("ends at once when the handler returns nothing", () => {
+        let calls = 0;
+        mount(() => h(PullToRefresh, { onRefresh: () => { calls++; } }));
+        assert.deepEqual(dispatch(1), [["x", 1, "finish", {}]]);
+        assert.equal(calls, 1);
+        unmount();
+    });
+
+    it("sends nothing to a node that is gone", async () => {
+        let resolve: () => void = () => {};
+        mount(() => {
+            const [shown, setShown] = signal(true);
+            g["__setShown"] = setShown;
+            return h(Column, null, h(Show as never, { when: thunk(() => shown()) }, (() => h(PullToRefresh, { onRefresh: () => new Promise<void>((r) => { resolve = r; }) })) as never));
+        });
+        dispatch(1);
+        transaction(() => (g["__setShown"] as (v: boolean) => void)(false));
+        resolve();
+        await drain();
+        assert.deepEqual(transaction(() => {}), []);
+        unmount();
     });
 });

@@ -22,6 +22,7 @@
 | | `Show` | 条件分支 |
 | | `Keyed` | 值一换就整块重建 |
 | | `BottomSheet` | 弹层：内容每次打开重建 |
+| | `PullToRefresh` | 下拉刷新：`onRefresh` 返回的 Promise 落定时收起指示器（[pull-to-refresh.md](./pull-to-refresh.md)） |
 | 命令 | `ref()` → `Ref`，`ref.cmd(name, args?)` | 对节点发一次性动作 |
 | 异步 | `resource(fetcher)` / `resource(source, fetcher)` | 同步期建 signal，异步期写；`load()` 可等待 |
 | | `action(fn)` → `[run, running]` | 不会和自己重叠的操作：在途时再调用直接丢弃 |

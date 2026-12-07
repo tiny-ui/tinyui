@@ -17,6 +17,7 @@ import app.tinyui.components.impl.LoadingComponent
 import app.tinyui.components.impl.MenuComponent
 import app.tinyui.components.impl.OptionComponent
 import app.tinyui.components.impl.PopoverComponent
+import app.tinyui.components.impl.PullToRefreshComponent
 import app.tinyui.components.impl.RadioButtonComponent
 import app.tinyui.components.impl.RowComponent
 import app.tinyui.components.impl.SectionHeaderComponent
@@ -61,4 +62,5 @@ fun ComponentRegistry.registerBuiltins(): ComponentRegistry = apply {
     register(BuiltinSchemas.Divider) { scope -> DividerComponent(scope) }
     register(BuiltinSchemas.TabPager) { scope -> TabPagerComponent(scope) }
     register(BuiltinSchemas.Tab) { scope -> TabComponent(scope) }
+    register(BuiltinSchemas.PullToRefresh) { scope -> PullToRefreshComponent(scope) }
 }

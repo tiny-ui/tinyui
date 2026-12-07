@@ -468,6 +468,25 @@ export interface TabProps {
     children?: Children;
 }
 
+export interface PullToRefreshRefreshPayload {
+}
+
+export interface PullToRefreshFinishArgs {
+}
+
+export type PullToRefreshCommands = {
+    finish: PullToRefreshFinishArgs;
+};
+
+/** The node behind `PullToRefresh`: an M3 pull-to-refresh around scrolling content. A pull past the threshold shows the indicator and fires `onRefresh`; the indicator stays until the `finish` command. Pages use the `PullToRefresh` component of tinyui-core, which sends `finish` when what `onRefresh` returned has settled. */
+export interface PullToRefreshProps extends LayoutProps {
+    /** false ignores the pull; a refresh already running goes on */
+    enabled?: boolean;
+    onRefresh?: (e: PullToRefreshRefreshPayload) => void;
+    ref?: Ref<PullToRefreshCommands>;
+    children?: Children;
+}
+
 export interface IntrinsicElements {
     Column: ColumnProps;
     Row: RowProps;
@@ -496,6 +515,7 @@ export interface IntrinsicElements {
     Image: ImageProps;
     TabPager: TabPagerProps;
     Tab: TabProps;
+    PullToRefresh: PullToRefreshProps;
 }
 
 export const Column = "Column";
@@ -525,3 +545,4 @@ export const IndexBar = "IndexBar";
 export const Image = "Image";
 export const TabPager = "TabPager";
 export const Tab = "Tab";
+export const PullToRefresh = "PullToRefresh";

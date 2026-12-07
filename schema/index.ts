@@ -27,5 +27,6 @@ import IndexBar from "./components/index-bar.ts";
 import Image from "./components/image.ts";
 import TabPager from "./components/tab-pager.ts";
 import Tab from "./components/tab.ts";
+import PullToRefresh from "./components/pull-to-refresh.ts";
 
-export default [Column, Row, Box, Text, Button, RadioButton, TextField, LazyColumn, Spacer, Icon, Loading, BottomSheet, Divider, Checkbox, CodeField, Select, Option, Popover, TopAppBar, BackHandler, Menu, Tabs, SectionHeader, IndexBar, Image, TabPager, Tab];
+export default [Column, Row, Box, Text, Button, RadioButton, TextField, LazyColumn, Spacer, Icon, Loading, BottomSheet, Divider, Checkbox, CodeField, Select, Option, Popover, TopAppBar, BackHandler, Menu, Tabs, SectionHeader, IndexBar, Image, TabPager, Tab, PullToRefresh];

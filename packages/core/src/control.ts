@@ -1,6 +1,7 @@
-// For / Show / Keyed / BottomSheet: docs/runtime-api.md §4; slot mechanics in node.ts.
+// For / Show / Keyed / BottomSheet / PullToRefresh: docs/runtime-api.md §4; slot mechanics in node.ts.
 import { disposeOwner, effect, onCleanup, signal, untrack, type Owner } from "./reactive.ts";
-import { CONTROL, h, renderInOwner, Slot, thunk, type Node } from "./node.ts";
+import { CONTROL, h, ref, renderInOwner, Slot, thunk, type Children, type Node, type Props } from "./node.ts";
+import type { LayoutProps, PullToRefreshCommands } from "./generated/components.ts";
 
 /** `T` without its falsy values: what a condition holds while it is true. */
 export type Truthy<T> = Exclude<T, false | null | undefined | 0 | "">;
@@ -176,4 +177,50 @@ export function BottomSheet<T>(props: BottomSheetProps<T>): Node {
     // bound whenever the page passes it, even unset at first: a later value must still reach the node (unset again: null, the host's)
     const cap = "maxHeightFraction" in props ? { maxHeightFraction: thunk(() => props.maxHeightFraction) } : {};
     return h("BottomSheet", { open: thunk(() => !!props.open), ...cap, ...(onDismiss ? { onDismiss } : {}) }, slot);
+}
+
+export interface PullToRefreshProps extends LayoutProps {
+    /** False ignores the pull; a refresh already running goes on. */
+    enabled?: boolean;
+    /**
+     * Fires when a pull is let go past the threshold. The indicator stays until what this returns has settled, either
+     * way; returning nothing ends it at once. A failure is the handler's to show: one it lets out is an unhandled rejection.
+     */
+    onRefresh?: () => Promise<unknown> | void;
+    /** The scrolling content, usually one `LazyColumn`; content that cannot scroll cannot be pulled. */
+    children?: Children;
+}
+
+/**
+ * M3 pull-to-refresh around scrolling content (docs/pull-to-refresh.md). Whether a refresh is running is the native
+ * side's: the pull starts it there, and this ends it when the page's `onRefresh` has settled. There is no `refreshing`
+ * for the page to keep in step.
+ */
+export function PullToRefresh(props: PullToRefreshProps): Node {
+    const node = ref<PullToRefreshCommands>();
+    const onRefresh = props.onRefresh;
+    let disposed = false;
+    onCleanup(() => { disposed = true; });
+    // a refresh that outlives the node (the page left, a Show took it away) has nothing to end
+    const finish = (): void => { if (!disposed) node.cmd("finish"); };
+    const forwarded: Props = {};
+    for (const key of Object.keys(props)) {
+        if (key === "children" || key === "onRefresh" || key === "ref") continue;
+        // a dynamic prop reaches a component as a getter (node.ts callComponent): hand it on as the binding it was
+        const get = Object.getOwnPropertyDescriptor(props, key)?.get;
+        forwarded[key] = get ? thunk(get) : (props as Props)[key];
+    }
+    // without a handler the node has no `onRefresh`, and does not answer the pull at all
+    const handler = onRefresh && ((): void => {
+        let result: Promise<unknown> | void;
+        try {
+            result = onRefresh();
+        } catch (e) {
+            finish();
+            throw e;
+        }
+        if (result instanceof Promise) void result.then(finish, (e: unknown) => { finish(); throw e; });
+        else finish();
+    });
+    return h("PullToRefresh", { ...forwarded, ref: node, ...(handler ? { onRefresh: handler } : {}) }, props.children);
 }
