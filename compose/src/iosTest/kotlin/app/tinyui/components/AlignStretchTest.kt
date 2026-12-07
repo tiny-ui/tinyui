@@ -76,6 +76,18 @@ class AlignStretchTest {
         assertTrue("LazyColumn" in reported[0], reported[0])
     }
 
+    /** The lazy list is found through what wraps it: under a PullToRefresh it is reported the same, not asked. */
+    @Test
+    fun aLazyListUnderPullToRefreshIsReportedNotACrash() {
+        render(
+            """[["c",1,"Row"],["p",1,"width",360],["p",1,"align","stretch"],""" +
+                """["c",2,"PullToRefresh"],["p",2,"weight",1],["p",2,"onRefresh",true],["c",4,"LazyColumn"],["i",2,4,0],""" +
+                """["c",3,"Button"],["p",3,"text","Resend"],["i",0,1,0],["i",1,2,0],["i",1,3,1]]""",
+        ) { assertTrue(height("Resend") < 56.dp, "button not stretched: ${height("Resend")}") }
+        assertEquals(1, reported.size, reported.toString())
+        assertTrue("LazyColumn" in reported[0], reported[0])
+    }
+
     /** Under a box with both sizes fixed nothing is asked, so a lazy list there blocks nothing: stretched, no problem. */
     @Test
     fun aLazyListInAFixedBoxBlocksNothing() {
