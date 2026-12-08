@@ -268,7 +268,7 @@ const [method, setMethod] = signal("phone");
 </LazyColumn>
 ```
 
-`Divider` 是 M3 `HorizontalDivider`：占满宽度的一条线，缩进用 `paddingHorizontal`（2026-10-12 加，与 Compose 组件对齐；像素上等同 `<Box width="fill" height={1} background="outlineVariant" />`，内置是为了写法与默认值跟 M3 走）。不做：竖线（`VerticalDivider`，还没有页面需要）与一像素 hairline（尺寸只按 dp 过桥）。`dash` / `dashGap`（2026-12-08 加，交易详情触发：设计稿的头部与字段之间是 10dp 一段、隔 5dp 的虚线）：M3 没有虚线分隔，设了 `dash` 时框架自己画——与 `HorizontalDivider` 同样是满宽、高为 `thickness` 的一块里居中一笔，换成 Compose 的 `dashPathEffect`，粗细、颜色照旧；不设时仍是 `HorizontalDivider`。名字取 SwiftUI `StrokeStyle(dash:)` 的 `dash`；prop 只能是标量，所以不像 SwiftUI / SVG（`stroke-dasharray`）那样收一个数组，拆成段长与间距两个数，即 Figma 描边的 Dash / Gap、Android shape 的 `dashWidth` / `dashGap`。只给 `dash` 时间距与段等长，同 SwiftUI 只给一个数的约定。
+`Divider` 是 M3 `HorizontalDivider`：占满宽度的一条线，缩进用 `paddingHorizontal`（2026-10-12 加，与 Compose 组件对齐；像素上等同 `<Box width="fill" height={1} background="outlineVariant" />`，内置是为了写法与默认值跟 M3 走）。不做：竖线（`VerticalDivider`，还没有页面需要）与一像素 hairline（尺寸只按 dp 过桥）。`dash` / `dashGap`（2026-12-08 加，交易详情触发：设计稿的头部与字段之间是 10dp 一段、隔 5dp 的虚线）：M3 没有虚线分隔，设了 `dash` 时框架自己画——与 `HorizontalDivider` 同样沿节点顶部画满宽、`thickness` 粗的一笔，换成 Compose 的 `dashPathEffect`，粗细、颜色照旧，布局 `height` 只让节点变高、不让线变粗；段或间距不足一个像素画不出来，这时画实线；不设时仍是 `HorizontalDivider`。名字取 SwiftUI `StrokeStyle(dash:)` 的 `dash`；prop 只能是标量，所以不像 SwiftUI / SVG（`stroke-dasharray`）那样收一个数组，拆成段长与间距两个数，即 Figma 描边的 Dash / Gap、Android shape 的 `dashWidth` / `dashGap`。只给 `dash` 时间距与段等长，同 SwiftUI 只给一个数的约定。
 
 `Image` 画一张图（2026-11-26 加，第一个需要的业务页面触发：随包的多色插画、CDN 上的国旗）。`src` 有两种来源：
 
