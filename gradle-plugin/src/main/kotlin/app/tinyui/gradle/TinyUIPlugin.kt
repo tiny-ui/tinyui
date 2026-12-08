@@ -118,6 +118,12 @@ class TinyUIPlugin : Plugin<Project> {
             hostVersion.set(tinyui.hostVersion)
             channel.set(tinyui.channel.orElse(""))
             packageNames.set(provider { tinyui.packages.names.toList() })
+            // -Ptinyui.<pkg>.dev, or the same key in local.properties: the build follows that package on a dev server
+            devServers.set(provider {
+                // every such line of local.properties, so that one for a package the build does not embed is an error rather than nothing
+                val written = local.stringPropertyNames().mapNotNull { key -> Regex("""^tinyui\.(.+)\.dev$""").matchEntire(key)?.let { it.groupValues[1] to local.getProperty(key).trim() } }.toMap()
+                written + tinyui.packages.names.mapNotNull { pkg -> providers.gradleProperty("tinyui.$pkg.dev").orNull?.let { pkg to it.trim() } }
+            })
             outputDir.set(layout.buildDirectory.dir("generated/tinyui/commonMain/kotlin"))
         }
         pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
