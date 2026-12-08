@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
@@ -35,6 +36,12 @@ describe("tinyui dev", { skip: qjsc ? false : "no qjsc-kmp on this machine" }, (
         return server;
     };
     const get = (path: string) => fetch(server.url + path);
+    /** The status of a request sent as written: `fetch` resolves `..` and sets Host itself, the server has to hold without either. */
+    const raw = (path: string, headers: Record<string, string> = {}) =>
+        new Promise<number>((done, fail) => {
+            request({ host: "127.0.0.1", port: server.port, path, headers }, (res) => { res.resume(); done(res.statusCode!); }).on("error", fail).end();
+        });
+    const built = (build: string, file: string) => join(root, "dist", "dev", build, ...file.split("/"));
     const current = async () => (await (await get("/current")).json()) as DevCurrent;
     const page = (name: string) => join(root, "src", "pages", name);
     const edit = async (file: string, change: (text: string) => string) => writeFile(file, change(await readFile(file, "utf8")));
@@ -52,7 +59,9 @@ describe("tinyui dev", { skip: qjsc ? false : "no qjsc-kmp on this machine" }, (
         for (const name of manifest.pages) {
             const bytecode = await get(`/builds/${now.build}/${manifest.files[name]}.jsb`);
             assert.equal(bytecode.status, 200, name);
-            assert.equal(Buffer.from(await bytecode.arrayBuffer()).subarray(0, 4).toString(), "QJKB");
+            const bytes = Buffer.from(await bytecode.arrayBuffer());
+            assert.equal(bytes.subarray(0, 4).toString(), "QJKB");
+            assert.deepEqual(bytes, await readFile(built(now.build!, `${manifest.files[name]}.jsb`)), `${name}: the whole module as it was built`);
             assert.equal((await get(`/builds/${now.build}/${manifest.files[name]}.js.map`)).status, 200, `${name} map`);
         }
         for (const asset of manifest.assets!) assert.equal((await get(`/builds/${now.build}/${asset}`)).status, 200, asset);
@@ -62,8 +71,12 @@ describe("tinyui dev", { skip: qjsc ? false : "no qjsc-kmp on this machine" }, (
         await start();
         const { build } = await current();
         assert.equal((await get(`/builds/${build}/pages/home.js`)).status, 404, "the ESM output is not part of a package");
-        assert.equal((await get(`/builds/${build}/../../../tinyui.config.json`)).status, 404);
-        assert.equal((await get(`/builds/${build}/%2e%2e/%2e%2e/package.json`)).status, 404);
+        // sent as written: the path reaches the server with its dots in it
+        assert.equal(await raw(`/builds/${build}/manifest.json`), 200);
+        assert.equal(await raw(`/builds/${build}/../${build}/manifest.json`), 404);
+        assert.equal(await raw(`/builds/${build}/../../../tinyui.config.json`), 404);
+        assert.equal(await raw(`/builds/${build}/%2e%2e/%2e%2e/%2e%2e/tinyui.config.json`), 404);
+        assert.equal(await raw(`/builds/${build}/pages/../manifest.json`), 404);
         assert.equal((await get("/builds/nope/manifest.json")).status, 404);
         assert.equal((await get("/")).status, 404);
         assert.equal((await fetch(server.url + "/current", { method: "POST" })).status, 405);
@@ -84,10 +97,10 @@ describe("tinyui dev", { skip: qjsc ? false : "no qjsc-kmp on this machine" }, (
         assert.deepEqual(events.map((e) => e.kind), ["built", "built"]);
     });
 
-    it("names a build by its content: a change that does not reach the output, or one undone, is no new build", async () => {
+    it("names a build by its content: a change that does not reach it, or one undone, is no new build", async () => {
         await start();
         const first = (await current()).build!;
-        await edit(page("home.tsx"), (text) => `// a comment\n${text}`);
+        await writeFile(join(root, "NOTES.md"), "not a source of any page\n");
         await server.rebuild();
         assert.equal((await current()).build, first);
         assert.equal(events.at(-1)!.kind, "unchanged");
@@ -100,6 +113,30 @@ describe("tinyui dev", { skip: qjsc ? false : "no qjsc-kmp on this machine" }, (
         await server.rebuild();
         assert.equal((await current()).build, first, "the same sources are the same build again");
         assert.equal((await get(`/builds/${first}/manifest.json`)).status, 200);
+    });
+
+    it("an edit that only moves lines is a new build for its source map, with every page as it was", async () => {
+        await start();
+        const first = (await current()).build!;
+        const before = (await (await get(`/builds/${first}/manifest.json`)).json()) as Manifest;
+        const map = await (await get(`/builds/${first}/${before.files["fixture/home"]}.js.map`)).text();
+        await edit(page("home.tsx"), (text) => `// a comment\n${text}`);
+        await server.rebuild();
+        const second = (await current()).build!;
+        assert.notEqual(second, first);
+        const manifest = (await (await get(`/builds/${second}/manifest.json`)).json()) as Manifest;
+        assert.deepEqual(manifest.hashes, before.hashes, "nothing a mounted page runs changed: a host leaves it mounted");
+        assert.notEqual(await (await get(`/builds/${second}/${manifest.files["fixture/home"]}.js.map`)).text(), map, "an error is mapped to the lines as they are now");
+    });
+
+    it("answers only to a loopback name while it is bound to loopback", async () => {
+        await start();
+        assert.equal(await raw("/current", { host: `127.0.0.1:${server.port}` }), 200);
+        assert.equal(await raw("/current", { host: `localhost:${server.port}` }), 200);
+        // a page of another site whose name was made to resolve to this machine
+        assert.equal(await raw("/current", { host: `evil.example:${server.port}` }), 403);
+        const { build } = await current();
+        assert.equal(await raw(`/builds/${build}/manifest.json`, { host: "evil.example" }), 403);
     });
 
     it("a restart serves the same build under the same name: a host does not reload what it already runs", async () => {
@@ -144,6 +181,17 @@ describe("tinyui dev", { skip: qjsc ? false : "no qjsc-kmp on this machine" }, (
         assert.equal(new Set(seen).size, 5);
         const statuses = await Promise.all(seen.map(async (build) => (await get(`/builds/${build}/manifest.json`)).status));
         assert.deepEqual(statuses, [404, 404, 200, 200, 200]);
+        assert.deepEqual((await readdir(join(root, "dist", "dev"))).sort(), seen.slice(2).sort(), "and nothing else of the earlier ones");
+
+        // a page none of these edits changed is still mounted from the first build, and reads its images when it shows them
+        const manifest = (await (await get(`/builds/${seen[4]}/manifest.json`)).json()) as Manifest;
+        assert.ok(manifest.assets!.length > 0);
+        for (const asset of manifest.assets!) {
+            const image = await get(`/builds/${seen[0]}/${asset}`);
+            assert.equal(image.status, 200, `${asset}: named by its content, served from a build that has it`);
+            assert.deepEqual(Buffer.from(await image.arrayBuffer()), await readFile(built(seen[4]!, asset)));
+        }
+        assert.equal((await get(`/builds/${seen[0]}/${manifest.files["fixture/home"]}.jsb`)).status, 404, "a page is not: its code may have changed");
     });
 
     it("keeps the generated types current, and does not rebuild because it wrote them", async () => {
@@ -160,7 +208,9 @@ describe("tinyui dev", { skip: qjsc ? false : "no qjsc-kmp on this machine" }, (
         const manifest = (await (await get(`/builds/${first}/manifest.json`)).json()) as Manifest;
         assert.deepEqual(Object.keys(manifest.contracts!), ["fixture/home", "fixture/nested/detail"], "the build carries the contracts just written");
 
-        // the watcher sees the change and the files it leads to: one build for the strings, none for the types
+        // the watcher sees the change and the files it leads to: one build for the strings, none for the types.
+        // (First let pass what the system still delivers of the files this test wrote just before the server started.)
+        await new Promise((done) => setTimeout(done, 300));
         events.length = 0;
         await writeFile(join(root, "i18n", "en.json"), JSON.stringify({ "home.title": "Home", "home.more": "More" }));
         await until(async () => (await current()).build !== first);
@@ -177,9 +227,19 @@ describe("tinyui dev", { skip: qjsc ? false : "no qjsc-kmp on this machine" }, (
         await until(async () => (await current()).build !== first);
     });
 
-    it("says which port is taken, and that the host names the same one", async () => {
+    it("says which port is taken, and that the host names the same one; the server that has it keeps its files", async () => {
         await start();
-        await assert.rejects(dev({ root, port: server.port, watch: false, dist: join(tmp, "other-dist") }), /port \d+ on 127\.0\.0\.1 is in use.*tinyui\.fixture\.dev/);
+        const { build } = await current();
+        // started twice by mistake, in the same project: the same directory
+        await assert.rejects(dev({ root, port: server.port, watch: false }), /port \d+ on 127\.0\.0\.1 is in use.*tinyui\.fixture\.dev/);
+        assert.equal((await get(`/builds/${build}/manifest.json`)).status, 200);
+        assert.equal((await get(`/builds/${build}/pages/home.jsb`)).status, 200);
+    });
+
+    it("gives a host on the network an address it can reach when every interface is bound", async () => {
+        await start({ host: "0.0.0.0" });
+        assert.doesNotMatch(server.url, /0\.0\.0\.0/);
+        assert.equal((await get("/current")).status, 200);
     });
 });
 

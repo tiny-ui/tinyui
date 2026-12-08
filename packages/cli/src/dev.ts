@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { watch, type FSWatcher } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { networkInterfaces } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { build, type Manifest } from "./build.ts";
 import { loadConfig } from "./config.ts";
@@ -20,6 +21,11 @@ const NOT_SOURCES = new Set(["node_modules", "dist", ".git", ".idea", ".local"])
 /** Builds kept on disk: a page that is still loading one must find its files after the next two edits. */
 const KEPT_BUILDS = 3;
 
+/** The names a server bound to loopback answers to: a page of some other site that resolves to 127.0.0.1 does not get the sources. */
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
+const isLoopback = (host: string) => host === "127.0.0.1" || host === "localhost" || host === "::1";
+const isWildcard = (host: string) => host === "0.0.0.0" || host === "::";
+
 export interface DevOptions {
     /** Project root, as for `tinyui build`. */
     root: string;
@@ -27,7 +33,7 @@ export interface DevOptions {
     port?: number;
     /** Loopback unless told otherwise: the server hands out source maps, which carry the page sources. */
     host?: string;
-    /** Where the builds go; emptied at start. Defaults to `<root>/dist/dev`. */
+    /** Where the builds go; emptied once the port is bound. Defaults to `<root>/dist/dev`. */
     dist?: string;
     /** Kept current with the strings, as `tinyui i18n --ts` writes it. */
     i18nTs?: string;
@@ -57,6 +63,7 @@ export interface DevCurrent {
 }
 
 export interface DevServer {
+    /** An address a host can be given: the one bound, or this machine's address on the network when every interface is bound. */
     url: string;
     port: number;
     current(): DevCurrent;
@@ -75,13 +82,14 @@ export async function dev(options: DevOptions): Promise<DevServer> {
     const dist = resolve(options.dist ?? join(root, "dist", "dev"));
     const config = await loadConfig(root);
     const emit = options.onEvent ?? (() => {});
-    await rm(dist, { recursive: true, force: true });
-    await mkdir(dist, { recursive: true });
 
-    const builds = new Map<string, Set<string>>();
+    /** Per build, the paths a host may ask for, and which of them are images. */
+    const builds = new Map<string, { files: Set<string>; assets: Set<string> }>();
     let current: string | null = null;
     let error: string | null = null;
     let attempts = 0;
+    /** The build that only makes sure nothing was missed while the watchers were not in place yet: silent unless it finds something. */
+    let settling = false;
 
     /** The files `tinyui i18n` / `tinyui routes` would write; read again on each build, the config may have changed. */
     async function generated(): Promise<GeneratedFile[]> {
@@ -108,18 +116,19 @@ export async function dev(options: DevOptions): Promise<DevServer> {
             }
             const result = await build({ root, out: staging, version: "dev", ...(options.qjsc !== undefined && { qjsc: options.qjsc }) });
             const manifest = JSON.parse(await readFile(result.manifest, "utf8")) as Manifest;
-            const id = buildId(manifest);
+            const id = buildId(manifest, await Promise.all(manifest.pages.map((page) => readFile(join(staging, `${manifest.files[page]}.js.map`)))));
             if (builds.has(id)) {
                 // nothing a host loads changed, or an edit was undone: the build is already there
                 await rm(staging, { recursive: true, force: true });
             } else {
                 await rename(staging, join(dist, id));
-                builds.set(id, servedFiles(manifest));
+                builds.set(id, { files: servedFiles(manifest), assets: new Set(manifest.assets ?? []) });
             }
             const changed = current !== id;
             current = id;
             error = null;
-            emit(changed ? { kind: "built", build: id, pages: manifest.pages.length, ms: Date.now() - started } : { kind: "unchanged", build: id, ms: Date.now() - started });
+            if (changed) emit({ kind: "built", build: id, pages: manifest.pages.length, ms: Date.now() - started });
+            else if (!settling) emit({ kind: "unchanged", build: id, ms: Date.now() - started });
             await prune();
         } catch (e) {
             await rm(staging, { recursive: true, force: true });
@@ -160,8 +169,11 @@ export async function dev(options: DevOptions): Promise<DevServer> {
         return running;
     }
 
+    const host = options.host ?? "127.0.0.1";
     const server = createServer((req, res) => respond(req, res));
     function respond(req: IncomingMessage, res: ServerResponse): void {
+        // DNS rebinding: a web page whose name resolves here would otherwise read the sources through the browser
+        if (isLoopback(host) && !LOOPBACK_HOSTS.has((req.headers.host ?? "").replace(/:\d+$/, "").toLowerCase())) return void res.writeHead(403).end();
         if (req.method !== "GET" && req.method !== "HEAD") return void res.writeHead(405).end();
         const path = (req.url ?? "").split("?")[0]!;
         if (path === "/current") {
@@ -170,15 +182,19 @@ export async function dev(options: DevOptions): Promise<DevServer> {
         }
         const match = /^\/builds\/([^/]+)\/(.+)$/.exec(path);
         const file = match?.[2];
+        if (!match || file === undefined) return void res.writeHead(404).end();
         // only what the manifest lists: nothing else of the build, and nothing outside it
-        if (!match || file === undefined || !builds.get(match[1]!)?.has(file)) return void res.writeHead(404).end();
-        readFile(join(dist, match[1]!, ...file.split("/"))).then(
+        let from = builds.get(match[1]!)?.files.has(file) ? match[1]! : undefined;
+        // a page no build since has changed stays mounted from a build that is gone by now (pruned, or from before a
+        // restart), and reads its images when it shows them: an image is named by its content, so any build that has it serves it
+        if (from === undefined) from = [...builds].reverse().find(([, build]) => build.assets.has(file))?.[0];
+        if (from === undefined) return void res.writeHead(404).end();
+        readFile(join(dist, from, ...file.split("/"))).then(
             (bytes) => res.writeHead(200, { "content-type": contentType(file), "cache-control": "no-store" }).end(bytes),
             () => res.writeHead(404).end(),
         );
     }
 
-    const host = options.host ?? "127.0.0.1";
     await new Promise<void>((done, fail) => {
         server.once("error", (e: NodeJS.ErrnoException) => {
             fail(e.code === "EADDRINUSE" ? new Error(`dev: port ${options.port} on ${host} is in use; pass another --port (the host's tinyui.${config.name}.dev has to name the same one)`) : e);
@@ -188,13 +204,24 @@ export async function dev(options: DevOptions): Promise<DevServer> {
     const address = server.address();
     if (address === null || typeof address === "string") throw new Error("dev: the server did not bind a port");
 
-    await rebuild();
+    // the port is this server's now: only then is the directory, which another server of this project would be serving from
+    await rm(dist, { recursive: true, force: true });
+    await mkdir(dist, { recursive: true });
     const ignored = new Set([options.i18nTs, options.routesTs].filter((f) => f !== undefined).map((f) => resolve(root, f)));
     if (config.contracts !== undefined && options.routesTs !== undefined) ignored.add(join(root, config.contracts));
+    await rebuild();
     const watching = options.watch === false ? null : await watchSources(root, dist, ignored, () => void rebuild());
+    if (watching) {
+        // an edit made after that build read the sources and before the watchers were in place raised no event: look once more.
+        // (Watching first instead does not do: the system then delivers what was written shortly before the server started.)
+        settling = true;
+        await rebuild();
+        settling = false;
+    }
 
+    const reachable = isWildcard(host) ? lanAddress() : host;
     return {
-        url: `http://${host.includes(":") ? `[${host}]` : host}:${address.port}`,
+        url: `http://${reachable.includes(":") ? `[${reachable}]` : reachable}:${address.port}`,
         port: address.port,
         current: () => ({ protocol: DEV_PROTOCOL, package: config.name, build: current, error }),
         rebuild,
@@ -207,12 +234,22 @@ export async function dev(options: DevOptions): Promise<DevServer> {
 }
 
 /**
- * Names a build by what a host would load from it: every file is in `hashes`, and the rest of the manifest is what
- * the host reads about the pages. When and from which commit it was built is not part of it.
+ * Names a build by what a host would load from it: every file of the package is in `hashes`, the rest of the manifest
+ * is what the host reads about the pages, and [maps] are the pages' source maps, which the manifest does not hash
+ * (an edit that only moves lines changes nothing else, and an error is then reported against the lines as they are
+ * now). When and from which commit it was built is not part of it.
  */
-function buildId(manifest: Manifest): string {
+function buildId(manifest: Manifest, maps: Buffer[]): string {
     const { version: _version, createdAt: _createdAt, ...content } = manifest;
-    return createHash("sha256").update(JSON.stringify(content)).digest("hex").slice(0, 12);
+    const hash = createHash("sha256").update(JSON.stringify(content));
+    for (const map of maps) hash.update(createHash("sha256").update(map).digest());
+    return hash.digest("hex").slice(0, 12);
+}
+
+/** This machine's address on the network, for a device that is not this machine; loopback when it has none. */
+function lanAddress(): string {
+    const addresses = Object.values(networkInterfaces()).flatMap((list) => list ?? []).filter((a) => !a.internal);
+    return (addresses.find((a) => a.family === "IPv4") ?? addresses[0])?.address ?? "127.0.0.1";
 }
 
 /** The paths of a build a host may ask for: the package as it is embedded, and each page's source map. */
