@@ -162,7 +162,21 @@ abstract class GenerateTinyUIBuild : DefaultTask() {
 }
 
 /** A dev server's address goes into Kotlin source and into every request: scheme, host, port, and nothing a string template or a path could hide in. */
-private val DEV_SERVER = Regex("""^https?://(\[[0-9A-Fa-f:]+]|[A-Za-z0-9.-]+)(:[0-9]{1,5})?/?$""")
+private val DEV_SERVER = Regex("""^https?://(\[[0-9A-Fa-f:]+]|[A-Za-z0-9.-]+)(:([0-9]{1,5}))?/?$""")
+
+private fun isDevServer(url: String): Boolean {
+    val port = (DEV_SERVER.matchEntire(url) ?: return false).groupValues[3]
+    return port.isEmpty() || port.toInt() in 1..65535
+}
+
+private val DEV_KEY = Regex("""^tinyui\.(.+)\.dev$""")
+
+/**
+ * Package name → address, from every `tinyui.<name>.dev` of local.properties ([local]) and of the Gradle properties
+ * ([gradle], which win): whatever the name, so that [tinyUIBuildSource] can refuse one the build does not embed.
+ */
+internal fun devServerEntries(local: Map<String, String>, gradle: Map<String, String>): Map<String, String> =
+    (local + gradle).mapNotNull { (key, value) -> DEV_KEY.matchEntire(key)?.let { it.groupValues[1] to value.trim() } }.toMap()
 
 /** The text of `TinyUIBuild.kt`; throws [IllegalArgumentException] for a declaration that cannot be built. */
 internal fun tinyUIBuildSource(pkg: String, host: String, channelName: String, packageNames: List<String>, devServers: Map<String, String>): String {
@@ -173,7 +187,7 @@ internal fun tinyUIBuildSource(pkg: String, host: String, channelName: String, p
     }
     for ((name, url) in devServers) {
         require(name in packageNames) { "tinyui.$name.dev: the build embeds no package named $name; it embeds $packageNames" }
-        require(DEV_SERVER.matches(url)) { "tinyui.$name.dev must be the address tinyui dev prints (http://127.0.0.1:8790), got \"$url\"" }
+        require(isDevServer(url)) { "tinyui.$name.dev must be the address tinyui dev prints (http://127.0.0.1:8790), got \"$url\"" }
         // what a dev server serves is not signed: no build that goes to users may follow one, whoever asked for it
         require(channelName != "production") { "TinyUI: tinyui.$name.dev=$url, and this build embeds for production; remove the line" }
     }

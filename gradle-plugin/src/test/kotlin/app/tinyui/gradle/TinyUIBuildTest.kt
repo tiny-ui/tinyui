@@ -32,9 +32,21 @@ class TinyUIBuildTest {
     @Test
     fun anAddressIsSchemeHostAndPortOnly() {
         for (ok in listOf("http://localhost:8790", "http://[::1]:8790", "https://dev.example", "http://10.0.2.2:8790/")) source(dev = mapOf("login" to ok))
-        for (bad in listOf("127.0.0.1:8790", "http://127.0.0.1:8790/builds", "http://127.0.0.1:8790?x=\$y", "ftp://x", "http://a b", "http://\${x}")) {
+        for (bad in listOf("127.0.0.1:8790", "http://127.0.0.1:8790/builds", "http://127.0.0.1:8790?x=\$y", "ftp://x", "http://a b", "http://\${x}", "http://127.0.0.1:0", "http://127.0.0.1:65536", "http://127.0.0.1:99999")) {
             assertFailsWith<IllegalArgumentException>(bad) { source(dev = mapOf("login" to bad)) }
         }
+    }
+
+    @Test
+    fun devServersComeFromLocalPropertiesAndFromTheCommandLineWhateverThePackage() {
+        val entries = devServerEntries(
+            local = mapOf("sdk.dir" to "/sdk", "tinyui.login.dir" to "../login", "tinyui.login.dev" to " http://127.0.0.1:8791 ", "tinyui.cn-transactions.dev" to "http://127.0.0.1:8793"),
+            gradle = mapOf("tinyui.hostVersion" to "3", "tinyui.login.dev" to "http://127.0.0.1:9001", "tinyui.wallet.dev" to "http://127.0.0.1:8790"),
+        )
+        assertEquals(mapOf("login" to "http://127.0.0.1:9001", "cn-transactions" to "http://127.0.0.1:8793", "wallet" to "http://127.0.0.1:8790"), entries)
+        // a package the build does not embed is refused wherever it was named: -P is not dropped silently
+        val e = assertFailsWith<IllegalArgumentException> { source(dev = entries) }
+        assertTrue("the build embeds no package named wallet" in e.message!!)
     }
 
     @Test
