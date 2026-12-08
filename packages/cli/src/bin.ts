@@ -176,8 +176,10 @@ const COMMANDS: Record<string, { options: Options; run: (v: Values, positionals:
             const pkg = server.current().package;
             const overNetwork = v["host"] !== undefined && !["127.0.0.1", "localhost", "::1"].includes(v["host"] as string);
             process.stdout.write(
-                `${pkg} on ${server.url}; a host follows it with tinyui.${pkg}.dev=${server.url} in its local.properties ` +
-                    (overNetwork ? "(any device that reaches this address gets the page sources)\n" : `(Android: adb reverse tcp:${server.port} tcp:${server.port})\n`),
+                `${pkg} on ${server.urls.join(", ")}; a host follows it with tinyui.${pkg}.dev=${server.url} in its local.properties ` +
+                    (overNetwork
+                        ? `(${server.urls.length > 1 ? "or another of these addresses, whichever is on the device's network; " : ""}any device that reaches it gets the page sources)\n`
+                        : `(Android: adb reverse tcp:${server.port} tcp:${server.port})\n`),
             );
             await new Promise<void>((done) => {
                 process.once("SIGINT", done);

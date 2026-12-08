@@ -63,8 +63,10 @@ export interface DevCurrent {
 }
 
 export interface DevServer {
-    /** An address a host can be given: the one bound, or this machine's address on the network when every interface is bound. */
+    /** An address a host can be given: the one bound, or one of this machine's on the network when every interface is bound. */
     url: string;
+    /** Every such address: one, unless every interface is bound and this machine has several. Which of them a device reaches is for the developer to say. */
+    urls: string[];
     port: number;
     current(): DevCurrent;
     /** Builds the sources as they are now; resolves once [current] reflects them. */
@@ -219,9 +221,10 @@ export async function dev(options: DevOptions): Promise<DevServer> {
         settling = false;
     }
 
-    const reachable = isWildcard(host) ? lanAddress() : host;
+    const urls = (isWildcard(host) ? lanAddresses() : [host]).map((a) => `http://${a.includes(":") ? `[${a}]` : a}:${address.port}`);
     return {
-        url: `http://${reachable.includes(":") ? `[${reachable}]` : reachable}:${address.port}`,
+        url: urls[0]!,
+        urls,
         port: address.port,
         current: () => ({ protocol: DEV_PROTOCOL, package: config.name, build: current, error }),
         rebuild,
@@ -246,10 +249,13 @@ function buildId(manifest: Manifest, maps: Buffer[]): string {
     return hash.digest("hex").slice(0, 12);
 }
 
-/** This machine's address on the network, for a device that is not this machine; loopback when it has none. */
-function lanAddress(): string {
-    const addresses = Object.values(networkInterfaces()).flatMap((list) => list ?? []).filter((a) => !a.internal);
-    return (addresses.find((a) => a.family === "IPv4") ?? addresses[0])?.address ?? "127.0.0.1";
+/**
+ * This machine's addresses on its networks, for a device that is not this machine; loopback when it has none. All of
+ * them: with a VPN or a virtual interface up, only the developer knows which one the device is on.
+ */
+function lanAddresses(): string[] {
+    const addresses = Object.values(networkInterfaces()).flatMap((list) => list ?? []).filter((a) => !a.internal && a.family === "IPv4").map((a) => a.address);
+    return addresses.length > 0 ? addresses : ["127.0.0.1"];
 }
 
 /** The paths of a build a host may ask for: the package as it is embedded, and each page's source map. */

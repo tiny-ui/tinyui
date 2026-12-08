@@ -238,8 +238,13 @@ describe("tinyui dev", { skip: qjsc ? false : "no qjsc-kmp on this machine" }, (
 
     it("gives a host on the network an address it can reach when every interface is bound", async () => {
         await start({ host: "0.0.0.0" });
-        assert.doesNotMatch(server.url, /0\.0\.0\.0/);
-        assert.equal((await get("/current")).status, 200);
+        // every address of this machine, never the one it listens on: with a VPN or a virtual interface up, which of
+        // them a device reaches is the developer's to say (and not for a test to assume)
+        assert.ok(server.urls.length >= 1);
+        assert.equal(server.urls[0], server.url);
+        for (const url of server.urls) assert.match(url, new RegExp(`^http://(?!0\\.0\\.0\\.0)[0-9.]+:${server.port}$`));
+        // bound to every interface, loopback among them, and not held to a loopback Host there
+        assert.equal(await raw("/current", { host: "phone.local" }), 200);
     });
 });
 
