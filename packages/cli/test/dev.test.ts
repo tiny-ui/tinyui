@@ -116,7 +116,7 @@ describe("tinyui dev", { skip: qjsc ? false : "no qjsc-kmp on this machine" }, (
         await server.rebuild();
         const broken = await current();
         assert.equal(broken.build, good);
-        assert.match(broken.error!, /home\.tsx/);
+        assert.match(broken.error!, /^src\/pages\/home\.tsx/, "files are named from the project root");
         assert.equal((await get(`/builds/${good}/manifest.json`)).status, 200);
         assert.equal(events.at(-1)!.kind, "failed");
 

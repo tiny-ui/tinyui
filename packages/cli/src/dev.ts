@@ -123,7 +123,8 @@ export async function dev(options: DevOptions): Promise<DevServer> {
             await prune();
         } catch (e) {
             await rm(staging, { recursive: true, force: true });
-            error = e instanceof Error ? e.message : String(e);
+            // the line a host shows is short: files as the project names them, not as this machine does
+            error = (e instanceof Error ? e.message : String(e)).replaceAll(root + sep, "");
             emit({ kind: "failed", message: error });
         }
     }
