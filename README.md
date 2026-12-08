@@ -37,8 +37,8 @@ build-logic/ Gradle convention plugins
 
 版本号的真源是 `packages/core/package.json`：Kotlin 库的 `TinyUI.version` 由它生成，页面包的 `tinyui` 下限由它写入，所以源码构建与 Maven 产物报同一个数（docs/updates.md §1.1）。它另有四处镜像（native、cli 的 `package.json`，core 与 native 的 `VERSION` 导出），而 core 的 `VERSION` 会编进库内嵌的运行时字节码，所以改版本号一定伴随 `RuntimeBytecode.kt` 的重生成。只用脚本改：
 
-1. `pnpm version:set <x.y.z>`：改五处并重生成字节码，连同改动一起进 PR；`build.yml` 的 `pnpm version:check` 与 `pnpm runtime:check` 保证一致
-2. 合入 main 后打同号 tag 推送。`publish.yml` 先跑 `versions` job 核对五处等于 tag、字节码是最新的，不符则 Maven 与 npm 都不发
+1. `pnpm version:set <x.y.z>`：改五处并重生成字节码，提交为 `chore: 版本 <x.y.z>`，**直接推到 main，不开 PR**：这个提交是脚本生成的，没有可审的内容，要发的东西此前已各自走过 PR。没有 PR 的 CI 把关，推之前在本地跑过 `pnpm version:check <x.y.z>`、`pnpm runtime:check`、`pnpm test` 与 `./gradlew :compose:testAndroidHostTest :compose:apiCheck`（npm 与 Maven 两个 job 互不等待，Maven 这边测试失败时 npm 已经发出）
+2. 在 main 的这个提交上打同号 tag 推送。`publish.yml` 先跑 `versions` job 核对五处等于 tag、字节码是最新的，不符则 Maven 与 npm 都不发
 3. 想先看 npm 会发什么：Actions 里手动跑 `publish.yml`，只做 `--dry-run`
 4. 预发布版本号带 `-`（如 `0.14.0-alpha01`）：npm 发到 dist-tag `next`（`latest` 留给正式版），GitHub Release 标成 prerelease；Maven 照常发同号版本，消费方显式写这个版本号才会用到
 5. Maven Central 对每个组织有月度发布限额（Sonatype 的 Usage Center 看当前用量与上限；一次发版约 170 个文件，KMP 每个目标一组产物、每个产物再配签名与校验和）。超限后当月的正式发布被拒，`publish.yml` 的 `maven` job 失败而 npm 已发出。此时用 `snapshot.yml`（Actions 里手动触发，输入 tag）把同一个 tag 发到 Central 的 snapshot 仓库，版本号是 `<版本>-SNAPSHOT`；限额在下个自然月重置后重跑失败的 `maven` job 补上正式版本。alpha 阶段少发几次、攒着发，或直接只发 snapshot
