@@ -6,6 +6,8 @@ export { bundle, isHostVersion, isPathSegment } from "./bundle.ts";
 export type { BundleOptions, BundleResult, Pointer } from "./bundle.ts";
 export { ADMIN_TOKEN_ENV, DEFAULT_URL, requireSecureUrl, requireToken, resolveUrl, segments, TOKEN_ENV, UpdatesClient, UpdatesError, URL_ENV } from "./client.ts";
 export type { ClientOptions, UploadResult } from "./client.ts";
+export { dev, DEFAULT_DEV_PORT, DEV_PROTOCOL } from "./dev.ts";
+export type { DevCurrent, DevEvent, DevOptions, DevServer } from "./dev.ts";
 export { loadConfig, requireName, isPackageName, CONFIG_FILE } from "./config.ts";
 export type { TinyUIConfig } from "./config.ts";
 export { generateKeyPair, publicKeyOf, isPublicKey, sign, verify } from "./keys.ts";

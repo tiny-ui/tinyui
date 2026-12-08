@@ -3,15 +3,13 @@ import { parseArgs, type ParseArgsConfig } from "node:util";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { createApp, createAppToken, createPackage, createToken, listReleases, movePointer, readHostSnapshot, revokeAppToken, revokeToken, rotatePublicKey, uploadHostSnapshot } from "./admin.ts";
-import { build, discoverPages } from "./build.ts";
+import { build } from "./build.ts";
+import { DEFAULT_DEV_PORT, dev } from "./dev.ts";
 import { embed } from "./embed.ts";
 import { bundle, isHostVersion, isPathSegment } from "./bundle.ts";
 import { ADMIN_TOKEN_ENV, DEFAULT_URL, resolveUrl, requireToken, TOKEN_ENV, UpdatesClient, URL_ENV } from "./client.ts";
 import { CONFIG_FILE, HOST_SNAPSHOTS, loadConfig, requireName, type TinyUIConfig } from "./config.ts";
-import { i18nTypes, loadI18n } from "./i18n.ts";
-import { contractsFile, pageContracts } from "./contracts.ts";
-import { pageDeclarations } from "./declarations.ts";
-import { routesTypes } from "./routes.ts";
+import { i18nFile, routesFiles, upToDate, writeGenerated } from "./generated.ts";
 import { generateKeyPair } from "./keys.ts";
 import { useEnvProxy } from "./proxy.ts";
 import { publish } from "./publish.ts";
@@ -22,6 +20,7 @@ import { loadSchema } from "./schema/load.ts";
 
 const USAGE = `usage: tinyui build [--root <dir>] [--out <dir>] [--qjsc <path>] [--js-only] [--version <v>]
        tinyui embed --out <dir> [--root <dir>] [--dist <dir>] [--maps] [--qjsc <path>]
+       tinyui dev [--root <dir>] [--port <n>] [--host <address>] [--i18n-ts <file>] [--routes-ts <file>] [--qjsc <path>]
        tinyui bundle --signing-key <pem> [--host-version <hostVersion>] [--dist <dir>] [--rollout <0-100>] [--out <dir>]
        tinyui i18n --ts <file> [--root <dir>] [--check]
        tinyui routes --ts <file> [--schema <file>] [--root <dir>] [--check]
@@ -57,6 +56,16 @@ embed      build, then make <out> hold the package as a host embeds it: manifest
   --dist     where the build goes (default: <root>/dist)
   --maps     also write source maps, so a failing page shows its JS stack (they carry the page sources)
   --qjsc     as for build
+
+dev        rebuild the package on every change and serve it to a host's debug build that was built to follow it
+           (docs/dev-server.md): a changed page is remounted where it is, without building or installing the App
+  --root       project root (default: cwd)
+  --port       default ${DEFAULT_DEV_PORT}; the host's local.properties names it: tinyui.<package>.dev=http://127.0.0.1:<port>
+  --host       address to listen on (default 127.0.0.1); the server hands out source maps, so anything wider is said here
+  --i18n-ts    keep this file current, as tinyui i18n --ts writes it
+  --routes-ts  keep this file current, as tinyui routes --ts writes it, and "contracts" of tinyui.config.json with it
+  --qjsc       as for build
+  types are not checked: that stays with the editor and tsc
 
 bundle     turn a build into the signed upload directory <out>/<pkg>/<hostVersion>/ (docs/updates.md)
   --host-version     the positive integer the host declares for what it provides to pages (docs/updates.md §4.1); default: "hostVersion" in tinyui.config.json
@@ -144,6 +153,36 @@ const COMMANDS: Record<string, { options: Options; run: (v: Values, positionals:
             return 0;
         },
     },
+    dev: {
+        options: { root: { type: "string" }, port: { type: "string" }, host: { type: "string" }, "i18n-ts": { type: "string" }, "routes-ts": { type: "string" }, qjsc: { type: "string" } },
+        run: async (v) => {
+            const port = v["port"] === undefined ? DEFAULT_DEV_PORT : Number(v["port"]);
+            if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`dev: --port must be a port number, got "${v["port"] as string}"`);
+            const time = () => new Date().toTimeString().slice(0, 8);
+            const server = await dev({
+                root: (v["root"] as string | undefined) ?? process.cwd(),
+                port,
+                ...(v["host"] !== undefined && { host: v["host"] as string }),
+                ...(v["i18n-ts"] !== undefined && { i18nTs: v["i18n-ts"] as string }),
+                ...(v["routes-ts"] !== undefined && { routesTs: v["routes-ts"] as string }),
+                ...(v["qjsc"] !== undefined && { qjsc: v["qjsc"] as string }),
+                onEvent: (event) => {
+                    if (event.kind === "built") process.stdout.write(`${time()} built ${event.build} (${event.pages} pages, ${event.ms} ms)\n`);
+                    else if (event.kind === "unchanged") process.stdout.write(`${time()} unchanged (${event.ms} ms)\n`);
+                    else if (event.kind === "generated") process.stdout.write(`${time()} wrote ${event.file}\n`);
+                    else process.stderr.write(`${time()} build failed, still serving the last build\n${event.message}\n`);
+                },
+            });
+            const pkg = server.current().package;
+            process.stdout.write(`${pkg} on ${server.url}; a host follows it with tinyui.${pkg}.dev=${server.url} in its local.properties (Android: adb reverse tcp:${server.port} tcp:${server.port})\n`);
+            await new Promise<void>((done) => {
+                process.once("SIGINT", done);
+                process.once("SIGTERM", done);
+            });
+            await server.close();
+            return 0;
+        },
+    },
     bundle: {
         options: { "host-version": { type: "string" }, "signing-key": { type: "string" }, dist: { type: "string" }, rollout: { type: "string" }, out: { type: "string" } },
         run: async (v) => {
@@ -168,39 +207,17 @@ const COMMANDS: Record<string, { options: Options; run: (v: Values, positionals:
             const ts = v["ts"] as string | undefined;
             const schema = v["schema"] as string | undefined;
             if (!ts) throw new Error("routes: --ts is required");
-            const out = resolve(ts);
-            const config = await loadConfig(root);
-            // the host the package is written for: its native routes are typed from the snapshot kept in the project
-            let hostRoutes: ReturnType<typeof parseHostSnapshot>["routes"] | undefined;
-            if (config.hostVersion !== undefined) {
-                const file = join(root, HOST_SNAPSHOTS, `${config.hostVersion}.txt`);
-                const text = await readFile(file, "utf8").catch(() => {
-                    throw new Error(`routes: ${CONFIG_FILE} says hostVersion ${config.hostVersion}, but ${file} does not exist; run tinyui hosts download, or copy the host's snapshot there`);
-                });
-                const snapshot = parseHostSnapshot(text);
-                if (snapshot.hostVersion !== config.hostVersion) throw new Error(`routes: ${file} is the snapshot of host version ${snapshot.hostVersion}`);
-                hostRoutes = snapshot.routes;
-            }
-            const pages = await discoverPages(config.name, join(root, config.pages));
-            if (pages.size === 0) throw new Error(`routes: no pages found under ${join(root, config.pages)}`);
-            const results = new Set<string>();
-            for (const [name, file] of pages) if (pageDeclarations(file, await readFile(file, "utf8")).result) results.add(name);
-            const text = routesTypes(config.name, pages, out, results, hostRoutes);
-            const again = `run tinyui routes --ts ${ts}${schema ? ` --schema ${schema}` : ""}`;
-            const contracts = schema ? contractsFile(await pageContracts(root, pages, results)) : undefined;
+            const files = await routesFiles(root, ts, schema);
             if (v["check"]) {
-                const current = await readFile(out, "utf8").catch(() => "");
-                if (current !== text) throw new Error(`${ts} is out of date; ${again}`);
-                if (schema && (await readFile(resolve(schema), "utf8").catch(() => "")) !== contracts) throw new Error(`${schema} is out of date; ${again}`);
+                const named = [ts, schema];
+                for (const [i, file] of files.entries()) {
+                    if (!(await upToDate(file))) throw new Error(`${named[i]} is out of date; run tinyui routes --ts ${ts}${schema ? ` --schema ${schema}` : ""}`);
+                }
                 return 0;
             }
-            await mkdir(dirname(out), { recursive: true });
-            await writeFile(out, text);
-            process.stdout.write(`${ts}\n`);
-            if (schema && contracts !== undefined) {
-                await mkdir(dirname(resolve(schema)), { recursive: true });
-                await writeFile(resolve(schema), contracts);
-                process.stdout.write(`${schema}\n`);
+            for (const [i, file] of files.entries()) {
+                await writeGenerated(file);
+                process.stdout.write(`${[ts, schema][i]}\n`);
             }
             return 0;
         },
@@ -211,16 +228,13 @@ const COMMANDS: Record<string, { options: Options; run: (v: Values, positionals:
             const root = (v["root"] as string | undefined) ?? process.cwd();
             const out = v["ts"] as string | undefined;
             if (!out) throw new Error("i18n: --ts is required");
-            const strings = await loadI18n(root, await loadConfig(root));
-            if (!strings) throw new Error(`i18n: ${root} has no strings (tinyui.config.json "i18n" directory)`);
-            const text = i18nTypes(strings);
+            const file = await i18nFile(root, out);
+            if (!file) throw new Error(`i18n: ${root} has no strings (tinyui.config.json "i18n" directory)`);
             if (v["check"]) {
-                const current = await readFile(out, "utf8").catch(() => "");
-                if (current !== text) throw new Error(`${out} is out of date; run tinyui i18n --ts ${out}`);
+                if (!(await upToDate(file))) throw new Error(`${out} is out of date; run tinyui i18n --ts ${out}`);
                 return 0;
             }
-            await mkdir(dirname(out), { recursive: true });
-            await writeFile(out, text);
+            await writeGenerated(file);
             process.stdout.write(`${out}\n`);
             return 0;
         },

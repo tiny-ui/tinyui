@@ -1,0 +1,277 @@
+// `tinyui dev`: the package rebuilt on every change and served to a host's debug build (docs/dev-server.md).
+import { createHash } from "node:crypto";
+import { watch, type FSWatcher } from "node:fs";
+import { mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { build, type Manifest } from "./build.ts";
+import { loadConfig } from "./config.ts";
+import { i18nFile, routesFiles, upToDate, writeGenerated, type GeneratedFile } from "./generated.ts";
+import { payload } from "./payload.ts";
+
+/** What `/current` and the paths under `/builds/` mean; a host that knows another number says so instead of guessing. */
+export const DEV_PROTOCOL = 1;
+
+export const DEFAULT_DEV_PORT = 8790;
+
+/** Top-level entries of a page project that are never page sources; the same list the Gradle plugin leaves out. */
+const NOT_SOURCES = new Set(["node_modules", "dist", ".git", ".idea", ".local"]);
+
+/** Builds kept on disk: a page that is still loading one must find its files after the next two edits. */
+const KEPT_BUILDS = 3;
+
+export interface DevOptions {
+    /** Project root, as for `tinyui build`. */
+    root: string;
+    /** 0 picks a free port. */
+    port?: number;
+    /** Loopback unless told otherwise: the server hands out source maps, which carry the page sources. */
+    host?: string;
+    /** Where the builds go; emptied at start. Defaults to `<root>/dist/dev`. */
+    dist?: string;
+    /** Kept current with the strings, as `tinyui i18n --ts` writes it. */
+    i18nTs?: string;
+    /** Kept current with the pages, as `tinyui routes --ts` writes it; the project's `contracts` file with it. */
+    routesTs?: string;
+    qjsc?: string;
+    /** False leaves rebuilding to [DevServer.rebuild]; for tests. */
+    watch?: boolean;
+    onEvent?: (event: DevEvent) => void;
+}
+
+export type DevEvent =
+    | { kind: "built"; build: string; pages: number; ms: number }
+    /** The sources changed, what they build into did not. */
+    | { kind: "unchanged"; build: string; ms: number }
+    | { kind: "failed"; message: string }
+    | { kind: "generated"; file: string };
+
+/** `GET /current`. */
+export interface DevCurrent {
+    protocol: number;
+    package: string;
+    /** The build to load, a path segment under `/builds/`; null until one succeeds. Same content, same value. */
+    build: string | null;
+    /** Why the sources as they are now do not build; [build] stays the last one that did. */
+    error: string | null;
+}
+
+export interface DevServer {
+    url: string;
+    port: number;
+    current(): DevCurrent;
+    /** Builds the sources as they are now; resolves once [current] reflects them. */
+    rebuild(): Promise<void>;
+    close(): Promise<void>;
+}
+
+/**
+ * Serves one package to hosts built to follow it. Every build is an immutable snapshot under its own path, named by
+ * what it contains: a host never reads half of one build and half of the next, and a restart of this server does
+ * not make a host reload what it already runs.
+ */
+export async function dev(options: DevOptions): Promise<DevServer> {
+    const root = resolve(options.root);
+    const dist = resolve(options.dist ?? join(root, "dist", "dev"));
+    const config = await loadConfig(root);
+    const emit = options.onEvent ?? (() => {});
+    await rm(dist, { recursive: true, force: true });
+    await mkdir(dist, { recursive: true });
+
+    const builds = new Map<string, Set<string>>();
+    let current: string | null = null;
+    let error: string | null = null;
+    let attempts = 0;
+
+    /** The files `tinyui i18n` / `tinyui routes` would write; read again on each build, the config may have changed. */
+    async function generated(): Promise<GeneratedFile[]> {
+        const files: GeneratedFile[] = [];
+        if (options.i18nTs !== undefined) {
+            const file = await i18nFile(root, resolve(root, options.i18nTs));
+            if (file) files.push(file);
+        }
+        if (options.routesTs !== undefined) {
+            const contracts = (await loadConfig(root)).contracts;
+            files.push(...(await routesFiles(root, resolve(root, options.routesTs), contracts === undefined ? undefined : join(root, contracts))));
+        }
+        return files;
+    }
+
+    async function buildOnce(): Promise<void> {
+        const started = Date.now();
+        const staging = join(dist, `incoming-${++attempts}`);
+        try {
+            for (const file of await generated()) {
+                if (await upToDate(file)) continue;
+                await writeGenerated(file);
+                emit({ kind: "generated", file: file.file });
+            }
+            const result = await build({ root, out: staging, version: "dev", ...(options.qjsc !== undefined && { qjsc: options.qjsc }) });
+            const manifest = JSON.parse(await readFile(result.manifest, "utf8")) as Manifest;
+            const id = buildId(manifest);
+            if (builds.has(id)) {
+                // nothing a host loads changed, or an edit was undone: the build is already there
+                await rm(staging, { recursive: true, force: true });
+            } else {
+                await rename(staging, join(dist, id));
+                builds.set(id, servedFiles(manifest));
+            }
+            const changed = current !== id;
+            current = id;
+            error = null;
+            emit(changed ? { kind: "built", build: id, pages: manifest.pages.length, ms: Date.now() - started } : { kind: "unchanged", build: id, ms: Date.now() - started });
+            await prune();
+        } catch (e) {
+            await rm(staging, { recursive: true, force: true });
+            error = e instanceof Error ? e.message : String(e);
+            emit({ kind: "failed", message: error });
+        }
+    }
+
+    /** Insertion order is age: re-setting a key does not move it, so the map is rebuilt around the current build. */
+    async function prune(): Promise<void> {
+        if (current === null) return;
+        const files = builds.get(current)!;
+        builds.delete(current);
+        builds.set(current, files);
+        while (builds.size > KEPT_BUILDS) {
+            const oldest = builds.keys().next().value as string;
+            builds.delete(oldest);
+            await rm(join(dist, oldest), { recursive: true, force: true });
+        }
+    }
+
+    // one build at a time; changes that arrive meanwhile are one more build after it, however many they were
+    let running: Promise<void> | null = null;
+    let again = false;
+    function rebuild(): Promise<void> {
+        if (running) {
+            again = true;
+            return running;
+        }
+        running = (async () => {
+            do {
+                again = false;
+                await buildOnce();
+            } while (again);
+            running = null;
+        })();
+        return running;
+    }
+
+    const server = createServer((req, res) => respond(req, res));
+    function respond(req: IncomingMessage, res: ServerResponse): void {
+        if (req.method !== "GET" && req.method !== "HEAD") return void res.writeHead(405).end();
+        const path = (req.url ?? "").split("?")[0]!;
+        if (path === "/current") {
+            const body = JSON.stringify({ protocol: DEV_PROTOCOL, package: config.name, build: current, error } satisfies DevCurrent);
+            return void res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(body);
+        }
+        const match = /^\/builds\/([^/]+)\/(.+)$/.exec(path);
+        const file = match?.[2];
+        // only what the manifest lists: nothing else of the build, and nothing outside it
+        if (!match || file === undefined || !builds.get(match[1]!)?.has(file)) return void res.writeHead(404).end();
+        readFile(join(dist, match[1]!, ...file.split("/"))).then(
+            (bytes) => res.writeHead(200, { "content-type": contentType(file), "cache-control": "no-store" }).end(bytes),
+            () => res.writeHead(404).end(),
+        );
+    }
+
+    const host = options.host ?? "127.0.0.1";
+    await new Promise<void>((done, fail) => {
+        server.once("error", (e: NodeJS.ErrnoException) => {
+            fail(e.code === "EADDRINUSE" ? new Error(`dev: port ${options.port} on ${host} is in use; pass another --port (the host's tinyui.${config.name}.dev has to name the same one)`) : e);
+        });
+        server.listen(options.port ?? DEFAULT_DEV_PORT, host, done);
+    });
+    const address = server.address();
+    if (address === null || typeof address === "string") throw new Error("dev: the server did not bind a port");
+
+    await rebuild();
+    const ignored = new Set([options.i18nTs, options.routesTs].filter((f) => f !== undefined).map((f) => resolve(root, f)));
+    if (config.contracts !== undefined && options.routesTs !== undefined) ignored.add(join(root, config.contracts));
+    const watching = options.watch === false ? null : await watchSources(root, dist, ignored, () => void rebuild());
+
+    return {
+        url: `http://${host.includes(":") ? `[${host}]` : host}:${address.port}`,
+        port: address.port,
+        current: () => ({ protocol: DEV_PROTOCOL, package: config.name, build: current, error }),
+        rebuild,
+        close: async () => {
+            watching?.close();
+            await closeServer(server);
+            await running;
+        },
+    };
+}
+
+/**
+ * Names a build by what a host would load from it: every file is in `hashes`, and the rest of the manifest is what
+ * the host reads about the pages. When and from which commit it was built is not part of it.
+ */
+function buildId(manifest: Manifest): string {
+    const { version: _version, createdAt: _createdAt, ...content } = manifest;
+    return createHash("sha256").update(JSON.stringify(content)).digest("hex").slice(0, 12);
+}
+
+/** The paths of a build a host may ask for: the package as it is embedded, and each page's source map. */
+function servedFiles(manifest: Manifest): Set<string> {
+    return new Set(["manifest.json", ...payload(manifest).map((file) => file.path), ...manifest.pages.map((page) => `${manifest.files[page]}.js.map`)]);
+}
+
+function contentType(file: string): string {
+    return file.endsWith(".json") || file.endsWith(".map") ? "application/json" : "application/octet-stream";
+}
+
+/**
+ * Calls [changed] shortly after anything under [root] that can be a page source changes. Each top-level directory is
+ * watched on its own, so `node_modules` is never walked; the root itself is watched for its files and new directories.
+ */
+async function watchSources(root: string, dist: string, ignored: ReadonlySet<string>, changed: () => void): Promise<{ close(): void }> {
+    const watchers = new Map<string, FSWatcher>();
+    let timer: NodeJS.Timeout | undefined;
+    const touched = (file: string) => {
+        if (ignored.has(file) || within(file, dist)) return;
+        clearTimeout(timer);
+        // an editor's save is several events, and a formatter's or a checkout's is many files
+        timer = setTimeout(changed, 50);
+    };
+    const isSource = (name: string) => !NOT_SOURCES.has(name);
+    const watchDir = (name: string) => {
+        if (watchers.has(name) || !isSource(name)) return;
+        const dir = join(root, name);
+        const watcher = watch(dir, { recursive: true }, (_event, file) => touched(file === null ? dir : join(dir, file)));
+        // a directory that is removed takes its watcher with it
+        watcher.on("error", () => {
+            watcher.close();
+            watchers.delete(name);
+        });
+        watchers.set(name, watcher);
+    };
+    for (const entry of await readdir(root, { withFileTypes: true })) if (entry.isDirectory()) watchDir(entry.name);
+    const top = watch(root, (_event, file) => {
+        if (file === null || !isSource(file)) return;
+        stat(join(root, file)).then((s) => { if (s.isDirectory()) watchDir(file); }, () => {});
+        touched(join(root, file));
+    });
+    return {
+        close: () => {
+            clearTimeout(timer);
+            top.close();
+            for (const watcher of watchers.values()) watcher.close();
+        },
+    };
+}
+
+/** Whether [inner] is [outer] or lies inside it. */
+function within(inner: string, outer: string): boolean {
+    const rel = relative(outer, inner);
+    return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+function closeServer(server: Server): Promise<void> {
+    return new Promise((done, fail) => {
+        server.closeAllConnections();
+        server.close((e) => (e ? fail(e) : done()));
+    });
+}
