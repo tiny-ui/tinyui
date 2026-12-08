@@ -89,14 +89,19 @@ private suspend fun embedded(pkg: String): Bundle = Bundle.load { path ->
 /**
  * [updatesDir] is where installed packages live (docs/updates.md §4.1). Hot updates come from the development
  * machine: `tinyui bundle` each package, then `python3 -m http.server 8000` where `dist/ota` is, and restart the App.
+ *
+ * [debuggable] is whether this is a build a developer runs from their own machine: only such a build follows a
+ * `tinyui dev` server, whose pages are not signed (docs/dev-server.md §6).
  */
 @Composable
-fun App(updatesDir: Path) {
+fun App(updatesDir: Path, debuggable: Boolean = false) {
     val updates by produceState<Updates?>(null) { value = SampleUpdates.get(updatesDir) }
     var page by remember { mutableStateOf(pages.first()) }
     val host = remember(updatesDir) { sampleHost(updatesDir.parent!! / "tinyui-data") }
     // the packages this build follows on a `tinyui dev` server (local.properties, docs/dev-server.md); none in any other build
-    val dev = remember(host) { if (DEV_SERVERS.isEmpty()) null else DevPackages(DEV_SERVERS, ::httpGet, check = { PackageCheck.problems(it, host) }) }
+    val dev = remember(host, debuggable) {
+        if (DEV_SERVERS.isEmpty() || !debuggable) null else DevPackages(DEV_SERVERS, ::httpGet, check = { PackageCheck.problems(it, host) })
+    }
     val locale by sampleLocale.collectAsState()
     // one store per tab that keeps what leaves composition: a page switched away from stays alive, form input and
     // all; a navigation host does the same per back stack entry and clears an entry's store when it is popped

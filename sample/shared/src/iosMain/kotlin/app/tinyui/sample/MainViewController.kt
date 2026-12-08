@@ -8,8 +8,10 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
 import platform.UIKit.UIViewController
 
+@OptIn(kotlin.experimental.ExperimentalNativeApi::class)
 fun MainViewController(): UIViewController {
     val support = NSFileManager.defaultManager.URLsForDirectory(NSApplicationSupportDirectory, NSUserDomainMask).first() as NSURL
     val dir = support.path!!.toPath() / "tinyui"
-    return ComposeUIViewController { App(updatesDir = dir) }
+    // the Kotlin framework of Xcode's Debug configuration is a debug binary; an archive's is not
+    return ComposeUIViewController { App(updatesDir = dir, debuggable = Platform.isDebugBinary) }
 }

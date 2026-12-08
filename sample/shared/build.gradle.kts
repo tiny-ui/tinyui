@@ -53,6 +53,9 @@ val generateSampleBuild by tasks.registering {
     inputs.property("devServers", servers)
     outputs.dir(out)
     doLast {
+        // the address goes into Kotlin source: scheme, host and port only, as the Gradle plugin requires of a host's
+        val address = Regex("""^https?://(\[[0-9A-Fa-f:]+]|[A-Za-z0-9.-]+)(:[0-9]{1,5})?$""")
+        servers.get().forEach { (pkg, url) -> if (!address.matches(url)) throw GradleException("tinyui.$pkg.dev must be the address tinyui dev prints (http://127.0.0.1:8790), got \"$url\"") }
         val entries = servers.get().entries.joinToString { (pkg, url) -> "\"$pkg\" to \"$url\"" }
         out.get().file("app/tinyui/sample/SampleBuild.kt").asFile.apply { parentFile.mkdirs() }.writeText(
             "package app.tinyui.sample\n\n/** Package name → the `tinyui dev` server this build follows it on; empty without the lines in local.properties. */\n" +
