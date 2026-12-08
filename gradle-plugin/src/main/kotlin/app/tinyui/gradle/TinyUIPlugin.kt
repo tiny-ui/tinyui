@@ -118,6 +118,13 @@ class TinyUIPlugin : Plugin<Project> {
             hostVersion.set(tinyui.hostVersion)
             channel.set(tinyui.channel.orElse(""))
             packageNames.set(provider { tinyui.packages.names.toList() })
+            // -Ptinyui.<pkg>.dev, or the same key in local.properties: the build follows that package on a dev server
+            // every such key of either, not only those of the packages declared: one for a package the build does not embed is an error rather than nothing
+            devServers.set(
+                providers.gradlePropertiesPrefixedBy("tinyui.").map { gradle ->
+                    devServerEntries(local.stringPropertyNames().associateWith { local.getProperty(it) }, gradle)
+                },
+            )
             outputDir.set(layout.buildDirectory.dir("generated/tinyui/commonMain/kotlin"))
         }
         pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {

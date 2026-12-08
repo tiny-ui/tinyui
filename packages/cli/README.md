@@ -1,6 +1,6 @@
 # tinyui-cli
 
-[TinyUI](https://github.com/tiny-ui/tinyui) 的构建工具：`tinyui build` 把 `tinyui.config.json` 描述的包（`src/pages/**/*.tsx`）编成每页一个 ESM 模块字节码，外加 `manifest.json`（运行时模块随宿主的库走，不进包）；`tinyui embed` 再把它写进宿主的内置包目录，本地联调用；`tinyui i18n` / `tinyui routes` 生成文案 key 与路由的类型；`tinyui bundle` 把一次 build 签名成可上传 / 可静态托管的热下发目录，`tinyui keys generate` 生成签名密钥对，`tinyui schema` 从组件 schema 生成 TS 类型与 Kotlin 侧代码。
+[TinyUI](https://github.com/tiny-ui/tinyui) 的构建工具：`tinyui build` 把 `tinyui.config.json` 描述的包（`src/pages/**/*.tsx`）编成每页一个 ESM 模块字节码，外加 `manifest.json`（运行时模块随宿主的库走，不进包）；`tinyui embed` 再把它写进宿主的内置包目录，本地联调用；`tinyui dev` 监听源码、改动即重编，并把每一版提供给跟随它的宿主调试包，页面在设备上原地重挂（仓库 `docs/dev-server.md`）；`tinyui i18n` / `tinyui routes` 生成文案 key 与路由的类型；`tinyui bundle` 把一次 build 签名成可上传 / 可静态托管的热下发目录，`tinyui keys generate` 生成签名密钥对，`tinyui schema` 从组件 schema 生成 TS 类型与 Kotlin 侧代码。
 
 `tinyui publish` 先对照目标宿主版本的快照核对包用到的宿主能力与组件，再把 `bundle` 的产物传到热下发服务并切换 channel 指针；`tinyui apps` / `packages` / `tokens` / `releases` / `hosts` 是这套服务的管理面（建 app 与签发 app token、登记包的验签公钥、签发与吊销发布 token、列 release、晋级、改灰度、宿主 CI 上传快照）；`tinyui pull` 把某个 channel 当前的包拉进宿主的内置包目录。实例地址取 `--url`、`$TINYUI_UPDATES_URL`、`https://updates.tinyui.app` 三者之一；凭据只从环境变量读，不接受命令行参数：`$TINYUI_TOKEN` 是发布 token，`$TINYUI_ADMIN_TOKEN` 放实例的管理 token 或某个 app 的 app token。`--app` 可用 `$TINYUI_APP` 代替，`--pkg` 缺省取当前目录 `tinyui.config.json` 的 `name`，`--channel` 必须每次显式写。联网命令遵循 `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY`（大小写均可），与 curl、npm 一致；本机回环地址（`localhost`、`127.0.0.1`、`::1`）始终直连，代理变量无法解析时提示后直连、不影响离线命令；没设代理变量时不加载代理实现。
 

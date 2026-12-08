@@ -171,6 +171,52 @@ sealed interface app.tinyui.components/SizeValue { // app.tinyui.components/Size
     }
 }
 
+sealed interface app.tinyui.dev/DevTrouble { // app.tinyui.dev/DevTrouble|null[0]
+    abstract val message // app.tinyui.dev/DevTrouble.message|{}message[0]
+        abstract fun <get-message>(): kotlin/String // app.tinyui.dev/DevTrouble.message.<get-message>|<get-message>(){}[0]
+
+    final class BuildFailed : app.tinyui.dev/DevTrouble { // app.tinyui.dev/DevTrouble.BuildFailed|null[0]
+        constructor <init>(kotlin/String) // app.tinyui.dev/DevTrouble.BuildFailed.<init>|<init>(kotlin.String){}[0]
+
+        final val message // app.tinyui.dev/DevTrouble.BuildFailed.message|{}message[0]
+            final fun <get-message>(): kotlin/String // app.tinyui.dev/DevTrouble.BuildFailed.message.<get-message>|<get-message>(){}[0]
+
+        final fun component1(): kotlin/String // app.tinyui.dev/DevTrouble.BuildFailed.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): app.tinyui.dev/DevTrouble.BuildFailed // app.tinyui.dev/DevTrouble.BuildFailed.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // app.tinyui.dev/DevTrouble.BuildFailed.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // app.tinyui.dev/DevTrouble.BuildFailed.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // app.tinyui.dev/DevTrouble.BuildFailed.toString|toString(){}[0]
+    }
+
+    final class Rejected : app.tinyui.dev/DevTrouble { // app.tinyui.dev/DevTrouble.Rejected|null[0]
+        constructor <init>(kotlin.collections/List<kotlin/String>) // app.tinyui.dev/DevTrouble.Rejected.<init>|<init>(kotlin.collections.List<kotlin.String>){}[0]
+
+        final val message // app.tinyui.dev/DevTrouble.Rejected.message|{}message[0]
+            final fun <get-message>(): kotlin/String // app.tinyui.dev/DevTrouble.Rejected.message.<get-message>|<get-message>(){}[0]
+        final val problems // app.tinyui.dev/DevTrouble.Rejected.problems|{}problems[0]
+            final fun <get-problems>(): kotlin.collections/List<kotlin/String> // app.tinyui.dev/DevTrouble.Rejected.problems.<get-problems>|<get-problems>(){}[0]
+
+        final fun component1(): kotlin.collections/List<kotlin/String> // app.tinyui.dev/DevTrouble.Rejected.component1|component1(){}[0]
+        final fun copy(kotlin.collections/List<kotlin/String> = ...): app.tinyui.dev/DevTrouble.Rejected // app.tinyui.dev/DevTrouble.Rejected.copy|copy(kotlin.collections.List<kotlin.String>){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // app.tinyui.dev/DevTrouble.Rejected.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // app.tinyui.dev/DevTrouble.Rejected.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // app.tinyui.dev/DevTrouble.Rejected.toString|toString(){}[0]
+    }
+
+    final class Unreachable : app.tinyui.dev/DevTrouble { // app.tinyui.dev/DevTrouble.Unreachable|null[0]
+        constructor <init>(kotlin/String) // app.tinyui.dev/DevTrouble.Unreachable.<init>|<init>(kotlin.String){}[0]
+
+        final val message // app.tinyui.dev/DevTrouble.Unreachable.message|{}message[0]
+            final fun <get-message>(): kotlin/String // app.tinyui.dev/DevTrouble.Unreachable.message.<get-message>|<get-message>(){}[0]
+
+        final fun component1(): kotlin/String // app.tinyui.dev/DevTrouble.Unreachable.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): app.tinyui.dev/DevTrouble.Unreachable // app.tinyui.dev/DevTrouble.Unreachable.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // app.tinyui.dev/DevTrouble.Unreachable.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // app.tinyui.dev/DevTrouble.Unreachable.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // app.tinyui.dev/DevTrouble.Unreachable.toString|toString(){}[0]
+    }
+}
+
 final class <#A: kotlin/Any> app.tinyui/PageLocal { // app.tinyui/PageLocal|null[0]
     constructor <init>() // app.tinyui/PageLocal.<init>|<init>(){}[0]
 
@@ -438,6 +484,46 @@ final class app.tinyui.components/UINode { // app.tinyui.components/UINode|null[
         final fun <get-props>(): androidx.compose.runtime.snapshots/SnapshotStateMap<kotlin/String, kotlin/Any?> // app.tinyui.components/UINode.props.<get-props>|<get-props>(){}[0]
     final val type // app.tinyui.components/UINode.type|{}type[0]
         final fun <get-type>(): kotlin/String // app.tinyui.components/UINode.type.<get-type>|<get-type>(){}[0]
+}
+
+final class app.tinyui.dev/DevPackages { // app.tinyui.dev/DevPackages|null[0]
+    constructor <init>(kotlin.collections/Map<kotlin/String, kotlin/String>, kotlin.coroutines/SuspendFunction1<kotlin/String, kotlin/ByteArray>, kotlin/Function1<app.tinyui.bundle/BuildManifest, kotlin.collections/List<kotlin/String>>, kotlin.time/Duration = ..., kotlinx.coroutines/CoroutineScope = ..., kotlin.time/TimeSource = ...) // app.tinyui.dev/DevPackages.<init>|<init>(kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.coroutines.SuspendFunction1<kotlin.String,kotlin.ByteArray>;kotlin.Function1<app.tinyui.bundle.BuildManifest,kotlin.collections.List<kotlin.String>>;kotlin.time.Duration;kotlinx.coroutines.CoroutineScope;kotlin.time.TimeSource){}[0]
+
+    final val packages // app.tinyui.dev/DevPackages.packages|{}packages[0]
+        final fun <get-packages>(): kotlin.collections/Set<kotlin/String> // app.tinyui.dev/DevPackages.packages.<get-packages>|<get-packages>(){}[0]
+
+    final fun close() // app.tinyui.dev/DevPackages.close|close(){}[0]
+    final fun follows(kotlin/String): kotlin/Boolean // app.tinyui.dev/DevPackages.follows|follows(kotlin.String){}[0]
+    final fun server(kotlin/String): kotlin/String // app.tinyui.dev/DevPackages.server|server(kotlin.String){}[0]
+    final fun state(kotlin/String): kotlinx.coroutines.flow/StateFlow<app.tinyui.dev/DevState> // app.tinyui.dev/DevPackages.state|state(kotlin.String){}[0]
+    final suspend fun bundle(kotlin/String): app.tinyui.bundle/Bundle? // app.tinyui.dev/DevPackages.bundle|bundle(kotlin.String){}[0]
+}
+
+final class app.tinyui.dev/DevState { // app.tinyui.dev/DevState|null[0]
+    final val bundle // app.tinyui.dev/DevState.bundle|{}bundle[0]
+        final fun <get-bundle>(): app.tinyui.bundle/Bundle? // app.tinyui.dev/DevState.bundle.<get-bundle>|<get-bundle>(){}[0]
+    final val connecting // app.tinyui.dev/DevState.connecting|{}connecting[0]
+        final fun <get-connecting>(): kotlin/Boolean // app.tinyui.dev/DevState.connecting.<get-connecting>|<get-connecting>(){}[0]
+    final val trouble // app.tinyui.dev/DevState.trouble|{}trouble[0]
+        final fun <get-trouble>(): app.tinyui.dev/DevTrouble? // app.tinyui.dev/DevState.trouble.<get-trouble>|<get-trouble>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // app.tinyui.dev/DevState.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // app.tinyui.dev/DevState.hashCode|hashCode(){}[0]
+}
+
+final class app.tinyui.dev/DevStatusLineLabels { // app.tinyui.dev/DevStatusLineLabels|null[0]
+    constructor <init>(kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ..., kotlin/String = ...) // app.tinyui.dev/DevStatusLineLabels.<init>|<init>(kotlin.String;kotlin.String;kotlin.String;kotlin.String;kotlin.String){}[0]
+
+    final val buildFailed // app.tinyui.dev/DevStatusLineLabels.buildFailed|{}buildFailed[0]
+        final fun <get-buildFailed>(): kotlin/String // app.tinyui.dev/DevStatusLineLabels.buildFailed.<get-buildFailed>|<get-buildFailed>(){}[0]
+    final val connecting // app.tinyui.dev/DevStatusLineLabels.connecting|{}connecting[0]
+        final fun <get-connecting>(): kotlin/String // app.tinyui.dev/DevStatusLineLabels.connecting.<get-connecting>|<get-connecting>(){}[0]
+    final val dev // app.tinyui.dev/DevStatusLineLabels.dev|{}dev[0]
+        final fun <get-dev>(): kotlin/String // app.tinyui.dev/DevStatusLineLabels.dev.<get-dev>|<get-dev>(){}[0]
+    final val rejected // app.tinyui.dev/DevStatusLineLabels.rejected|{}rejected[0]
+        final fun <get-rejected>(): kotlin/String // app.tinyui.dev/DevStatusLineLabels.rejected.<get-rejected>|<get-rejected>(){}[0]
+    final val unreachable // app.tinyui.dev/DevStatusLineLabels.unreachable|{}unreachable[0]
+        final fun <get-unreachable>(): kotlin/String // app.tinyui.dev/DevStatusLineLabels.unreachable.<get-unreachable>|<get-unreachable>(){}[0]
 }
 
 final class app.tinyui/CapabilityRegistry { // app.tinyui/CapabilityRegistry|null[0]
@@ -916,6 +1002,9 @@ final object app.tinyui/TinyUI { // app.tinyui/TinyUI|null[0]
     final fun isCompatible(kotlin/String, kotlin/String): kotlin/Boolean // app.tinyui/TinyUI.isCompatible|isCompatible(kotlin.String;kotlin.String){}[0]
 }
 
+final const val app.tinyui.dev/DEV_PROTOCOL // app.tinyui.dev/DEV_PROTOCOL|{}DEV_PROTOCOL[0]
+    final fun <get-DEV_PROTOCOL>(): kotlin/Int // app.tinyui.dev/DEV_PROTOCOL.<get-DEV_PROTOCOL>|<get-DEV_PROTOCOL>(){}[0]
+
 final val app.tinyui.bundle/app_tinyui_bundle_BuildManifest$stableprop // app.tinyui.bundle/app_tinyui_bundle_BuildManifest$stableprop|#static{}app_tinyui_bundle_BuildManifest$stableprop[0]
 final val app.tinyui.bundle/app_tinyui_bundle_Bundle$stableprop // app.tinyui.bundle/app_tinyui_bundle_Bundle$stableprop|#static{}app_tinyui_bundle_Bundle$stableprop[0]
 final val app.tinyui.bundle/app_tinyui_bundle_HostSnapshot$stableprop // app.tinyui.bundle/app_tinyui_bundle_HostSnapshot$stableprop|#static{}app_tinyui_bundle_HostSnapshot$stableprop[0]
@@ -960,6 +1049,12 @@ final val app.tinyui.components/app_tinyui_components_Theme$stableprop // app.ti
 final val app.tinyui.components/app_tinyui_components_TinyUIDefaults$stableprop // app.tinyui.components/app_tinyui_components_TinyUIDefaults$stableprop|#static{}app_tinyui_components_TinyUIDefaults$stableprop[0]
 final val app.tinyui.components/app_tinyui_components_TopAppBarStyle$stableprop // app.tinyui.components/app_tinyui_components_TopAppBarStyle$stableprop|#static{}app_tinyui_components_TopAppBarStyle$stableprop[0]
 final val app.tinyui.components/app_tinyui_components_UINode$stableprop // app.tinyui.components/app_tinyui_components_UINode$stableprop|#static{}app_tinyui_components_UINode$stableprop[0]
+final val app.tinyui.dev/app_tinyui_dev_DevPackages$stableprop // app.tinyui.dev/app_tinyui_dev_DevPackages$stableprop|#static{}app_tinyui_dev_DevPackages$stableprop[0]
+final val app.tinyui.dev/app_tinyui_dev_DevState$stableprop // app.tinyui.dev/app_tinyui_dev_DevState$stableprop|#static{}app_tinyui_dev_DevState$stableprop[0]
+final val app.tinyui.dev/app_tinyui_dev_DevStatusLineLabels$stableprop // app.tinyui.dev/app_tinyui_dev_DevStatusLineLabels$stableprop|#static{}app_tinyui_dev_DevStatusLineLabels$stableprop[0]
+final val app.tinyui.dev/app_tinyui_dev_DevTrouble_BuildFailed$stableprop // app.tinyui.dev/app_tinyui_dev_DevTrouble_BuildFailed$stableprop|#static{}app_tinyui_dev_DevTrouble_BuildFailed$stableprop[0]
+final val app.tinyui.dev/app_tinyui_dev_DevTrouble_Rejected$stableprop // app.tinyui.dev/app_tinyui_dev_DevTrouble_Rejected$stableprop|#static{}app_tinyui_dev_DevTrouble_Rejected$stableprop[0]
+final val app.tinyui.dev/app_tinyui_dev_DevTrouble_Unreachable$stableprop // app.tinyui.dev/app_tinyui_dev_DevTrouble_Unreachable$stableprop|#static{}app_tinyui_dev_DevTrouble_Unreachable$stableprop[0]
 final val app.tinyui/app_tinyui_CapabilityRegistry$stableprop // app.tinyui/app_tinyui_CapabilityRegistry$stableprop|#static{}app_tinyui_CapabilityRegistry$stableprop[0]
 final val app.tinyui/app_tinyui_EventBus$stableprop // app.tinyui/app_tinyui_EventBus$stableprop|#static{}app_tinyui_EventBus$stableprop[0]
 final val app.tinyui/app_tinyui_HostException$stableprop // app.tinyui/app_tinyui_HostException$stableprop|#static{}app_tinyui_HostException$stableprop[0]
@@ -1032,6 +1127,15 @@ final fun app.tinyui.components/app_tinyui_components_Theme$stableprop_getter():
 final fun app.tinyui.components/app_tinyui_components_TinyUIDefaults$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_TinyUIDefaults$stableprop_getter|app_tinyui_components_TinyUIDefaults$stableprop_getter(){}[0]
 final fun app.tinyui.components/app_tinyui_components_TopAppBarStyle$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_TopAppBarStyle$stableprop_getter|app_tinyui_components_TopAppBarStyle$stableprop_getter(){}[0]
 final fun app.tinyui.components/app_tinyui_components_UINode$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_UINode$stableprop_getter|app_tinyui_components_UINode$stableprop_getter(){}[0]
+final fun app.tinyui.dev/DevPage(app.tinyui.dev/DevPackages, kotlin/String, app.tinyui/TinyUIHost, kotlin/String?, kotlin.collections/List<app.tinyui/PageLocalValue<*>>?, androidx.compose.ui/Modifier?, kotlin/Function3<app.tinyui/PageFailure, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>?, kotlin/Function1<app.tinyui/PageHost, kotlin/Unit>?, kotlin/Function2<androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // app.tinyui.dev/DevPage|DevPage(app.tinyui.dev.DevPackages;kotlin.String;app.tinyui.TinyUIHost;kotlin.String?;kotlin.collections.List<app.tinyui.PageLocalValue<*>>?;androidx.compose.ui.Modifier?;kotlin.Function3<app.tinyui.PageFailure,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>?;kotlin.Function1<app.tinyui.PageHost,kotlin.Unit>?;kotlin.Function2<androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun app.tinyui.dev/DevStatusLine(app.tinyui.dev/DevPackages, kotlin/String, androidx.compose.ui/Modifier?, app.tinyui.dev/DevStatusLineLabels?, kotlin/Function1<app.tinyui.bundle/BuildManifest, kotlin/String>?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // app.tinyui.dev/DevStatusLine|DevStatusLine(app.tinyui.dev.DevPackages;kotlin.String;androidx.compose.ui.Modifier?;app.tinyui.dev.DevStatusLineLabels?;kotlin.Function1<app.tinyui.bundle.BuildManifest,kotlin.String>?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
+final fun app.tinyui.dev/app_tinyui_dev_DevPackages$stableprop_getter(): kotlin/Int // app.tinyui.dev/app_tinyui_dev_DevPackages$stableprop_getter|app_tinyui_dev_DevPackages$stableprop_getter(){}[0]
+final fun app.tinyui.dev/app_tinyui_dev_DevState$stableprop_getter(): kotlin/Int // app.tinyui.dev/app_tinyui_dev_DevState$stableprop_getter|app_tinyui_dev_DevState$stableprop_getter(){}[0]
+final fun app.tinyui.dev/app_tinyui_dev_DevStatusLineLabels$stableprop_getter(): kotlin/Int // app.tinyui.dev/app_tinyui_dev_DevStatusLineLabels$stableprop_getter|app_tinyui_dev_DevStatusLineLabels$stableprop_getter(){}[0]
+final fun app.tinyui.dev/app_tinyui_dev_DevTrouble_BuildFailed$stableprop_getter(): kotlin/Int // app.tinyui.dev/app_tinyui_dev_DevTrouble_BuildFailed$stableprop_getter|app_tinyui_dev_DevTrouble_BuildFailed$stableprop_getter(){}[0]
+final fun app.tinyui.dev/app_tinyui_dev_DevTrouble_Rejected$stableprop_getter(): kotlin/Int // app.tinyui.dev/app_tinyui_dev_DevTrouble_Rejected$stableprop_getter|app_tinyui_dev_DevTrouble_Rejected$stableprop_getter(){}[0]
+final fun app.tinyui.dev/app_tinyui_dev_DevTrouble_Unreachable$stableprop_getter(): kotlin/Int // app.tinyui.dev/app_tinyui_dev_DevTrouble_Unreachable$stableprop_getter|app_tinyui_dev_DevTrouble_Unreachable$stableprop_getter(){}[0]
+final fun app.tinyui.dev/buildTime(app.tinyui.bundle/BuildManifest): kotlin/String // app.tinyui.dev/buildTime|buildTime(app.tinyui.bundle.BuildManifest){}[0]
 final fun app.tinyui/PageFailureScreen(app.tinyui/PageFailure, androidx.compose.runtime/Composer?, kotlin/Int) // app.tinyui/PageFailureScreen|PageFailureScreen(app.tinyui.PageFailure;androidx.compose.runtime.Composer?;kotlin.Int){}[0]
 final fun app.tinyui/TinyUIPage(app.tinyui/PageModule, app.tinyui/TinyUIHost, kotlin/String?, kotlin.collections/List<app.tinyui/PageLocalValue<*>>?, androidx.compose.ui/Modifier?, app.tinyui/SourceMaps?, kotlin/Function3<app.tinyui/PageFailure, androidx.compose.runtime/Composer, kotlin/Int, kotlin/Unit>?, kotlin/Function1<app.tinyui/PageHost, kotlin/Unit>?, androidx.compose.runtime/Composer?, kotlin/Int, kotlin/Int) // app.tinyui/TinyUIPage|TinyUIPage(app.tinyui.PageModule;app.tinyui.TinyUIHost;kotlin.String?;kotlin.collections.List<app.tinyui.PageLocalValue<*>>?;androidx.compose.ui.Modifier?;app.tinyui.SourceMaps?;kotlin.Function3<app.tinyui.PageFailure,androidx.compose.runtime.Composer,kotlin.Int,kotlin.Unit>?;kotlin.Function1<app.tinyui.PageHost,kotlin.Unit>?;androidx.compose.runtime.Composer?;kotlin.Int;kotlin.Int){}[0]
 final fun app.tinyui/app_tinyui_CapabilityRegistry$stableprop_getter(): kotlin/Int // app.tinyui/app_tinyui_CapabilityRegistry$stableprop_getter|app_tinyui_CapabilityRegistry$stableprop_getter(){}[0]

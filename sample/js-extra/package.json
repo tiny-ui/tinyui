@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "tinyui dev --port 8791 --i18n-ts src/generated/i18n.ts --routes-ts src/generated/routes.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

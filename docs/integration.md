@@ -226,6 +226,40 @@ tinyui.login.dir=../shop-pages-login
 
 联调完删掉这一行。留着它去打正式包会失败。
 
+上面这一行让每次**构建**用源码，改一行页面仍要重新构建、安装。只改页面时再加一行，让装好的 App 跟着页面工程的开发服务走（[dev-server.md](./dev-server.md)）：
+
+```properties
+tinyui.login.dev=http://127.0.0.1:8790
+```
+
+```sh
+# 页面工程里；Android（模拟器、USB 真机）先把设备的端口转到电脑，iOS 模拟器不用
+adb reverse tcp:8790 tcp:8790
+tinyui dev --port 8790 --i18n-ts src/generated/i18n.ts --routes-ts src/generated/routes.ts
+```
+
+带着这一行构建、安装一次，此后保存页面源码约 1 秒后设备上的页面原地重挂，导航位置和 props 不变；没改到的页面不动。开发服务没起时 App 照常跑内置包。几个包各起各的服务、各占一个端口，写进页面工程的脚本里。
+
+宿主要接三处，一次性的（[dev-server.md](./dev-server.md) §3）：
+
+```kotlin
+// 只在可调试的构建里：开发服务给的页面没有签名
+val dev = if (TinyUIBuild.DEV_SERVERS.isEmpty() || !debuggable) null
+    else DevPackages(TinyUIBuild.DEV_SERVERS, fetch = { url -> http.get(url).readRawBytes() }, check = { PackageCheck.problems(it, host) })
+
+// 1. 页面外面包一层（dev 为 null 时就是原来的页面）
+if (dev == null) UpdatesPage(updates, name, host, propsJson)
+else DevPage(dev, name, host, propsJson) { UpdatesPage(updates, name, host, propsJson) }
+// 2. 打开页面前问呈现方式的地方先问它
+dev?.bundle(pkg)?.manifest?.pageInfo(name) ?: updates.pageInfo(name)
+// 3. 状态行
+if (dev != null && dev.follows(pkg)) DevStatusLine(dev, pkg) else UpdatesStatusLine(updates, pkg, …)
+```
+
+页面跨包跳转的 App，`check` 要把其他包的 manifest 一并给 `PackageCheck.problems`（第三个参数 `others`），否则跳到别的包的页面会被当成不存在的路由而拒掉这一版。
+
+改宿主的 Kotlin、升 tinyui、加 `hostVersion` 仍然要重新构建。
+
 **宿主给页面加东西（或删、改）。**
 
 1. 宿主：改代码，`tinyui.hostVersion` 加 1，带 `-Ptinyui.updateHostSnapshot` 跑快照测试生成新的 `tinyui-host/<n>.txt`，再不带这个参数把宿主测试跑一遍（这两步都用页面源码构建，`tinyui.<包名>.dir`：新版本下还没有页面包，从通道取不到），合入主干，CI 上传快照。CI 在这一步替不了你：上传不等测试（§2.5），合入前的本地这一遍是唯一的把关

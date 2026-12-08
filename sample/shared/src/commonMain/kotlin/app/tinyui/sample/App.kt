@@ -1,6 +1,7 @@
 package app.tinyui.sample
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,9 +28,14 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.retain.retainRetainedValuesStoreRegistry
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.tinyui.bundle.Bundle
+import app.tinyui.bundle.PackageCheck
+import app.tinyui.dev.DevPackages
+import app.tinyui.dev.DevPage
+import app.tinyui.dev.DevStatusLine
 import app.tinyui.TinyUI
 import app.tinyui.sample.res.Res
 import app.tinyui.updates.Updates
@@ -83,12 +89,19 @@ private suspend fun embedded(pkg: String): Bundle = Bundle.load { path ->
 /**
  * [updatesDir] is where installed packages live (docs/updates.md §4.1). Hot updates come from the development
  * machine: `tinyui bundle` each package, then `python3 -m http.server 8000` where `dist/ota` is, and restart the App.
+ *
+ * [debuggable] is whether this is a build a developer runs from their own machine: only such a build follows a
+ * `tinyui dev` server, whose pages are not signed (docs/dev-server.md §6).
  */
 @Composable
-fun App(updatesDir: Path) {
+fun App(updatesDir: Path, debuggable: Boolean = false) {
     val updates by produceState<Updates?>(null) { value = SampleUpdates.get(updatesDir) }
     var page by remember { mutableStateOf(pages.first()) }
     val host = remember(updatesDir) { sampleHost(updatesDir.parent!! / "tinyui-data") }
+    // the packages this build follows on a `tinyui dev` server (local.properties, docs/dev-server.md); none in any other build
+    val dev = remember(host, debuggable) {
+        if (DEV_SERVERS.isEmpty() || !debuggable) null else DevPackages(DEV_SERVERS, ::httpGet, check = { PackageCheck.problems(it, host) })
+    }
     val locale by sampleLocale.collectAsState()
     // one store per tab that keeps what leaves composition: a page switched away from stays alive, form input and
     // all; a navigation host does the same per back stack entry and clears an entry's store when it is popped
@@ -107,7 +120,19 @@ fun App(updatesDir: Path) {
                     }
                     val u = updates
                     if (u == null) Text("loading…", Modifier.padding(16.dp))
-                    else key(page) { retained.LocalRetainedValuesStoreProvider(page) { UpdatesPage(u, page, host, modifier = Modifier.fillMaxSize()) } }
+                    else key(page) {
+                        retained.LocalRetainedValuesStoreProvider(page) {
+                            val pkg = page.substringBefore('/')
+                            if (dev == null || !dev.follows(pkg)) {
+                                UpdatesPage(u, page, host, modifier = Modifier.fillMaxSize())
+                            } else {
+                                Box(Modifier.fillMaxSize()) {
+                                    DevPage(dev, page, host, modifier = Modifier.fillMaxSize()) { UpdatesPage(u, page, host, modifier = Modifier.fillMaxSize()) }
+                                    DevStatusLine(dev, pkg, Modifier.align(Alignment.BottomCenter).padding(4.dp))
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
