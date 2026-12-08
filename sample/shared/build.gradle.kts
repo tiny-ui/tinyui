@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("tinyui.kmp.library")
     alias(libs.plugins.composeMultiplatform)
@@ -38,6 +40,27 @@ kotlin {
 }
 
 val updateHostSnapshot = providers.gradleProperty("tinyui.updateHostSnapshot")
+
+// 本地开发：local.properties 写 tinyui.<包名>.dev=<tinyui dev 打印的地址>，这次构建的 App 即跟随该开发服务（docs/dev-server.md）。
+// 宿主用 Gradle 插件 app.tinyui 时这张表是生成的 TinyUIBuild.DEV_SERVERS；sample 不走插件（它的包由本仓的 CLI 现编），在这里生成同样的东西
+val devServers = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.map { text ->
+    val local = Properties().apply { load(text.reader()) }
+    listOf("sample", "sample-extra").mapNotNull { pkg -> local.getProperty("tinyui.$pkg.dev")?.let { pkg to it.trim().trimEnd('/') } }.toMap()
+}.orElse(emptyMap<String, String>())
+val generateSampleBuild by tasks.registering {
+    val servers = devServers
+    val out = layout.buildDirectory.dir("generated/sample-build")
+    inputs.property("devServers", servers)
+    outputs.dir(out)
+    doLast {
+        val entries = servers.get().entries.joinToString { (pkg, url) -> "\"$pkg\" to \"$url\"" }
+        out.get().file("app/tinyui/sample/SampleBuild.kt").asFile.apply { parentFile.mkdirs() }.writeText(
+            "package app.tinyui.sample\n\n/** Package name → the `tinyui dev` server this build follows it on; empty without the lines in local.properties. */\n" +
+                "internal val DEV_SERVERS: Map<String, String> = ${if (entries.isEmpty()) "emptyMap()" else "mapOf($entries)"}\n",
+        )
+    }
+}
+kotlin.sourceSets.commonMain { kotlin.srcDir(generateSampleBuild) }
 
 // JS 侧：pnpm 编三个包 → tinyui embed 把每个示例包编成字节码并写成内置包的样子（清单、.jsb、文案）→ 打成 Compose 资源（运行时随库）
 // 两个包演示多包模型（docs/updates.md §0）：各自的 JS 工程、密钥、资源子目录

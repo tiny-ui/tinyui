@@ -9,5 +9,11 @@ declare module "tinyui-native" {
         "sample-extra/features": PageProps<typeof import("../pages/features")>;
         "sample-extra/form": PageProps<typeof import("../pages/form")>;
         "sample-extra/hello": PageProps<typeof import("../pages/hello")>;
+        "sample-extra/refresh": PageProps<typeof import("../pages/refresh")>;
+        "sample-extra/tabs": PageProps<typeof import("../pages/tabs")>;
+    }
+    interface RouteResults {
+    }
+    interface HostRoutes {
     }
 }

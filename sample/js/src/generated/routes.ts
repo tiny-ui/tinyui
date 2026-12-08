@@ -9,4 +9,8 @@ declare module "tinyui-native" {
         "sample/counter": PageProps<typeof import("../pages/counter")>;
         "sample/todos": PageProps<typeof import("../pages/todos")>;
     }
+    interface RouteResults {
+    }
+    interface HostRoutes {
+    }
 }
