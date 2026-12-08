@@ -34,13 +34,16 @@ tinyui dev [--port 8790] [--host 127.0.0.1] [--i18n-ts <file>] [--routes-ts <fil
 
 不查类型。那是编辑器与 `tsc` 的事，发布前的 `check` 照旧。
 
-**一次构建是一份不变的快照。** 编到 `dist/dev/` 下的独立目录，按内容起名：manifest 去掉 `version`、`createdAt` 后的 sha256 前 12 位。于是：
+**一次构建是一份不变的快照。** 编到 `dist/dev/` 下的独立目录，按内容起名：manifest（去掉 `version`、`createdAt`）加各页 source map 的 sha256 前 12 位。于是：
 
 - 宿主不会读到一半新一半旧
-- 内容没变就不是新的一版：改注释、改了又改回去，设备上什么都不发生
+- 内容没变就不是新的一版：改了又改回去、改了不属于任何页面的文件，设备上什么都不发生
+- 只挪了行号的改动（加一行注释）是新的一版，但每页的哈希都没变：没有页面重挂，此后打开的页面拿到新的 source map，报错对得上现在的行。已经挂着的页面用的还是它挂载时的 source map，到它下次重挂为止
 - 开发服务重启后同样的源码还是同一个名字，宿主不会把正在跑的页面重载一遍
 
-保留最近 3 份，给还在加载上一版的页面留着文件。
+保留最近 3 份，给还在加载上一版的页面留着文件。图片例外：没被改到的页面一直挂在更早的一版上，显示图片时才去读；图片按内容命名，所以对已经清掉（或服务重启前）的那一版的图片请求，由现存的任何一版应答。
+
+`dist/dev/` 在占到端口之后才清空：同一个工程误起第二个服务时，它因端口被占而退出，不动第一个正在用的文件。
 
 **接口**（一个服务一个包，只有 GET）：
 
@@ -53,7 +56,10 @@ tinyui dev [--port 8790] [--host 127.0.0.1] [--i18n-ts <file>] [--routes-ts <fil
 - 源码编不过时 `build` 停在上一次成功的那一版，`error` 是原因（文件按工程根的相对路径写）；一次都没编过时 `build` 为 `null`
 - `protocol` 不认识就不往下读：页面工程的 `tinyui-cli` 与宿主的 tinyui 差得太远时直接说出来，而不是加载出一个解释不了的错误
 
-默认只听 `127.0.0.1`。它发 source map，里面是页面源码，要让局域网里的真机访问得显式写 `--host 0.0.0.0`。
+默认只听 `127.0.0.1`。它发 source map，里面是页面源码，所以：
+
+- 听回环地址时只应答 `Host` 是 `127.0.0.1` / `localhost` / `[::1]` 的请求，其余 403。浏览器里别的站点把自己的域名解析到本机（DNS rebinding）读不到源码；设备经 `adb reverse`、iOS 模拟器直连时 `Host` 本来就是 `127.0.0.1:<端口>`
+- 要让局域网里的真机访问得显式写 `--host 0.0.0.0`，这时能连到这个端口的设备都拿得到页面源码。启动时打印的是本机在局域网里的地址（`0.0.0.0` 只是监听用的，设备连不了它），宿主的 `tinyui.<包名>.dev` 写这个地址
 
 ## 3. 宿主侧
 
@@ -61,7 +67,7 @@ tinyui dev [--port 8790] [--host 127.0.0.1] [--i18n-ts <file>] [--routes-ts <fil
 
 | | |
 |---|---|
-| `DevPackages(servers, fetch, check)` | 这次构建跟随的包：包名 → 开发服务地址。按包轮询 `/current`、取 manifest、用 `check`（`PackageCheck.problems`）核对能不能在本宿主上跑。`fetch` 由宿主给，框架不为它多一个 HTTP 依赖 |
+| `DevPackages(servers, fetch, check)` | 这次构建跟随的包：包名 → 开发服务地址。按包轮询 `/current`、取 manifest、用 `check`（`PackageCheck.problems`）核对能不能在本宿主上跑。`fetch` 由宿主给，框架不为它多一个 HTTP 依赖。`close()` 只停自己的轮询，传进来的 `scope` 不动 |
 | `DevPage(dev, name, host, …, fallback)` | 包着宿主原来的页面。开发服务有能跑的一版时页面从它来，否则就是 `fallback` |
 | `DevStatusLine(dev, pkg)` | 一行状态：跑的是哪一版，以及源码和屏幕之间隔着什么 |
 | `DevPackages.bundle(pkg)` | 宿主在组合页面之前要问包的事（页面怎么呈现）时用；顺带向开发服务问一次，页面打开时就是最新的一版 |
@@ -78,7 +84,9 @@ else DevPage(dev, name, host) { UpdatesPage(updates, name, host) }
 val info = dev?.bundle(pkg)?.manifest?.pageInfo(name) ?: updates.pageInfo(name)
 ```
 
-只在有东西收集某个包的状态（屏幕上有它的 `DevPage` 或 `DevStatusLine`，且 App 在前台）时才问这个包的开发服务：间隔 0.5 秒，连不上时放宽到 2 秒。
+页面跨包跳转的 App，`check` 要把其他包的 manifest 给 `PackageCheck.problems` 的 `others`：只拿这一个包去核对，跳到别的包的页面会被当成不存在的路由。
+
+只在有东西收集某个包的状态（屏幕上有它的 `DevPage` 或 `DevStatusLine`，且 App 在前台）时才问这个包的开发服务：间隔 0.5 秒，连不上时放宽到 2 秒。`/current` 3 秒、文件 10 秒不应答按连不上算，下一轮照常再问。
 
 ## 4. 接进宿主的构建
 
@@ -88,7 +96,7 @@ val info = dev?.bundle(pkg)?.manifest?.pageInfo(name) ?: updates.pageInfo(name)
 tinyui.login.dev=http://127.0.0.1:8790
 ```
 
-Gradle 插件 `app.tinyui` 把它生成进 `TinyUIBuild.DEV_SERVERS`（包名 → 地址），没有这一行时是空表。地址只能是协议、主机、端口。通道是 `production` 的构建带着这一行直接失败，命令行传 `-P` 也一样：开发服务给的东西没有签名，发给用户的包不能跟。
+Gradle 插件 `app.tinyui` 把它生成进 `TinyUIBuild.DEV_SERVERS`（包名 → 地址），没有这一行时是空表。地址只能是协议、主机、端口（1～65535）。包名写了这次构建没有的包，构建失败，写在 `local.properties` 还是 `-P` 都一样。通道是 `production` 的构建带着这一行直接失败，命令行传 `-P` 也一样：开发服务给的东西没有签名，发给用户的包不能跟。
 
 两行可以各用各的：只写 `.dev` 时内置包取自通道，页面跟开发服务走，宿主的 Gradle 那边不需要 Node；两行都写时，开发服务没起就跑从同一份源码现编的内置包。
 
@@ -108,6 +116,8 @@ Gradle 插件 `app.tinyui` 把它生成进 `TinyUIBuild.DEV_SERVERS`（包名 �
 | 新旧之间 | 新的一页读到之前旧的一页留在屏幕上，没有空白帧 |
 | 源码编不过 | 页面停在上一版，状态行说原因的第一行，全文在开发服务的终端里 |
 | 开发服务没起、连不上 | 没跑过它的页面走 `fallback`；跑过的留在最后一版。起来之后自动接上 |
+| 这一版的页面没读下来（读到一半服务重启、连接断了） | 页面的位置显示原因，每秒重读一次，读到即换上 |
+| 第一次打开、还没问到开发服务 | 什么都不画，最长 3 秒（`/current` 的时限；连接被拒是立刻的）。不先画 `fallback`：它会先把页面跑一遍，随后又被开发服务的那一版顶掉，页面的进入逻辑执行两次 |
 | 这一版不能在本宿主上跑 | 页面的位置显示 `PackageCheck` 逐条的原因（走页面的 `error`，E6）。不拿上一版或内置包顶上：开发机上的源码已经不是那个了 |
 | 地址上是别的包、别的协议 | 同上 |
 

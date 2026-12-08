@@ -247,13 +247,16 @@ tinyui dev --port 8790 --i18n-ts src/generated/i18n.ts --routes-ts src/generated
 val dev = if (TinyUIBuild.DEV_SERVERS.isEmpty() || !debuggable) null
     else DevPackages(TinyUIBuild.DEV_SERVERS, fetch = { url -> http.get(url).readRawBytes() }, check = { PackageCheck.problems(it, host) })
 
-// 1. 页面外面包一层
-DevPage(dev, name, host, propsJson) { UpdatesPage(updates, name, host, propsJson) }
+// 1. 页面外面包一层（dev 为 null 时就是原来的页面）
+if (dev == null) UpdatesPage(updates, name, host, propsJson)
+else DevPage(dev, name, host, propsJson) { UpdatesPage(updates, name, host, propsJson) }
 // 2. 打开页面前问呈现方式的地方先问它
 dev?.bundle(pkg)?.manifest?.pageInfo(name) ?: updates.pageInfo(name)
 // 3. 状态行
-if (dev.follows(pkg)) DevStatusLine(dev, pkg) else UpdatesStatusLine(updates, pkg, …)
+if (dev != null && dev.follows(pkg)) DevStatusLine(dev, pkg) else UpdatesStatusLine(updates, pkg, …)
 ```
+
+页面跨包跳转的 App，`check` 要把其他包的 manifest 一并给 `PackageCheck.problems`（第三个参数 `others`），否则跳到别的包的页面会被当成不存在的路由而拒掉这一版。
 
 改宿主的 Kotlin、升 tinyui、加 `hostVersion` 仍然要重新构建。
 
