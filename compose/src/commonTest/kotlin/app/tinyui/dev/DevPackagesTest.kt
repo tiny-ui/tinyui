@@ -12,6 +12,8 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -27,6 +29,9 @@ class DevPackagesTest {
     private class Server(private val base: String) {
         val requests = mutableListOf<String>()
         var down = false
+
+        /** Takes the connection and never answers. */
+        var silent = false
         var current = ""
         private val files = HashMap<String, String>()
 
@@ -60,6 +65,7 @@ class DevPackagesTest {
         val fetch: suspend (String) -> ByteArray = { url ->
             requests += url.removePrefix(base)
             if (down) throw IllegalStateException("connection refused")
+            if (silent) awaitCancellation()
             val path = url.removePrefix(base)
             (if (path == "/current") current else files[path] ?: throw IllegalStateException("HTTP 404")).encodeToByteArray()
         }
@@ -175,6 +181,45 @@ class DevPackagesTest {
         advanceTimeBy(600)
         assertSame(bundle, dev.state("shop").value.bundle, "the pages stay as they are")
         assertIs<DevTrouble.Unreachable>(dev.state("shop").value.trouble)
+    }
+
+    @Test
+    fun aServerThatTakesTooLongIsUnreachableAndIsAskedAgain() = runTest {
+        server.build("b1")
+        val dev = packages()
+        watch(dev)
+        val bundle = dev.state("shop").value.bundle!!
+        server.silent = true
+        advanceTimeBy(4_000)
+        assertSame(bundle, dev.state("shop").value.bundle)
+        assertEquals("$base: no answer within 3s", assertIs<DevTrouble.Unreachable>(dev.state("shop").value.trouble).message)
+        // the polling did not end with the request that ran out of time
+        server.silent = false
+        server.build("b2", home = "h2")
+        advanceTimeBy(6_000)
+        assertEquals("b2", dev.state("shop").value.build!!.id)
+        assertNull(dev.state("shop").value.trouble)
+
+        // a page's file that does not come is an error of the read, not the end of whoever asked for it
+        server.silent = true
+        val failure = assertFailsWith<IllegalStateException> { dev.state("shop").value.bundle!!.page("shop/cart") }
+        assertEquals("no answer within 10s", failure.message)
+        // nor does asking before a page opens wait for ever
+        advanceTimeBy(5_000)
+        assertSame(dev.state("shop").value.bundle, dev.bundle("shop"))
+    }
+
+    @Test
+    fun closingEndsThePollingAndLeavesTheCallersScopeRunning() = runTest {
+        server.build("b1")
+        val dev = packages()
+        watch(dev)
+        advanceTimeBy(1_100)
+        val asked = server.count("/current")
+        dev.close()
+        advanceTimeBy(5_000)
+        assertEquals(asked, server.count("/current"))
+        assertTrue(backgroundScope.isActive, "the scope is the host's: other work of it goes on")
     }
 
     @Test

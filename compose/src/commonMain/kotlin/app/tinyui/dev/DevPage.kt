@@ -16,7 +16,11 @@ import app.tinyui.PageLocalValue
 import app.tinyui.TinyUIHost
 import app.tinyui.TinyUIPage
 import app.tinyui.bundle.LoadedPage
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+
+private val RETRY = 1.seconds
 
 /** A page as one build has it; [fingerprint] is null when that build has no such page. */
 private class Mounted(val fingerprint: String?, val page: Result<LoadedPage>)
@@ -65,19 +69,23 @@ fun DevPage(
         LaunchedEffect(build, name) {
             val fingerprint = build.fingerprint(name)
             val now = mounted.value
-            // the page this build has is the one on screen: nothing to do, and nothing to lose. A failed load is tried again
+            // the page this build has is the one on screen: nothing to do, and nothing to lose
             if (now != null && now.fingerprint == fingerprint && now.page.isSuccess) return@LaunchedEffect
-            // the page on screen stays until the new one is read: no blank frame between two builds
-            mounted.value = Mounted(
-                fingerprint,
-                try {
+            while (true) {
+                val page = try {
                     Result.success(build.bundle.page(name))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (t: Throwable) {
                     Result.failure(t)
-                },
-            )
+                }
+                // the page on screen stays until the new one is read: no blank frame between two builds
+                mounted.value = Mounted(fingerprint, page)
+                // a build without the page stays without it; a read that failed (the server restarting, a connection
+                // dropped) is tried again for as long as this is the build, so the error does not outlive its cause
+                if (page.isSuccess || fingerprint == null) break
+                delay(RETRY)
+            }
         }
     }
     // no build any more: what was mounted from an earlier one stays. Before the first one there is the host's own

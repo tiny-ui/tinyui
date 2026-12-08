@@ -11,8 +11,8 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -83,16 +83,21 @@ internal class DevBuild(val id: String, val bundle: Bundle, private val fingerpr
  *
  * @param servers package name → the server's address (`http://127.0.0.1:8790`)
  * @param fetch GET [url], the body of a 2xx response; anything else throws. Typically the host's plain HTTP client
- * @param check why a build cannot run on the host, empty when it can: `{ PackageCheck.problems(it, host) }`
+ * @param check why a build cannot run on the host, empty when it can: `{ PackageCheck.problems(it, host) }`, with the
+ *   manifests of the App's other packages as `others` when pages navigate across packages
+ * @param scope where the polling runs; [close] ends the polling and leaves the scope as it was
  */
 class DevPackages(
     servers: Map<String, String>,
     private val fetch: suspend (url: String) -> ByteArray,
     private val check: (BuildManifest) -> List<String>,
     private val interval: Duration = 500.milliseconds,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    scope: CoroutineScope = CoroutineScope(Dispatchers.Default),
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) {
+    // a job of its own under the caller's: closing this ends the polling, not whatever else runs in that scope
+    private val job = SupervisorJob(scope.coroutineContext[Job])
+    private val scope = CoroutineScope(scope.coroutineContext + job)
     private val followers = servers.mapValues { (pkg, url) -> Follower(pkg, url.trimEnd('/')) }
 
     val packages: Set<String> get() = followers.keys
@@ -117,7 +122,14 @@ class DevPackages(
         return follower.state.value.bundle
     }
 
-    fun close() = scope.cancel()
+    fun close() = job.cancel()
+
+    /**
+     * [fetch] within [timeout]. Running out of time is a server that does not answer, an error like any other of
+     * [fetch]'s: `withTimeout` would report it as a cancellation, and that ends the coroutine that asked instead.
+     */
+    private suspend fun get(url: String, timeout: Duration): ByteArray =
+        withTimeoutOrNull(timeout) { fetch(url) } ?: throw IllegalStateException("no answer within $timeout")
 
     private fun follower(pkg: String): Follower = followers[pkg] ?: throw IllegalArgumentException("package $pkg follows no dev server; followed: ${followers.keys}")
 
@@ -159,7 +171,7 @@ class DevPackages(
         }
 
         private suspend fun next(before: DevState): DevState {
-            val current = Json.parseToJsonElement(withTimeout(CURRENT_TIMEOUT) { fetch("$base/current") }.decodeToString()).jsonObject
+            val current = Json.parseToJsonElement(get("$base/current", CURRENT_TIMEOUT).decodeToString()).jsonObject
             val protocol = current["protocol"]?.jsonPrimitive?.intOrNull
             if (protocol != DEV_PROTOCOL) {
                 return DevState(null, DevTrouble.Rejected(listOf("$base speaks dev protocol ${protocol ?: "(none)"}, this tinyui speaks $DEV_PROTOCOL: the tinyui-cli of the page project and the tinyui of the host are too far apart")))
@@ -172,7 +184,7 @@ class DevPackages(
             if (id == before.build?.id) return DevState(before.build, failure)
             refused?.let { (refusedId, why) -> if (refusedId == id) return DevState(null, why) }
 
-            val text = withTimeout(FILE_TIMEOUT) { fetch("$base/builds/$id/manifest.json") }.decodeToString()
+            val text = get("$base/builds/$id/manifest.json", FILE_TIMEOUT).decodeToString()
             val manifest = BuildManifest.parse(text)
             val problems = if (manifest.name != pkg) listOf("$base built package ${manifest.name}, not $pkg") else check(manifest)
             if (problems.isNotEmpty()) {
@@ -182,7 +194,7 @@ class DevPackages(
                 return DevState(null, why)
             }
             refused = null
-            val bundle = Bundle(manifest) { path -> withTimeout(FILE_TIMEOUT) { fetch("$base/builds/$id/$path") } }
+            val bundle = Bundle(manifest) { path -> get("$base/builds/$id/$path", FILE_TIMEOUT) }
             return DevState(DevBuild(id, bundle, fingerprints(Json.parseToJsonElement(text).jsonObject, manifest)), failure)
         }
     }
