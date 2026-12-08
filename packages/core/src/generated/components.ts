@@ -259,6 +259,10 @@ export interface BottomSheetProps {
 export interface DividerProps extends LayoutProps {
     thickness?: number;
     color?: ColorValue;
+    /** length of each dash; 0 draws M3's solid line */
+    dash?: number;
+    /** space between dashes; 0 is as long as `dash`. Only read when `dash` is set */
+    dashGap?: number;
 }
 
 export interface CheckboxClickPayload {

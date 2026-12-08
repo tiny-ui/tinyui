@@ -236,6 +236,8 @@ object BuiltinSchemas {
         props = mapOf(
             "thickness" to PropSpec.Dp(default = 1.0, required = false, initial = false),
             "color" to PropSpec.ColorSpec(default = "outlineVariant", required = false, initial = false),
+            "dash" to PropSpec.Dp(default = 0.0, required = false, initial = false),
+            "dashGap" to PropSpec.Dp(default = 0.0, required = false, initial = false),
         ),
         events = mapOf(
         ),
