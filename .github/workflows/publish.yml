@@ -25,6 +25,7 @@ jobs:
       - run: pnpm version:check "${{ github.event_name == 'push' && github.ref_name || '' }}"
       - run: pnpm build
       - run: pnpm runtime:check
+      - run: pnpm conformance:check
 
   maven:
     needs: versions

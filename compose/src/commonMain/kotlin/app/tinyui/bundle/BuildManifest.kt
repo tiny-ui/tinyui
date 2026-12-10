@@ -17,6 +17,11 @@ class BuildManifest(
     val version: String,
     val createdAt: String,
     val engine: String,
+    /**
+     * Path inside the package → sha256 hex, one entry per file besides `manifest.json`: its keys are the package's files,
+     * every other field only says what some of them are (docs/updates.md §1.1). [parse] refuses a manifest whose other
+     * fields name a file not listed here.
+     */
     val hashes: Map<String, String>,
     /** The tinyui-core version the pages were built against: the oldest runtime they run on (docs/updates.md §1.1). */
     val tinyui: String = "",
@@ -36,17 +41,31 @@ class BuildManifest(
     /** What [page] declares about itself; null when the package has no such page. */
     fun pageInfo(page: String): PageInfo? = if (page in pages) PageInfo(Presentation.of(presentation[page]), contracts[page]) else null
 
-    /** Every file of the package besides the manifest, as (path, key into [hashes]). */
-    val payload: List<Pair<String, String>>
-        get() = pages.map { file(it) + ".jsb" to it } + (i18n?.files?.values?.map { it to it } ?: emptyList()) + assets.map { it to it }
+    /** Every file of the package besides the manifest: the keys of [hashes]. */
+    val payload: Set<String>
+        get() = hashes.keys
+
+    /** Where [module]'s bytecode is inside the package (`pages/home.jsb`); a key of [hashes]. */
+    fun bytecode(module: String): String = file(module) + ".jsb"
 
     fun buildId(module: String): String = buildIds[module] ?: ""
 
     /** Output path of [module] without extension (`pages/home`): append `.jsb` or `.js.map`. */
     fun file(module: String): String = files[module] ?: module
 
+    /** The files the other fields point at: each page's bytecode, each language's strings, each image. */
+    private fun named(): List<String> = pages.map(::bytecode) + (i18n?.files?.values ?: emptyList()) + assets
+
     companion object {
-        /** Throws [IllegalArgumentException] when the package identity (`name`, `publicKey`) is missing. */
+        /** Segments of `[A-Za-z0-9._-]`, never `.` or `..`: what survives a delivery URL and stays inside the package directory. */
+        private val segment = Regex("^[A-Za-z0-9._-]+$")
+
+        private fun isPackagePath(path: String): Boolean = path.split('/').all { segment.matches(it) && it != "." && it != ".." }
+
+        /**
+         * Throws [IllegalArgumentException] when the package identity (`name`, `publicKey`) is missing, when a key of
+         * [hashes] is not a plain relative path, or when another field names a file [hashes] does not list.
+         */
         fun parse(json: String): BuildManifest {
             val root = Json.parseToJsonElement(json).jsonObject
             val names = { key: String -> root[key]?.jsonArray?.map { it.jsonPrimitive.content } ?: emptyList() }
@@ -56,7 +75,7 @@ class BuildManifest(
             val name = string("name")
             val publicKey = string("publicKey")
             require(name.isNotEmpty() && publicKey.isNotEmpty()) { "manifest.json has no package identity (name / publicKey); rebuild with a current tinyui-cli" }
-            return BuildManifest(
+            val manifest = BuildManifest(
                 pages = names("pages"),
                 files = strings("files"),
                 buildIds = strings("buildIds"),
@@ -87,6 +106,12 @@ class BuildManifest(
                     )
                 },
             )
+            for (path in manifest.hashes.keys) {
+                require(isPackagePath(path)) { "manifest.json lists \"$path\" in hashes, which is not a plain relative path inside the package" }
+            }
+            val unlisted = manifest.named().filter { it !in manifest.hashes }
+            require(unlisted.isEmpty()) { "manifest.json names ${unlisted.joinToString()}, which hashes does not list; rebuild the package with a current tinyui-cli" }
+            return manifest
         }
     }
 }

@@ -259,9 +259,9 @@ class Updates internal constructor(
             val dir = root / INSTALLED / manifest.version
             val files = HashMap<String, ByteArray>()
             val assets = manifest.assets.toSet()
-            for ((path, hashKey) in manifest.payload) {
+            for (path in manifest.payload) {
                 val bytes = runCatching { fs.read(dir / path) { readByteArray() } }.getOrNull()
-                if (bytes == null || bytes.toByteString().sha256().hex() != manifest.hashes[hashKey]) {
+                if (bytes == null || bytes.toByteString().sha256().hex() != manifest.hashes[path]) {
                     failed += manifest.version
                     onEvent(UpdateEvent.Failed(name, manifest.version, FailStage.INTEGRITY, "$path is missing or does not match manifest.hashes"))
                     dropInstalled()
@@ -368,7 +368,7 @@ class Updates internal constructor(
         /** Every file of [manifest] into [staging], each checked against `hashes`; null once all are there. */
         private suspend fun downloadInto(staging: Path, manifest: BuildManifest, manifestBytes: ByteArray): CheckResult.Failed? {
             val version = manifest.version
-            for ((path, hashKey) in manifest.payload) {
+            for (path in manifest.payload) {
                 val bytes = try {
                     fetch("$name/$hostVersion/$version/$path")
                 } catch (e: CancellationException) {
@@ -377,7 +377,7 @@ class Updates internal constructor(
                     currentCoroutineContext().ensureActive()
                     return CheckResult.Failed(version, FailStage.DOWNLOAD, "$path: ${e.message ?: e}")
                 }
-                if (bytes.toByteString().sha256().hex() != manifest.hashes[hashKey]) {
+                if (bytes.toByteString().sha256().hex() != manifest.hashes[path]) {
                     return CheckResult.Failed(version, FailStage.INTEGRITY, "$path does not match manifest.hashes")
                 }
                 val file = staging / path

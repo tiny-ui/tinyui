@@ -30,7 +30,7 @@ class BundleTest {
           "createdAt": "2026-09-22T09:00:00Z",
           "engine": "04be246001599f5995fa2f2d8c91a0f198d3f34c",
           "tinyui": "0.5.0",
-          "hashes": { "shop/home": "02", "shop/cart": "03" },
+          "hashes": { "pages/home.jsb": "02", "pages/cart.jsb": "03" },
           "presentation": { "shop/cart": "sheet" }
         }
     """.trimIndent()

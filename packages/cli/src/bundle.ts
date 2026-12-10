@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promis
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Manifest } from "./build.ts";
 import { isHostVersion, isPackageName } from "./config.ts";
-import { payload, requirePackagePath } from "./payload.ts";
+import { payload } from "./payload.ts";
 import { isPublicKey, publicKeyOf, sign } from "./keys.ts";
 
 export interface BundleOptions {
@@ -62,12 +62,14 @@ export async function bundle(options: BundleOptions): Promise<BundleResult> {
     // everything is checked before anything is written
     const files: { source: string; target: string }[] = [];
     // an output path is a URL path once the package is served; payload() refuses the rest, as tinyui build does at the source
-    for (const { path, hashKey } of payload(manifest)) {
+    for (const path of payload(manifest)) {
         const source = resolve(dist, path);
         if (!within(dist, source)) throw new Error(`${path} points outside ${dist}`);
-        requirePackagePath(path);
-        const expected = manifest.hashes[hashKey];
-        const actual = createHash("sha256").update(await readFile(source)).digest("hex");
+        const expected = manifest.hashes[path];
+        const bytes = await readFile(source).catch((e: NodeJS.ErrnoException) => {
+            throw e.code === "ENOENT" ? new Error(`${path} is listed in manifest.hashes and missing from ${dist}; rerun tinyui build`) : e;
+        });
+        const actual = createHash("sha256").update(bytes).digest("hex");
         if (actual !== expected) throw new Error(`${source} does not match manifest.hashes (${actual} vs ${expected}); rerun tinyui build`);
         files.push({ source, target: path });
     }
@@ -136,13 +138,13 @@ async function readManifest(dist: string): Promise<Manifest> {
     };
     const modules = names("pages");
     if (new Set(modules).size !== modules.length) throw new Error(`${file}: a module is listed twice`);
-    const i18nFiles = Object.values((raw.i18n as { files?: Record<string, string> } | undefined)?.files ?? {});
     const assets = raw.assets ?? [];
     if (!Array.isArray(assets) || !assets.every((a) => typeof a === "string")) throw new Error(`${file}: "assets" must list paths inside the package`);
-    for (const key of ["files", "hashes", "buildIds"] as const) {
+    for (const key of ["files", "buildIds"] as const) {
         const keys = Object.keys(table(key)).sort();
-        const expected = key === "hashes" ? [...modules, ...i18nFiles, ...assets] : modules;
-        if (keys.join("\n") !== [...expected].sort().join("\n")) throw new Error(`${file}: "${key}" does not cover exactly the modules in "pages"${key === "hashes" ? ", the i18n files and the assets" : ""}`);
+        if (keys.join("\n") !== [...modules].sort().join("\n")) throw new Error(`${file}: "${key}" does not cover exactly the modules in "pages"`);
     }
+    // which files the package carries is the keys of "hashes"; bundle() reads each of them, payload() checks the rest names only those
+    table("hashes");
     return raw as Manifest;
 }

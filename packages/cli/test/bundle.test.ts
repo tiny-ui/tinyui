@@ -121,10 +121,14 @@ describe("tinyui bundle", () => {
         await assert.rejects(bundle({ dist, hostVersion: "..", signingKey }), /host version must be a positive integer/);
         const name = await fakeDist(join(tmp, "dist-name"), (m) => { m.name = "../pkg"; });
         await assert.rejects(bundle({ dist: name, hostVersion: "1", signingKey }), /manifest name must match/);
-        const files = await fakeDist(join(tmp, "dist-files"), (m) => { m.files["fixture/home"] = "../outside/core"; });
+        const files = await fakeDist(join(tmp, "dist-files"), (m) => {
+            m.files["fixture/home"] = "../outside/core";
+            m.hashes["../outside/core.jsb"] = m.hashes["pages/home.jsb"]!;
+            delete m.hashes["pages/home.jsb"];
+        });
         await mkdir(join(tmp, "outside"), { recursive: true });
         await writeFile(join(tmp, "outside", "core.jsb"), "x");
-        await assert.rejects(bundle({ dist: files, hostVersion: "1", signingKey }), /points outside/);
+        await assert.rejects(bundle({ dist: files, hostVersion: "1", signingKey }), /every segment must match/);
         await assert.rejects(readdir(join(tmp, "escape")), /ENOENT/);
     });
 
@@ -137,8 +141,13 @@ describe("tinyui bundle", () => {
         await assert.rejects(bundle({ dist: missing, hostVersion: "1", signingKey }), /"files" does not cover exactly/);
         const leftover = await fakeDist(join(tmp, "dist-runtime"), (m) => { m.files["tinyui-core"] = "runtime/core"; });
         await assert.rejects(bundle({ dist: leftover, hostVersion: "1", signingKey }), /"files" does not cover exactly/, "a runtime module is not the package's");
-        const extra = await fakeDist(join(tmp, "dist-extra"), (m) => { m.hashes["ghost"] = "00"; });
-        await assert.rejects(bundle({ dist: extra, hostVersion: "1", signingKey }), /"hashes" does not cover exactly/);
+        const ghost = await fakeDist(join(tmp, "dist-ghost"), (m) => { m.hashes["ghost"] = "00"; });
+        await assert.rejects(bundle({ dist: ghost, hostVersion: "1", signingKey }), /ghost is listed in manifest.hashes and missing/);
+        // 0.15 and earlier keyed a page's bytecode by its module name: the package says nothing about its files that holds
+        const older = await fakeDist(join(tmp, "dist-module-keys"), (m) => {
+            m.hashes = Object.fromEntries(Object.entries(m.hashes).map(([path, hash]) => [Object.keys(m.files).find((k) => `${m.files[k]}.jsb` === path) ?? path, hash]));
+        });
+        await assert.rejects(bundle({ dist: older, hostVersion: "1", signingKey }), /names pages\/home.jsb, pages\/orders.jsb, which "hashes" does not list; rebuild/);
         const dist = await fakeDist(join(tmp, "dist-hostVersion"));
         await assert.rejects(bundle({ dist, hostVersion: "1/2", signingKey }), /host version must be a positive integer/);
         // an App version is the likeliest wrong value, and the one this rule exists for
@@ -146,7 +155,11 @@ describe("tinyui bundle", () => {
     });
 
     it("refuses an output path that would not survive the delivery URL", async () => {
-        const chinese = await fakeDist(join(tmp, "dist-nonascii"), (m) => { m.files["fixture/home"] = "pages/订单"; });
+        const chinese = await fakeDist(join(tmp, "dist-nonascii"), (m) => {
+            m.files["fixture/home"] = "pages/订单";
+            m.hashes["pages/订单.jsb"] = m.hashes["pages/home.jsb"]!;
+            delete m.hashes["pages/home.jsb"];
+        });
         await assert.rejects(bundle({ dist: chinese, hostVersion: "1", signingKey }), /every segment must match \[A-Za-z0-9\._-\]\+ to survive the delivery URL/);
     });
 
@@ -163,9 +176,10 @@ describe("tinyui bundle", () => {
         const bytes = await readFile(result.manifest);
         assert.ok(verify(config.publicKey, bytes, pointer.signature));
         const manifest = JSON.parse(bytes.toString("utf8")) as Manifest;
-        for (const m of built.pages) {
-            const copied = await readFile(join(result.dir, result.version, manifest.files[m.name]! + ".jsb"));
-            assert.equal(createHash("sha256").update(copied).digest("hex"), manifest.hashes[m.name]);
+        // every file the manifest lists is in the version directory, as hashed, and nothing else is
+        for (const [path, hash] of Object.entries(manifest.hashes)) {
+            assert.equal(createHash("sha256").update(await readFile(join(result.dir, result.version, path))).digest("hex"), hash, path);
         }
+        assert.ok(built.pages.every((m) => `${manifest.files[m.name]}.jsb` in manifest.hashes));
     });
 });

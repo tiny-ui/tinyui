@@ -12,7 +12,7 @@ export async function fakeDist(dir: string, publicKey: string, edit: (m: Manifes
         const bytes = Buffer.concat([Buffer.from("QJKB"), Buffer.alloc(8), Buffer.from("a".repeat(40)), Buffer.from(module)]);
         await mkdir(join(dir, path, ".."), { recursive: true });
         await writeFile(join(dir, path + ".jsb"), bytes);
-        hashes[module] = createHash("sha256").update(bytes).digest("hex");
+        hashes[`${path}.jsb`] = createHash("sha256").update(bytes).digest("hex");
     }
     const manifest: Manifest = {
         pages: ["fixture/home", "fixture/orders"],

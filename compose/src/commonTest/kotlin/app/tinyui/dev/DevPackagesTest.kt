@@ -44,7 +44,7 @@ class DevPackagesTest {
                   "buildIds": { "shop/home": "00000000", "shop/cart": "00000000" },
                   "name": "shop", "publicKey": "BMxP", "version": "dev", "createdAt": "2026-12-08T06:32:07Z",
                   "engine": "e", "tinyui": "0.14.1",
-                  "hashes": { "shop/home": "$home", "shop/cart": "$cart", "i18n/en.json": "$strings" },
+                  "hashes": { "pages/home.jsb": "$home", "pages/cart.jsb": "$cart", "i18n/en.json": "$strings" },
                   "i18n": { "default": "en", "files": { "en": "i18n/en.json" } },
                   "contracts": { "shop/home": { "params": { "type": "object" } }, "shop/cart": { "params": { "type": "object" } } }
                 }
@@ -225,7 +225,7 @@ class DevPackagesTest {
     @Test
     fun aBuildTheHostCannotRunIsRefusedOnceAndNothingElseIsShownInItsPlace() = runTest {
         server.build("b1")
-        val dev = packages { manifest -> if (manifest.hashes["shop/home"] == "bad") listOf("shop/home uses component x.Y, which the host does not register") else emptyList() }
+        val dev = packages { manifest -> if (manifest.hashes["pages/home.jsb"] == "bad") listOf("shop/home uses component x.Y, which the host does not register") else emptyList() }
         watch(dev)
         assertEquals("b1", dev.state("shop").value.build!!.id)
         server.build("b2", home = "bad")

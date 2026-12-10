@@ -41,7 +41,13 @@ gradlePlugin {
     }
 }
 
-tasks.test { useJUnitPlatform() }
+tasks.test {
+    useJUnitPlatform()
+    // the package the CLI, the runtime and this plugin all test against (`pnpm conformance`)
+    val conformance = layout.projectDirectory.dir("../testdata/package")
+    inputs.dir(conformance).withPropertyName("conformance").withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("tinyui.conformance", conformance.asFile.absolutePath)
+}
 
 mavenPublishing {
     publishToMavenCentral()

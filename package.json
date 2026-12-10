@@ -13,6 +13,8 @@
     "schema:check": "node packages/cli/dist/bin.js schema --entry schema/index.ts --ts packages/core/src/generated/components.ts --kt compose/src/commonMain/kotlin/app/tinyui/components/generated/BuiltinSchemas.kt --package app.tinyui.components.generated --node-import ../node.ts --check",
     "runtime": "node packages/cli/scripts/runtime.ts compose/src/commonMain/kotlin/app/tinyui/generated/RuntimeBytecode.kt",
     "runtime:check": "node packages/cli/scripts/runtime.ts compose/src/commonMain/kotlin/app/tinyui/generated/RuntimeBytecode.kt --check",
+    "conformance": "node packages/cli/scripts/conformance.ts",
+    "conformance:check": "node packages/cli/scripts/conformance.ts --check",
     "version:set": "node packages/cli/scripts/version.ts set",
     "version:check": "node packages/cli/scripts/version.ts check"
   },

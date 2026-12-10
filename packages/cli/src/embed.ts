@@ -39,7 +39,7 @@ export async function embed(options: EmbedOptions): Promise<EmbedResult> {
     const manifest = JSON.parse(manifestBytes.toString("utf8")) as Manifest;
     if (held !== null && held !== manifest.name) throw new Error(`${out} holds package ${held}, not ${manifest.name}`);
 
-    const paths = payload(manifest).map((file) => file.path);
+    const paths = payload(manifest);
     if (options.maps) for (const module of manifest.pages) paths.push(`${manifest.files[module]}.js.map`);
     const files = new Map<string, Uint8Array>();
     for (const path of paths) files.set(path, await readFile(join(dist, ...path.split("/"))));

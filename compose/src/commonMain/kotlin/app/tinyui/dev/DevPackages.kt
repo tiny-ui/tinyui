@@ -211,7 +211,7 @@ class DevPackages(
             val strings = manifest.i18n?.let { i18n -> i18n.defaultLocale + i18n.files.entries.sortedBy { it.key }.joinToString { "${it.key}=${manifest.hashes[it.value]}" } }
             val contracts = raw["contracts"] as? JsonObject
             return manifest.pages.associateWith { page ->
-                listOf(manifest.engine, manifest.tinyui, manifest.hashes[page], manifest.presentation[page], strings, contracts?.get(page)?.toString()).joinToString("|")
+                listOf(manifest.engine, manifest.tinyui, manifest.hashes[manifest.bytecode(page)], manifest.presentation[page], strings, contracts?.get(page)?.toString()).joinToString("|")
             }
         }
     }
