@@ -138,31 +138,11 @@ class Delivery(private val fetch: Fetch) {
                 path to hash
             } ?: throw ResolveException("$pkg: the manifest has no hashes")
             val listed = hashes.mapTo(HashSet()) { it.first }
-            clashingPath(listed)?.let { throw ResolveException("$pkg: manifest.hashes lists $it: a package cannot hold that file") }
             val unlisted = named(manifest, pkg).filter { it !in listed }
             if (unlisted.isNotEmpty()) {
                 throw ResolveException("$pkg: the manifest names ${unlisted.joinToString()}, which hashes does not list; publish it again with a current tinyui-cli")
             }
             return hashes
-        }
-
-        /**
-         * The first path a package directory cannot hold beside the others: `manifest.json` itself, which the signature
-         * covers instead, or a file another path needs as a directory (`pages/home` and `pages/home/x.jsb`).
-         */
-        private fun clashingPath(paths: Set<String>): String? {
-            if ("manifest.json" in paths) return "manifest.json"
-            // the manifest is always there as a file, listed or not
-            val files = paths + "manifest.json"
-            for (path in paths) {
-                var i = path.indexOf('/')
-                while (i >= 0) {
-                    val parent = path.substring(0, i)
-                    if (parent in files) return "both $parent and $path"
-                    i = path.indexOf('/', i + 1)
-                }
-            }
-            return null
         }
 
         /** The files the manifest's other fields point at: each page's bytecode, each language's strings, each image. */

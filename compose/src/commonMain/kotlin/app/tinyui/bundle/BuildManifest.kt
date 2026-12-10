@@ -60,25 +60,6 @@ class BuildManifest(
         /** Segments of `[A-Za-z0-9._-]`, never `.` or `..`: what survives a delivery URL and stays inside the package directory. */
         private val segment = Regex("^[A-Za-z0-9._-]+$")
 
-        /**
-         * The first path a package directory cannot hold beside the others: `manifest.json` itself, which the signature
-         * covers instead, or a file another path needs as a directory (`pages/home` and `pages/home/x.jsb`).
-         */
-        private fun clashingPath(paths: Set<String>): String? {
-            if ("manifest.json" in paths) return "manifest.json"
-            // the manifest is always there as a file, listed or not
-            val files = paths + "manifest.json"
-            for (path in paths) {
-                var i = path.indexOf('/')
-                while (i >= 0) {
-                    val parent = path.substring(0, i)
-                    if (parent in files) return "both $parent and $path"
-                    i = path.indexOf('/', i + 1)
-                }
-            }
-            return null
-        }
-
         private fun isPackagePath(path: String): Boolean = path.split('/').all { segment.matches(it) && it != "." && it != ".." }
 
         /**
@@ -128,7 +109,6 @@ class BuildManifest(
             for (path in manifest.hashes.keys) {
                 require(isPackagePath(path)) { "manifest.json lists \"$path\" in hashes, which is not a plain relative path inside the package" }
             }
-            clashingPath(manifest.hashes.keys)?.let { throw IllegalArgumentException("manifest.json lists $it in hashes: a package cannot hold that file") }
             val unlisted = manifest.named().filter { it !in manifest.hashes }
             require(unlisted.isEmpty()) { "manifest.json names ${unlisted.joinToString()}, which hashes does not list; rebuild the package with a current tinyui-cli" }
             return manifest

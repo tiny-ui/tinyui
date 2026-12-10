@@ -560,19 +560,6 @@ class UpdatesTest {
     }
 
     @Test
-    fun refusesAManifestListingItselfOrAFileInsideAnother() = runTest {
-        for ((i, key) in listOf("manifest.json", "manifest.json/x", "pages/home.jsb/x").withIndex()) {
-            // a version that failed is not tried again: each case is a version of its own
-            val version = "v${i + 1}"
-            server["shop/1/current.json"] = """{"version":"$version","rollout":100,"signature":"ok"}""".encodeToByteArray()
-            server["shop/1/$version/manifest.json"] = manifest(version = version).replace("\"hashes\":{", "\"hashes\":{\"$key\":\"00\",").encodeToByteArray()
-            val failed = updates(embedded()).check("shop") as CheckResult.Failed
-            assertEquals(FailStage.MANIFEST, failed.stage, key)
-            assertContains(failed.message, "a package cannot hold that file")
-        }
-    }
-
-    @Test
     fun refusesAManifestNamingAFileHashesDoesNotList() = runTest {
         // what 0.15 and earlier wrote: a page's bytecode keyed by its module name, so "hashes" does not list pages/home.jsb
         server["shop/1/current.json"] = """{"version":"v1","rollout":100,"signature":"ok"}""".encodeToByteArray()

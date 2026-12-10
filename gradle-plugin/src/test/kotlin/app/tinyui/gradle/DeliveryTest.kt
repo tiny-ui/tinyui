@@ -145,16 +145,6 @@ class DeliveryTest {
     }
 
     @Test
-    fun aManifestListingItselfOrAFileInsideAnotherIsRefused() {
-        for (key in listOf("manifest.json", "manifest.json/x", "pages/home.jsb/x")) {
-            publish("3", "v1") { it["hashes"] = (it["hashes"] as Map<*, *>) + (key to "00") }
-            val e = assertFailsWith<ResolveException>(key) { resolve() }
-            assertTrue("a package cannot hold that file" in e.message!!, e.message)
-        }
-        assertFalse(out.exists())
-    }
-
-    @Test
     fun aVersionMidRolloutIsRefused() {
         publish("3", "v1", rollout = 20)
         val e = assertFailsWith<ResolveException> { resolve() }
