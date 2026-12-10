@@ -561,7 +561,7 @@ class UpdatesTest {
 
     @Test
     fun refusesAManifestListingItselfOrAFileInsideAnother() = runTest {
-        for ((i, key) in listOf("manifest.json", "pages/home.jsb/x").withIndex()) {
+        for ((i, key) in listOf("manifest.json", "manifest.json/x", "pages/home.jsb/x").withIndex()) {
             // a version that failed is not tried again: each case is a version of its own
             val version = "v${i + 1}"
             server["shop/1/current.json"] = """{"version":"$version","rollout":100,"signature":"ok"}""".encodeToByteArray()

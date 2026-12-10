@@ -24,7 +24,7 @@ i18n/*.json        有包内文字时
 assets/*           页面 import 的图片（build-chain.md §12）
 ```
 
-**包里有哪些文件，只由 manifest 的 `hashes` 决定**：它的键就是除 `manifest.json` 外的全部文件，每个键是包内路径；`manifest.json` 本身不能是键（签名覆盖它），一个键也不能是另一个键的上级目录。其余字段只说明其中某些文件是什么（`files` 加 `.jsb` 是页面字节码，`i18n.files` 是各语言文案，`assets` 是图片），点到的路径必须是 `hashes` 的键，否则整个 manifest 不收。下载、校验、落盘、判断本地是否未变、内置，各端都只遍历 `hashes`，不按文件种类拼清单：包里多一种文件时，搬运与校验的一方不用改。
+**包里有哪些文件，只由 manifest 的 `hashes` 决定**：它的键就是除 `manifest.json` 外的全部文件，每个键是包内路径；`manifest.json` 本身不能是键（签名覆盖它），也不能在它下面（`manifest.json/x`）；一个键也不能是另一个键的上级目录。其余字段只说明其中某些文件是什么（`files` 加 `.jsb` 是页面字节码，`i18n.files` 是各语言文案，`assets` 是图片），点到的路径必须是 `hashes` 的键，否则整个 manifest 不收。下载、校验、落盘、判断本地是否未变、内置，各端都只遍历 `hashes`，不按文件种类拼清单：包里多一种文件时，搬运与校验的一方不用改。
 
 CLI、运行时、Gradle 插件和投递服务各自读 manifest，这条规则由同一个包守住：`pnpm conformance` 用本仓库的 CLI 编出并签好 `testdata/package`（源工程 `packages/cli/test/fixtures/conformance`，每种文件都有），各端的测试都读它，断言落下的正好是 `hashes` 列的文件；CI 的 `pnpm conformance:check` 在它与当前 CLI 的产物不一致时失败。
 

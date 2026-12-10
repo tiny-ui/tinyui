@@ -66,11 +66,13 @@ class BuildManifest(
          */
         private fun clashingPath(paths: Set<String>): String? {
             if ("manifest.json" in paths) return "manifest.json"
+            // the manifest is always there as a file, listed or not
+            val files = paths + "manifest.json"
             for (path in paths) {
                 var i = path.indexOf('/')
                 while (i >= 0) {
                     val parent = path.substring(0, i)
-                    if (parent in paths) return "both $parent and $path"
+                    if (parent in files) return "both $parent and $path"
                     i = path.indexOf('/', i + 1)
                 }
             }

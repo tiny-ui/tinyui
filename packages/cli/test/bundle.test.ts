@@ -145,6 +145,8 @@ describe("tinyui bundle", () => {
         await assert.rejects(bundle({ dist: self, hostVersion: "1", signingKey }), /"hashes" lists manifest.json: a package cannot hold that file/);
         const nested = await fakeDist(join(tmp, "dist-nested"), (m) => { m.hashes["pages/home.jsb/x"] = "00"; });
         await assert.rejects(bundle({ dist: nested, hostVersion: "1", signingKey }), /"hashes" lists both pages\/home.jsb and pages\/home.jsb\/x/);
+        const under = await fakeDist(join(tmp, "dist-under-manifest"), (m) => { m.hashes["manifest.json/x"] = "00"; });
+        await assert.rejects(bundle({ dist: under, hostVersion: "1", signingKey }), /"hashes" lists both manifest.json and manifest.json\/x/);
         const array = await fakeDist(join(tmp, "dist-array"), (m) => { (m as unknown as Record<string, unknown>)["hashes"] = []; });
         await assert.rejects(bundle({ dist: array, hostVersion: "1", signingKey }), /"hashes" must map paths to strings/);
         const ghost = await fakeDist(join(tmp, "dist-ghost"), (m) => { m.hashes["ghost"] = "00"; });
