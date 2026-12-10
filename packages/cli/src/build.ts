@@ -32,6 +32,8 @@ export interface BuildOptions {
     jsOnly?: boolean;
     /** Package version to record instead of the derived `<createdAt>-<git sha>`. */
     version?: string;
+    /** Build time to record instead of now; for reproducible outputs (`pnpm conformance`). */
+    createdAt?: string;
 }
 
 export interface BuiltModule {
@@ -63,7 +65,10 @@ export interface Manifest {
     engine: string;
     /** The oldest tinyui the pages run on: the `tinyui-core` they were built against or the CLI that wrote them, whichever is newer (docs/updates.md §1.1). */
     tinyui: string;
-    /** Module name → sha256 hex of its `.jsb`; empty when built with `jsOnly`. */
+    /**
+     * Path inside the package → sha256 hex, one entry per file besides `manifest.json`: the keys are the package's
+     * files, every other field only says what some of them are (docs/updates.md §1.1). Empty when built with `jsOnly`.
+     */
     hashes: Record<string, string>;
     /** Page module name → the host capabilities, http channels and host components it uses (docs/updates.md §1.3). */
     requires: Record<string, PageRequires>;
@@ -104,7 +109,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
     const requires = await pageRequires(pages);
     await finish(root, pages, qjsc);
     const hashes: Record<string, string> = {};
-    for (const m of pages) if (m.bin) hashes[m.name] = createHash("sha256").update(await readFile(m.bin)).digest("hex");
+    for (const m of pages) if (m.bin) hashes[relative(out, m.bin).split(sep).join("/")] = createHash("sha256").update(await readFile(m.bin)).digest("hex");
     if (i18n) {
         for (const [locale, path] of i18n.paths) {
             const target = join(out, ...path.split("/"));
@@ -124,7 +129,7 @@ export async function build(options: BuildOptions): Promise<BuildResult> {
         }
     }
 
-    const createdAt = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+    const createdAt = options.createdAt ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
     const manifest = join(out, "manifest.json");
     const content: Manifest = {
         pages: pages.map((m) => m.name),

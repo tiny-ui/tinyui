@@ -5,7 +5,7 @@ import { isHostVersion, isPathSegment, type Pointer } from "./bundle.ts";
 import { readHostSnapshot } from "./admin.ts";
 import { segments, UpdatesError, type UpdatesClient, type UploadResult } from "./client.ts";
 import type { PageRequires } from "./requires.ts";
-import { payload, requirePackagePath } from "./payload.ts";
+import { payload } from "./payload.ts";
 import { parseHostSnapshot } from "./snapshot.ts";
 import { isCompatible } from "./version.ts";
 
@@ -56,7 +56,7 @@ export async function publish(options: PublishOptions): Promise<PublishResult> {
     await checkHost(client, app, local.manifest, options.onWarning);
     const prefix = segments(app, pkg, hostVersion, version);
 
-    const files = [...new Set(payload(manifest).map((f) => requirePackagePath(f.path))), "manifest.json"];
+    const files = [...payload(manifest), "manifest.json"];
     const results: UploadResult[] = [];
     const versionDir = join(local.dir, version);
     await inParallel(files, concurrency, async (path) => {

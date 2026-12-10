@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.encodeUtf8
 import okio.ForwardingFileSystem
 import okio.IOException
@@ -58,14 +59,21 @@ class UpdatesTest {
         hostVersion: String? = "1",
     ): String {
         val modules = mapOf("$name/home" to "pages/home")
-        val hashes = modules.entries.joinToString(",") { (m, p) -> "\"$m\":\"${files.getValue("$p.jsb").encodeUtf8().sha256().hex()}\"" }
+        val hashes = modules.values.joinToString(",") { p -> "\"$p.jsb\":\"${files.getValue("$p.jsb").encodeUtf8().sha256().hex()}\"" }
         val hostVersion = if (hostVersion == null) "" else ",\"hostVersion\":\"$hostVersion\""
         return """{"pages":["$name/home"],"files":{${modules.entries.joinToString(",") { "\"${it.key}\":\"${it.value}\"" }}},"buildIds":{},"name":"$name","publicKey":"$publicKey","version":"$version","createdAt":"$createdAt","engine":"$engine","tinyui":"$tinyui","hashes":{$hashes}$hostVersion}"""
     }
 
-    private fun embedded(name: String = "shop", version: String = "v0", createdAt: String = "2026-09-22T09:00:00Z"): Bundle {
+    private fun embedded(
+        name: String = "shop",
+        version: String = "v0",
+        createdAt: String = "2026-09-22T09:00:00Z",
+        publicKey: String = Fixture.PUBLIC_KEY,
+        engine: String = Fixture.ENGINE,
+        tinyui: String = Fixture.TINYUI,
+    ): Bundle {
         val files = mapOf("pages/home.jsb" to "HOME-$version")
-        val json = manifest(name, version, createdAt, files = files, hostVersion = null)
+        val json = manifest(name, version, createdAt, engine, tinyui, publicKey, files = files, hostVersion = null)
         return Bundle(BuildManifest.parse(json)) { path -> files[path]?.encodeToByteArray() }
     }
 
@@ -524,16 +532,42 @@ class UpdatesTest {
     }
 
     @Test
-    fun installsAPackageTinyuiBundleSignedWithTheRealVerifier() = runTest {
-        server["shop/1/current.json"] = """{"version":"${Fixture.VERSION}","rollout":100,"signature":"${Fixture.SIGNATURE}"}""".encodeToByteArray()
-        server["shop/1/${Fixture.VERSION}/manifest.json"] = Fixture.MANIFEST.encodeToByteArray()
-        for ((path, bytes) in Fixture.FILES) server["shop/1/${Fixture.VERSION}/$path"] = bytes.encodeToByteArray()
-        val u = updates(embedded(), verifier = PlatformSignatureVerifier)
-        assertEquals(CheckResult.Installed(Fixture.VERSION), u.check("shop"))
-        assertEquals("HOME2", pageBytes(updates(embedded(), verifier = PlatformSignatureVerifier).current("shop")))
-        server["shop/1/${Fixture.VERSION}/manifest.json"] = Fixture.MANIFEST.replace("\"tinyui\": \"${Fixture.TINYUI}\"", "\"tinyui\": \"0.0.2\"").encodeToByteArray()
+    fun installsTheConformancePackageWholeWithTheRealVerifier() = runTest {
+        // what tinyui build and tinyui bundle of this commit produce (testdata/package): every kind of file a package carries
+        val c = ConformancePackage
+        for ((path, base64) in c.SERVED) server[path] = base64.decodeBase64()!!.toByteArray()
+        val manifest = BuildManifest.parse(server.getValue("${c.NAME}/${c.HOST_VERSION}/${c.VERSION}/manifest.json").decodeToString())
+        assertTrue(manifest.assets.isNotEmpty() && manifest.i18n != null && manifest.pages.size > 1 && "data/untyped.bin" in manifest.hashes, "the package has every kind of file, or this proves less")
+        val older = embedded(name = c.NAME, createdAt = "2025-12-01T00:00:00Z", publicKey = c.PUBLIC_KEY, engine = c.ENGINE, tinyui = c.TINYUI)
+        fun real() = updates(older, verifier = PlatformSignatureVerifier, engine = c.ENGINE, tinyui = c.TINYUI)
+
+        assertEquals(CheckResult.Installed(c.VERSION), real().check(c.NAME))
+        // the next start rereads every file hashes lists and checks it: one missing and it would run embedded
+        val next = real()
+        assertEquals(c.VERSION, next.current(c.NAME).manifest.version)
+        assertTrue(events.none { it is UpdateEvent.Failed }, "$events")
+        val bundle = next.current(c.NAME)
+        // data/untyped.bin, which nothing reads yet, was downloaded and checked too: the start above reread every file of
+        // hashes and would have run embedded without it
+        for (page in manifest.pages) bundle.page(page)
+        for (asset in manifest.assets) assertEquals(server.getValue("${c.NAME}/${c.HOST_VERSION}/${c.VERSION}/$asset").toList(), bundle.page(manifest.pages.first()).module.assets.read(asset)?.toList())
+
+        // signed bytes changed by one field: refused before anything is read from it
+        val manifestPath = "${c.NAME}/${c.HOST_VERSION}/${c.VERSION}/manifest.json"
+        server[manifestPath] = server.getValue(manifestPath).decodeToString().replace("\"tinyui\": \"${c.TINYUI}\"", "\"tinyui\": \"0.0.2\"").encodeToByteArray()
         fs.deleteRecursively(dir)
-        assertEquals(FailStage.SIGNATURE, (updates(embedded(), verifier = PlatformSignatureVerifier).check("shop") as CheckResult.Failed).stage)
+        assertEquals(FailStage.SIGNATURE, (real().check(c.NAME) as CheckResult.Failed).stage)
+    }
+
+    @Test
+    fun refusesAManifestNamingAFileHashesDoesNotList() = runTest {
+        // what 0.15 and earlier wrote: a page's bytecode keyed by its module name, so "hashes" does not list pages/home.jsb
+        server["shop/1/current.json"] = """{"version":"v1","rollout":100,"signature":"ok"}""".encodeToByteArray()
+        server["shop/1/v1/manifest.json"] = manifest().replace("\"pages/home.jsb\":", "\"shop/home\":").encodeToByteArray()
+        server["shop/1/v1/pages/home.jsb"] = "HOME-v1".encodeToByteArray()
+        val failed = updates(embedded()).check("shop") as CheckResult.Failed
+        assertEquals(FailStage.MANIFEST, failed.stage)
+        assertContains(failed.message, "names pages/home.jsb, which hashes does not list")
     }
 
     @Test

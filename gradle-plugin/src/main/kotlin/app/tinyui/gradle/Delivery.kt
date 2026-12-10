@@ -91,9 +91,8 @@ class Delivery(private val fetch: Fetch) {
         val createdAt = manifest["createdAt"] as? String ?: throw ResolveException("$pkg: the manifest has no createdAt")
 
         val files = LinkedHashMap<String, ByteArray>()
-        for ((path, hashKey) in payload(manifest, pkg)) {
+        for ((path, expected) in payload(manifest, pkg)) {
             val bytes = fetch.get("$root/$version/$path") ?: throw ResolveException("$pkg: $root/$version/$path is missing")
-            val expected = (manifest["hashes"] as? Map<*, *>)?.get(hashKey)
             if (sha256(bytes) != expected) throw ResolveException("$pkg: $path does not match manifest.hashes")
             files[path] = bytes
         }
@@ -117,10 +116,9 @@ class Delivery(private val fetch: Fetch) {
                 // a package built from page sources has no hostVersion: it is never what a channel resolved
                 val hostVersion = manifest["hostVersion"] as? String ?: return null
                 if (manifest["name"] != pkg || manifest["publicKey"] != publicKey) return null
-                val hashes = manifest["hashes"] as? Map<*, *> ?: return null
-                for ((path, hashKey) in payload(manifest, pkg)) {
+                for ((path, expected) in payload(manifest, pkg)) {
                     val file = File(out, path)
-                    if (!file.isFile || sha256(file.readBytes()) != hashes[hashKey]) return null
+                    if (!file.isFile || sha256(file.readBytes()) != expected) return null
                 }
                 Resolved(manifest["version"] as String, hostVersion, manifest["createdAt"] as String, changed = false)
             } catch (e: RuntimeException) {
@@ -128,17 +126,35 @@ class Delivery(private val fetch: Fetch) {
             }
         }
 
-        /** Every file of the package besides `manifest.json`: its path inside the package and its key into `hashes` (docs/updates.md §1.1). */
+        /**
+         * Every file of the package besides `manifest.json` and its sha256: the entries of `hashes`. What else the manifest
+         * says about a file (a page's bytecode, a language's strings, an image) names one of them; a manifest where it
+         * names a file `hashes` does not hold is refused (docs/updates.md §1.1).
+         */
         private fun payload(manifest: Map<*, *>, pkg: String): List<Pair<String, String>> {
+            val hashes = (manifest["hashes"] as? Map<*, *>)?.map { (path, hash) ->
+                if (path !is String || hash !is String) throw ResolveException("$pkg: manifest.hashes must map paths to sha256 hex")
+                if (!path.split('/').all(::isPathSegment)) throw ResolveException("$pkg: \"$path\" is not a plain relative path")
+                path to hash
+            } ?: throw ResolveException("$pkg: the manifest has no hashes")
+            val listed = hashes.mapTo(HashSet()) { it.first }
+            val unlisted = named(manifest, pkg).filter { it !in listed }
+            if (unlisted.isNotEmpty()) {
+                throw ResolveException("$pkg: the manifest names ${unlisted.joinToString()}, which hashes does not list; publish it again with a current tinyui-cli")
+            }
+            return hashes
+        }
+
+        /** The files the manifest's other fields point at: each page's bytecode, each language's strings, each image. */
+        private fun named(manifest: Map<*, *>, pkg: String): List<String> {
             val files = manifest["files"] as? Map<*, *> ?: throw ResolveException("$pkg: the manifest has no files")
             val pages = (manifest["pages"] as? List<*>).orEmpty().map { module ->
                 val file = files[module] as? String ?: throw ResolveException("$pkg: the manifest has no file for page $module")
-                "$file.jsb" to module as String
+                "$file.jsb"
             }
-            val i18n = ((manifest["i18n"] as? Map<*, *>)?.get("files") as? Map<*, *>).orEmpty().values.map { it as String to it }
-            return (pages + i18n).onEach { (path, _) ->
-                if (!path.split('/').all(::isPathSegment)) throw ResolveException("$pkg: \"$path\" is not a plain relative path")
-            }
+            val i18n = ((manifest["i18n"] as? Map<*, *>)?.get("files") as? Map<*, *>).orEmpty().values.map { it as String }
+            val assets = (manifest["assets"] as? List<*>).orEmpty().map { it as String }
+            return pages + i18n + assets
         }
 
         private fun json(bytes: ByteArray, where: String): Map<*, *> = try {

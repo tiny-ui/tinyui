@@ -18,7 +18,7 @@ class BundleAssetsTest {
           "createdAt": "2026-11-26T09:00:00Z",
           "engine": "04be246001599f5995fa2f2d8c91a0f198d3f34c",
           "tinyui": "0.14.1",
-          "hashes": { "shop/home": "02", "assets/0123456789abcdef.png": "05" },
+          "hashes": { "pages/home.jsb": "02", "assets/0123456789abcdef.png": "05" },
           "assets": ["assets/0123456789abcdef.png"]
         }
     """.trimIndent()
@@ -33,7 +33,7 @@ class BundleAssetsTest {
     fun theAssetsAreDownloadedAndVerifiedWithThePages() = runTest {
         val bundle = Bundle.load { files[it] }
         assertEquals(listOf("assets/0123456789abcdef.png"), bundle.manifest.assets)
-        assertEquals("assets/0123456789abcdef.png" to "assets/0123456789abcdef.png", bundle.manifest.payload.last(), "its hash key is its path")
+        assertEquals(setOf("pages/home.jsb", "assets/0123456789abcdef.png"), bundle.manifest.payload, "the package's files are the keys of hashes")
     }
 
     @Test

@@ -11,17 +11,32 @@ export interface PayloadManifest {
     assets?: string[];
 }
 
-/** Every file of the package: its path inside the package, and its key into `hashes`. */
-export function payload(manifest: PayloadManifest): { path: string; hashKey: string }[] {
+/**
+ * Every file of the package besides `manifest.json`: the keys of `hashes`, each a plain relative path. What else the
+ * manifest says about a file (a page's bytecode, a language's strings, an image) names one of them; a manifest where
+ * it names a file `hashes` does not hold is refused (docs/updates.md §1.1).
+ */
+export function payload(manifest: PayloadManifest): string[] {
+    const paths = Object.keys(manifest.hashes);
+    for (const path of paths) requirePackagePath(path);
+    const missing = namedFiles(manifest).filter((path) => !Object.hasOwn(manifest.hashes, path));
+    if (missing.length > 0) {
+        throw new Error(`the manifest names ${missing.join(", ")}, which "hashes" does not list; rebuild the package with a current tinyui-cli`);
+    }
+    return paths;
+}
+
+/** The files the manifest's other fields point at: each page's bytecode, each language's strings, each image. */
+function namedFiles(manifest: PayloadManifest): string[] {
     return [
-        ...manifest.pages.map((module) => ({ path: `${manifest.files[module]}.jsb`, hashKey: module })),
-        ...Object.values(manifest.i18n?.files ?? {}).map((path) => ({ path, hashKey: path })),
-        ...(manifest.assets ?? []).map((path) => ({ path, hashKey: path })),
+        ...manifest.pages.map((module) => `${manifest.files[module]}.jsb`),
+        ...Object.values(manifest.i18n?.files ?? {}),
+        ...(manifest.assets ?? []),
     ];
 }
 
 /** A path inside a package is a URL path once served: plain relative segments only. */
-export function requirePackagePath(path: string): string {
+function requirePackagePath(path: string): string {
     if (!path.split("/").every(isPathSegment)) throw new Error(`"${path}": every segment must match [A-Za-z0-9._-]+ to survive the delivery URL`);
     return path;
 }

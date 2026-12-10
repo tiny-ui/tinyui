@@ -260,7 +260,7 @@ function lanAddresses(): string[] {
 
 /** The paths of a build a host may ask for: the package as it is embedded, and each page's source map. */
 function servedFiles(manifest: Manifest): Set<string> {
-    return new Set(["manifest.json", ...payload(manifest).map((file) => file.path), ...manifest.pages.map((page) => `${manifest.files[page]}.js.map`)]);
+    return new Set(["manifest.json", ...payload(manifest), ...manifest.pages.map((page) => `${manifest.files[page]}.js.map`)]);
 }
 
 function contentType(file: string): string {

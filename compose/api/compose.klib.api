@@ -256,7 +256,7 @@ final class app.tinyui.bundle/BuildManifest { // app.tinyui.bundle/BuildManifest
     final val pages // app.tinyui.bundle/BuildManifest.pages|{}pages[0]
         final fun <get-pages>(): kotlin.collections/List<kotlin/String> // app.tinyui.bundle/BuildManifest.pages.<get-pages>|<get-pages>(){}[0]
     final val payload // app.tinyui.bundle/BuildManifest.payload|{}payload[0]
-        final fun <get-payload>(): kotlin.collections/List<kotlin/Pair<kotlin/String, kotlin/String>> // app.tinyui.bundle/BuildManifest.payload.<get-payload>|<get-payload>(){}[0]
+        final fun <get-payload>(): kotlin.collections/Set<kotlin/String> // app.tinyui.bundle/BuildManifest.payload.<get-payload>|<get-payload>(){}[0]
     final val presentation // app.tinyui.bundle/BuildManifest.presentation|{}presentation[0]
         final fun <get-presentation>(): kotlin.collections/Map<kotlin/String, kotlin/String> // app.tinyui.bundle/BuildManifest.presentation.<get-presentation>|<get-presentation>(){}[0]
     final val publicKey // app.tinyui.bundle/BuildManifest.publicKey|{}publicKey[0]
@@ -269,6 +269,7 @@ final class app.tinyui.bundle/BuildManifest { // app.tinyui.bundle/BuildManifest
         final fun <get-version>(): kotlin/String // app.tinyui.bundle/BuildManifest.version.<get-version>|<get-version>(){}[0]
 
     final fun buildId(kotlin/String): kotlin/String // app.tinyui.bundle/BuildManifest.buildId|buildId(kotlin.String){}[0]
+    final fun bytecode(kotlin/String): kotlin/String // app.tinyui.bundle/BuildManifest.bytecode|bytecode(kotlin.String){}[0]
     final fun file(kotlin/String): kotlin/String // app.tinyui.bundle/BuildManifest.file|file(kotlin.String){}[0]
     final fun pageInfo(kotlin/String): app.tinyui.bundle/PageInfo? // app.tinyui.bundle/BuildManifest.pageInfo|pageInfo(kotlin.String){}[0]
 

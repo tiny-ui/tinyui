@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { isPathSegment } from "./bundle.ts";
 import { requireSecureUrl, segments } from "./client.ts";
-import { payload, replaceDir, requirePackagePath } from "./payload.ts";
+import { payload, replaceDir } from "./payload.ts";
 import { verify } from "./keys.ts";
 
 export interface PullOptions {
@@ -91,10 +91,9 @@ export async function pull(options: PullOptions): Promise<PullResult> {
     if (current?.hostVersion === options.hostVersion && manifest.createdAt <= current.createdAt) return keep(`embedded ${current.version} is not older than ${version}`);
 
     const files = new Map<string, Uint8Array>();
-    for (const { path, hashKey } of payload(manifest)) {
-        requirePackagePath(path);
+    for (const path of payload(manifest)) {
         const bytes = await get(`${version}/${path}`);
-        if (createHash("sha256").update(bytes).digest("hex") !== manifest.hashes[hashKey]) throw new Error(`${path} does not match manifest.hashes`);
+        if (createHash("sha256").update(bytes).digest("hex") !== manifest.hashes[path]) throw new Error(`${path} does not match manifest.hashes`);
         files.set(path, bytes);
     }
     files.set("manifest.json", manifestBytes);

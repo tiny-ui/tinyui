@@ -196,6 +196,6 @@ rolldown 是真正的备选（Rollup 同形 API、oxc 转译）。CLI 只包一�
 
 - 文件按内容 sha256 的前 16 位命名，拷到输出目录的 `assets/<hash>.<扩展名>`（`.jpeg` 统一写 `.jpg`）；同一个文件被几处 import 只有一份，改了文件就是新名字，设备上不会读到旧缓存
 - import 的默认导出是字符串 `"asset:assets/<hash>.png"`，就是 `Image` 的 `src`。类型声明在 `tinyui-core/assets`
-- manifest 写 `assets`（包内路径列表，排序），每个路径进 `hashes`；`payload`（`bundle` / `publish` / `pull` / `embed` 搬运与校验的文件清单）随之包含它们，所以图片和页面字节码一样受签名保护（[updates.md](./updates.md) §1.1、§7）
+- manifest 写 `assets`（包内路径列表，排序），每个路径进 `hashes`；包的文件就是 `hashes` 的键，所以图片和页面字节码一样被各端搬运、校验，受签名保护（[updates.md](./updates.md) §1、§1.1、§7）
 - 单张超过 200 KB 照样构建，打一条警告：图片随包，每次热下发都要重新下载
 - 构建前清掉上一次的 `assets/`，不留已经不用的图

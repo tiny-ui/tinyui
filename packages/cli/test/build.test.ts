@@ -120,7 +120,8 @@ describe("tinyui build", () => {
         assert.equal(manifest.tinyui, JSON.parse(await readFile(join(import.meta.dirname, "..", "..", "core", "package.json"), "utf8")).version);
         if (qjsc) {
             assert.match(manifest.engine, /^[0-9a-f]{40}$/);
-            assert.deepEqual(Object.keys(manifest.hashes), [...manifest.pages, ...(manifest.assets ?? [])]);
+            // the keys are the package's files: each page's bytecode by its path, then the images
+            assert.deepEqual(Object.keys(manifest.hashes), [...manifest.pages.map((m: string) => `${manifest.files[m]}.jsb`), ...(manifest.assets ?? [])]);
             for (const hash of Object.values(manifest.hashes)) assert.match(hash as string, /^[0-9a-f]{64}$/);
         } else {
             assert.equal(manifest.engine, "");

@@ -91,8 +91,8 @@ describe("tinyui dev", { skip: qjsc ? false : "no qjsc-kmp on this machine" }, (
         const second = (await current()).build!;
         assert.notEqual(second, first);
         const manifest = (await (await get(`/builds/${second}/manifest.json`)).json()) as Manifest;
-        assert.notEqual(manifest.hashes["fixture/nested/detail"], before.hashes["fixture/nested/detail"], "the page that changed");
-        assert.equal(manifest.hashes["fixture/home"], before.hashes["fixture/home"], "a page that did not change is byte for byte the same");
+        assert.notEqual(manifest.hashes["pages/nested/detail.jsb"], before.hashes["pages/nested/detail.jsb"], "the page that changed");
+        assert.equal(manifest.hashes["pages/home.jsb"], before.hashes["pages/home.jsb"], "a page that did not change is byte for byte the same");
         assert.equal((await get(`/builds/${first}/manifest.json`)).status, 200);
         assert.deepEqual(events.map((e) => e.kind), ["built", "built"]);
     });

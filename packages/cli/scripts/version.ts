@@ -1,8 +1,8 @@
 // `pnpm version:set <x.y.z>` / `pnpm version:check [expected]`: the monorepo's one version number (README「发布」).
 // It lives in packages/core/package.json and is mirrored where it cannot be read from there at runtime
 // (each package's VERSION export, which its own test keeps equal to its package.json). `set` also rebuilds the
-// runtime bytecode, since core's VERSION is compiled into it; `check` is the gate publish.yml runs before
-// anything goes to Maven Central or npm, and build.yml runs on every PR.
+// runtime bytecode, since core's VERSION is compiled into it, and the conformance package, whose manifest records it;
+// `check` is the gate publish.yml runs before anything goes to Maven Central or npm, and build.yml runs on every PR.
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -26,10 +26,11 @@ if (mode === "set" && arg && VERSION.test(arg)) {
         if (!pattern.test(text)) throw new Error(`${file}: no version found`);
         await writeFile(path, text.replace(pattern, `$1${arg}$3`));
     }
-    process.stdout.write(`${arg} written to ${SITES.length} files; rebuilding the runtime bytecode\n`);
+    process.stdout.write(`${arg} written to ${SITES.length} files; rebuilding the runtime bytecode and the conformance package\n`);
     // the runtime is bundled from each package's dist, so build first; npm_execpath is the pnpm that ran this script
     execFileSync(process.execPath, [process.env.npm_execpath!, "build"], { cwd: root, stdio: "inherit" });
     execFileSync(process.execPath, [join(import.meta.dirname, "runtime.ts"), BYTECODE], { cwd: root, stdio: "inherit" });
+    execFileSync(process.execPath, [join(import.meta.dirname, "conformance.ts")], { cwd: root, stdio: "inherit" });
 } else if (mode === "check" && (arg === undefined || arg === "")) {
     await check(undefined);
 } else if (mode === "check" && VERSION.test(arg)) {

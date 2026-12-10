@@ -24,6 +24,10 @@ i18n/*.json        有包内文字时
 assets/*           页面 import 的图片（build-chain.md §12）
 ```
 
+**包里有哪些文件，只由 manifest 的 `hashes` 决定**：它的键就是除 `manifest.json` 外的全部文件，每个键是包内路径。其余字段只说明其中某些文件是什么（`files` 加 `.jsb` 是页面字节码，`i18n.files` 是各语言文案，`assets` 是图片），点到的路径必须是 `hashes` 的键，否则整个 manifest 不收。下载、校验、落盘、判断本地是否未变、内置，各端都只遍历 `hashes`，不按文件种类拼清单：包里多一种文件时，搬运与校验的一方不用改。
+
+CLI、运行时、Gradle 插件和投递服务各自读 manifest，这条规则由同一个包守住：`pnpm conformance` 用本仓库的 CLI 编出并签好 `testdata/package`（源工程 `packages/cli/test/fixtures/conformance`，每种文件都有），各端的测试都读它，断言落下的正好是 `hashes` 列的文件；CI 的 `pnpm conformance:check` 在它与当前 CLI 的产物不一致时失败。
+
 ### 1.1 `manifest.json`
 
 在 build-chain.md §2 的四个字段上扩展：
@@ -36,11 +40,11 @@ assets/*           页面 import 的图片（build-chain.md §12）
 | `version` | `tinyui build` | 包标识，目录名，只求唯一：`<createdAt 紧凑形式>-<git 短 sha（12 位）或 nogit>`，如 `20260918T100212Z-3f2a1c9e04b7`；`--version` 可覆盖 |
 | `createdAt` | `tinyui build` | ISO 8601 UTC，新旧比较只看它 |
 | `engine` | `tinyui build` | 字节码文件头里的引擎 commit（40 位 hex，所有 `.jsb` 一致，取第一个）；客户端要求等于宿主 |
-| `hashes` | `tinyui build` | 模块名 → 该模块 `.jsb` 的 sha256 hex，键与 `files` 一致；另含每个 i18n 文件与每张图片，键为其相对路径（`i18n/en.json`、`assets/<hash>.png`） |
+| `hashes` | `tinyui build` | 包内路径 → sha256 hex，包里除 `manifest.json` 外的每个文件一项（`pages/home.jsb`、`i18n/en.json`、`assets/<hash>.png`）；键即包的文件清单（见本节开头）。0.15 及之前页面字节码以模块名为键，新库与新插件拒收这种 manifest，要用新 CLI 重新 `bundle` 与 `publish` |
 | `presentation` | `tinyui build` | 页面模块名 → 呈现方式（`"sheet"`），只列声明了非缺省值的页面，都是缺省时省略（build-chain.md §11）。宿主经 `pageInfo` 读（§4.2）；不认识的值按全屏页处理 |
 | `contracts` | `tinyui build` | 页面模块名 → `{ params, result? }`：页面收什么、带回什么的形状（build-chain.md §10），取自 `tinyui.config.json` 的 `contracts` 指向的文件，没配置时省略。`Bundle.page` 把它带进 `PageModule`，挂载时校验 props；宿主也可以经 `pageInfo(name).contract` 拿来校验自己构造的参数 |
 | `i18n` | `tinyui build` | `{ "default": 默认语言, "files": { 语言: 相对路径 } }`，包没有 i18n 资源时省略（build-chain.md §8） |
-| `assets` | `tinyui build` | 页面 import 的图片，包内路径列表（`assets/<hash>.png`，build-chain.md §12）；每个路径也是 `hashes` 的键，随页面一起下载校验。没有图片时省略 |
+| `assets` | `tinyui build` | 页面 import 的图片，包内路径列表（`assets/<hash>.png`，build-chain.md §12）；每个路径也是 `hashes` 的键。`Image` 只能读这里列出的文件。没有图片时省略 |
 | `tinyui` | `tinyui build` | 页面需要的最低运行时：JS 工程构建时的 `tinyui-core` 版本（能用哪些内置组件与运行时 API）与 `tinyui-cli` 版本（产物布局由同版本起的库读取）取较新者；`publish` 核对目标宿主版本的 tinyui 下限与它兼容（§1.3），客户端核对它与 `TinyUI.version` 兼容（§4.3）。**兼容 = major 相同，且宿主的版本不低于包的**（semver `^`；0.x 之间按版本号全序比较，1.0 之前不允许破坏公开面）。成立的前提是运行时公开面只增不删（runtime-api.md §11）；升 major 时宿主加 `hostVersion`（§4.1），旧 major 的包因不兼容被拒收 |
 | `requires` | `tinyui build` | 页面模块名 → `{ components, capabilities, channels, routes }`（`routes` 是页面跳到包外的页面名：原生路由或别的包的页面，native-api.md §3；`publish` 对不在快照里的只警告，`PackageCheck` 给了其他包的清单时才判错）。前三项：该页用到的带点宿主组件名、`host.call` 能力名与 `http.client` 通道名，各自排序；内置组件与 `default` 通道不列。`publish` 据此核对目标宿主版本（§1.3）；`Updates` 不读它，宿主可以用 `PackageCheck` 在设备上再核对一遍 |
 | `hostVersion` | `tinyui bundle` | 发布目标，等于宿主声明值；写入后文件定稿，签名覆盖它的原始字节（§7） |
@@ -58,9 +62,7 @@ tinyui bundle --signing-key <私钥 PEM> [--host-version <hostVersion>] [--rollo
 ```
 dist/ota/<pkg>/<hostVersion>/current.json             指针：{ "version", "rollout", "signature" }
 dist/ota/<pkg>/<hostVersion>/<version>/manifest.json  build 的 manifest + hostVersion，写定后不再变
-dist/ota/<pkg>/<hostVersion>/<version>/pages/**/*.jsb
-dist/ota/<pkg>/<hostVersion>/<version>/i18n/<locale>.json   manifest 的 i18n 列出的文件（有才写）
-dist/ota/<pkg>/<hostVersion>/<version>/assets/<hash>.<ext>  manifest 的 assets 列出的图片（有才写）
+dist/ota/<pkg>/<hostVersion>/<version>/<path>          manifest 的 hashes 的每个键：pages/**/*.jsb、i18n/<locale>.json、assets/<hash>.<ext> 等
 ```
 
 `current.json` 只有三个字段：`version` 指向哪个目录；`rollout` 0～100 的整数，缺省 100，服务端可改；`signature` 是对 `<version>/manifest.json` 原始字节的签名（§7）。指针里只有投递策略与签名值，没有任何需要签名保护的字段。
@@ -121,7 +123,7 @@ tinyui {
 
 产物与接线：
 
-- 每个包写成 `tinyui embed` 的布局（`manifest.json`、`pages/`、`i18n/`），接进该模块的 Compose 资源 `files/tinyui/<pkg>/`，宿主读内置包的代码不变（§3）
+- 每个包写成 `tinyui embed` 的布局（`manifest.json` 加 `hashes` 列的文件），接进该模块的 Compose 资源 `files/tinyui/<pkg>/`，宿主读内置包的代码不变（§3）
 - Compose 资源每个源集只认一个目录，所以插件把模块自己的 `src/commonMain/composeResources` 与各内置包合并到 `build/tinyui/compose-resources` 再接入；源码树里还留着 `files/tinyui/<pkg>/` 时合并报重复而失败
 - 生成 `TinyUIBuild`（`HOST_VERSION`、`CHANNEL`、`PACKAGES`）进 `commonMain`，`Updates(hostVersion = …)` 与宿主快照测试都读它。`CHANNEL` 即这里声明的 `channel`：宿主运行时检查更新的通道读它，内置包取自哪个通道、App 就查哪个通道，两处是同一个值（2026-11-22 加；此前运行时的通道由宿主另算一遍，与构建时的可能不一致）。因此 `channel` 必须声明，全部包都从页面源码构建时也一样
 - `tinyui.embeddedDir` 是这次构建的内置包目录（每包一个子目录）的 Provider，带着对解析任务的依赖；宿主把它作为输入接给跑 `PackageCheck` 的测试任务
@@ -142,7 +144,7 @@ tinyui embed --out <目录> [--maps] [--root <JS 工程>] [--dist <构建目录>
 - 先 `tinyui build`，再让 `--out` 恰好是一个内置包：`manifest.json`、各页的 `.jsb`、文案文件，别的构建产物不进；`--maps` 连同 source map（失败页能显示 JS 调用栈，会把页面源码带进安装包，只用于调试）
 - 整目录换入：删掉的页面不残留，失败时原来的包还在。目录里已有别的包（`manifest.json` 的包名不同）、或有文件却不是一个包时拒绝；`--out` 的上级目录不存在时也拒绝
 - 它写的 manifest 没有 `hostVersion`，不验签、不看灰度
-- 「哪些文件算内置包」只在 CLI 里。业界同类是 Expo 的 `export:embed`、React Native 的 `bundle --bundle-output … --assets-dest …`
+- 内置包的文件就是 manifest `hashes` 的键（§1），`--maps` 带进来的 `.js.map` 是唯一例外：只供本地调试的附带文件，不进 `hashes`、不校验，正式通道发布的包从不带。业界同类是 Expo 的 `export:embed`、React Native 的 `bundle --bundle-output … --assets-dest …`
 - 类型检查、`i18n --check`、`routes --check` 不在里面：那是页面工程自己的检查，由工程的脚本串在它前面
 
 ## 2. 投递协议
@@ -153,8 +155,7 @@ tinyui embed --out <目录> [--maps] [--root <JS 工程>] [--dist <构建目录>
 |---|---|---|
 | `<pkg>/<hostVersion>/current.json` | 可变指针 | `Cache-Control: no-store` |
 | `<pkg>/<hostVersion>/<version>/manifest.json` | 不可变，签名覆盖其原始字节 | `Cache-Control: public, max-age=31536000, immutable` |
-| `<pkg>/<hostVersion>/<version>/<files[module]>.jsb` | 不可变内容 | 同上 |
-| `<pkg>/<hostVersion>/<version>/<i18n.files[locale]>` | 不可变内容（包内 i18n 资源，build-chain.md §8） | 同上 |
+| `<pkg>/<hostVersion>/<version>/<path>`，`path` 为 manifest `hashes` 的每个键 | 不可变内容：页面字节码、文案、图片，以及以后多出的任何一种文件（§1） | 同上 |
 
 - `pkg` 库从内置 manifest 读，`hostVersion` 宿主给；宿主只拼 base，一个 App 不管几个包都是一个 base URL、一个 `fetch`
 - 请求不带 query、不带自定义 header、不带任何设备信息；宿主的 `fetch` 实现可以自行加 header 或按路径分流到不同来源，库不知情
@@ -282,7 +283,7 @@ fetch <pkg>/<hostVersion>/current.json ─解析失败────────�
   │  / engine ≠ QuickJs.upstreamCommit / tinyui 与 TinyUI.version 不兼容 ▶ Skipped(incompatible)   // 发错目录，上报
   ├─ createdAt ≤ embedded.createdAt（内置可用）────────────────────────▶ Skipped(older-than-embedded)
   │
-  ▼ 逐文件 fetch <pkg>/<hostVersion>/<version>/<file>（files 的 .jsb 与 i18n.files）→ <pkg>/staging/<version>/，每个核对 sha256
+  ▼ 逐文件 fetch <pkg>/<hostVersion>/<version>/<path>（hashes 的每个键）→ <pkg>/staging/<version>/，每个核对 sha256
   ├─ 任一失败 ─删 staging──────────────────────────────────────────────▶ Failed(download | integrity)
   ▼ manifest 原始字节写入 staging/<version>/manifest.json，staging/<version> 改名 installed/<version>，state.installed = version，删其他 installed
   ▼ Installed(version)   // 下次启动生效
@@ -407,7 +408,7 @@ app token 与发布 token 一样可以签多个、只返回一次明文、服务
 | 请求 | 语义 | 服务端校验 |
 |---|---|---|
 | `PUT /<app>/<pkg>/<hostVersion>/<version>/<path>`，body 为文件字节 | 上传内容，含 `manifest.json` | 幂等；同路径已有不同内容 → 409（version 不可变） |
-| `PUT /<app>/<channel>/<pkg>/<hostVersion>/current.json`，body 为指针 | 写指针，即发布 | token 覆盖该 channel；`<version>/manifest.json` 已上传，用该包登记的公钥对它的原始字节验 `signature`（§7）；manifest 的 `name` == `<pkg>`、`hostVersion` == `<hostVersion>`、`version` == 指针 `version`、`publicKey` == 登记值；`files` 列出的每个文件已在 `<version>/` 下且 sha256 与 `hashes` 一致；通过后记录 release（含 `signature`）、切指针 |
+| `PUT /<app>/<channel>/<pkg>/<hostVersion>/current.json`，body 为指针 | 写指针，即发布 | token 覆盖该 channel；`<version>/manifest.json` 已上传，用该包登记的公钥对它的原始字节验 `signature`（§7）；manifest 的 `name` == `<pkg>`、`hostVersion` == `<hostVersion>`、`version` == 指针 `version`、`publicKey` == 登记值；`hashes` 列出的每个文件已在 `<version>/` 下且 sha256 与之一致；通过后记录 release（含 `signature`）、切指针 |
 
 顺序由 CLI 保证：内容先、指针后。指针请求在内容不齐时拒绝，所以乱序不会产生半个包。
 

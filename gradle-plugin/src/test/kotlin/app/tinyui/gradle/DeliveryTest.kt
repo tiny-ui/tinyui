@@ -48,7 +48,7 @@ class DeliveryTest {
             "hostVersion" to hostVersion,
             "pages" to listOf("login/home"),
             "files" to mapOf("login/home" to "pages/home"),
-            "hashes" to mapOf("login/home" to Delivery.sha256(page), "i18n/en.json" to Delivery.sha256(words)),
+            "hashes" to mapOf("pages/home.jsb" to Delivery.sha256(page), "i18n/en.json" to Delivery.sha256(words)),
             "i18n" to mapOf("default" to "en", "files" to mapOf("en" to "i18n/en.json")),
         ).also(edit)
         val manifestBytes = JsonOutput.toJson(manifest).toByteArray()
@@ -126,6 +126,25 @@ class DeliveryTest {
     }
 
     @Test
+    fun aFileOnlyHashesListsIsEmbeddedToo() {
+        // a kind of file no field but hashes knows about: what the package carries is the keys of hashes, nothing narrower
+        val font = "a font".toByteArray()
+        publish("3", "v1") { it["hashes"] = (it["hashes"] as Map<*, *>) + ("fonts/body.ttf" to Delivery.sha256(font)) }
+        server["$base/login/3/v1/fonts/body.ttf"] = font
+        resolve()
+        assertEquals("a font", File(out, "fonts/body.ttf").readText())
+    }
+
+    @Test
+    fun aManifestNamingAFileHashesDoesNotListIsRefused() {
+        // what 0.15 and earlier wrote: a page's bytecode keyed by its module name
+        publish("3", "v1") { it["hashes"] = (it["hashes"] as Map<*, *>).mapKeys { (k, _) -> if (k == "pages/home.jsb") "login/home" else k } }
+        val e = assertFailsWith<ResolveException> { resolve() }
+        assertTrue("names pages/home.jsb, which hashes does not list" in e.message!!, e.message)
+        assertFalse(out.exists())
+    }
+
+    @Test
     fun aVersionMidRolloutIsRefused() {
         publish("3", "v1", rollout = 20)
         val e = assertFailsWith<ResolveException> { resolve() }
@@ -169,8 +188,12 @@ class DeliveryTest {
 
     @Test
     fun aPathThatLeavesThePackageIsRefused() {
-        publish("3", "v1") { it["files"] = mapOf("login/home" to "../../escape") }
-        assertFailsWith<ResolveException> { resolve() }
+        publish("3", "v1") {
+            it["files"] = mapOf("login/home" to "../../escape")
+            it["hashes"] = (it["hashes"] as Map<*, *>) + ("../../escape.jsb" to "00")
+        }
+        val e = assertFailsWith<ResolveException> { resolve() }
+        assertTrue("is not a plain relative path" in e.message!!, e.message)
     }
 
     @Test
