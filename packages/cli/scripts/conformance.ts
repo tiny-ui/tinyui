@@ -2,6 +2,7 @@
 // runtime and the Gradle plugin all test against (packages/cli/test/fixtures/conformance/README.md). What a package
 // carries is the keys of its manifest's `hashes` (docs/updates.md §1.1); a side that downloads, verifies or embeds less
 // than that fails on this package, whatever kind of file was added.
+import { createHash } from "node:crypto";
 import { mkdtemp, readdir, readFile, rm, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
@@ -24,11 +25,21 @@ const HOST_VERSION = "1";
 // fixed, so the output changes only when what the CLI produces does
 const VERSION = "conformance";
 const CREATED_AT = "2026-01-01T00:00:00Z";
+/**
+ * A file only `hashes` names, added to the build before bundling: it stands for a kind of file no manifest field knows
+ * yet. A side that rebuilds the list from pages, i18n and assets instead of taking the keys of `hashes` misses it.
+ */
+const UNTYPED = { path: "data/untyped.bin", bytes: Buffer.from("a file no manifest field names\n") };
 
 const work = await mkdtemp(join(tmpdir(), "tinyui-conformance-"));
 try {
     const dist = join(work, "dist");
-    await build({ root: project, out: dist, version: VERSION, createdAt: CREATED_AT });
+    const built = await build({ root: project, out: dist, version: VERSION, createdAt: CREATED_AT });
+    await mkdir(dirname(join(dist, UNTYPED.path)), { recursive: true });
+    await writeFile(join(dist, UNTYPED.path), UNTYPED.bytes);
+    const written = JSON.parse(await readFile(built.manifest, "utf8")) as { hashes: Record<string, string> };
+    written.hashes[UNTYPED.path] = createHash("sha256").update(UNTYPED.bytes).digest("hex");
+    await writeFile(built.manifest, JSON.stringify(written, null, 2) + "\n");
     const result = await bundle({ dist, hostVersion: HOST_VERSION, signingKey: join(project, "signing-key.pem"), out: join(work, "ota") });
     const fresh = await tree(join(work, "ota"));
     const manifestPath = posix(relative(join(work, "ota"), result.manifest));

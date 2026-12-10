@@ -249,16 +249,17 @@ class Updates internal constructor(
 
         /**
          * Reads every file of [selected] against its hash; false when one does not match and the package is back on embedded.
-         * Bytecode and strings stay in memory (small, read once per page). Images do not: they can be hundreds of KB each
-         * and Image's cache keeps what is on screen, so they are read from disk again when asked, and checked again, since
-         * the file may have changed since startup. The directory of the version the process started on stays until the next start (see [startedOn]).
+         * Bytecode and strings stay in memory (small, read once per page). Nothing else does: images can be hundreds of KB
+         * each and Image's cache keeps what is on screen, and a kind of file this library does not read yet need not cost
+         * memory for the life of the process, so they are read from disk again when asked, and checked again, since the
+         * file may have changed since startup. The directory of the version the process started on stays until the next start (see [startedOn]).
          */
         fun verifyAtStartup(): Boolean {
             val manifest = selected ?: return true
             selected = null
             val dir = root / INSTALLED / manifest.version
             val files = HashMap<String, ByteArray>()
-            val assets = manifest.assets.toSet()
+            val kept = manifest.pages.mapTo(HashSet(), manifest::bytecode) + manifest.i18n?.files?.values.orEmpty()
             for (path in manifest.payload) {
                 val bytes = runCatching { fs.read(dir / path) { readByteArray() } }.getOrNull()
                 if (bytes == null || bytes.toByteString().sha256().hex() != manifest.hashes[path]) {
@@ -267,9 +268,9 @@ class Updates internal constructor(
                     dropInstalled()
                     return false
                 }
-                if (path !in assets) files[path] = bytes
+                if (path in kept) files[path] = bytes
             }
-            current = Bundle(manifest) { path -> files[path] ?: if (path in assets) readVerified(dir / path, manifest.hashes[path]) else null }
+            current = Bundle(manifest) { path -> files[path] ?: manifest.hashes[path]?.let { readVerified(dir / path, it) } }
             startedOn = manifest.version
             return true
         }

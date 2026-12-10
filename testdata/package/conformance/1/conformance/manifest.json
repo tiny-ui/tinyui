@@ -22,7 +22,8 @@
     "pages/nested/detail.jsb": "9b62fe9a018552cb82abb86a085341a9a658e4cf590437ee2aeef6e0c95c4ec8",
     "i18n/en.json": "ef9556ec844fbd18c49c81bcf427d92c63d8347653395dfcd51d634836164ba7",
     "i18n/zh.json": "db95430acfb4c3c090824a502411cae81d5877a42f1b417e87470602183df56d",
-    "assets/e3d7a0c573d66019.png": "e3d7a0c573d66019df8f87cdaf535543959e4ca55e8131542a36b6c301e9fcb7"
+    "assets/e3d7a0c573d66019.png": "e3d7a0c573d66019df8f87cdaf535543959e4ca55e8131542a36b6c301e9fcb7",
+    "data/untyped.bin": "00aaa85f9160524afba06804b8aae7766b6ee37fb43256fe516190c3c41fea5f"
   },
   "requires": {
     "conformance/home": {

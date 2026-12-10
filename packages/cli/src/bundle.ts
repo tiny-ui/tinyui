@@ -133,7 +133,7 @@ async function readManifest(dist: string): Promise<Manifest> {
     };
     const table = (key: "files" | "hashes" | "buildIds") => {
         const map = raw[key];
-        if (typeof map !== "object" || map === null || !Object.values(map).every((v) => typeof v === "string")) throw new Error(`${file}: "${key}" must map module names to strings`);
+        if (typeof map !== "object" || map === null || Array.isArray(map) || !Object.values(map).every((v) => typeof v === "string")) throw new Error(`${file}: "${key}" must map ${key === "hashes" ? "paths" : "module names"} to strings`);
         return map as Record<string, string>;
     };
     const modules = names("pages");

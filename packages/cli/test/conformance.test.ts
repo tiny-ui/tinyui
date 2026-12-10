@@ -40,6 +40,7 @@ describe("the conformance package", () => {
     it("carries every kind of file a package has: the test is only as good as that", async () => {
         const manifest = JSON.parse(await readFile(join(served, "conformance", "1", "conformance", "manifest.json"), "utf8"));
         assert.ok(manifest.pages.length >= 2 && manifest.i18n && manifest.assets?.length > 0);
+        assert.ok("data/untyped.bin" in manifest.hashes, "a file only hashes names");
     });
 
     it("tinyui pull embeds all of it", async () => {

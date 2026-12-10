@@ -28,7 +28,7 @@ class ConformanceTest {
         val files = out.walk().filter { it.isFile }.map { it.relativeTo(out).invariantSeparatorsPath }.filter { it != "manifest.json" }.toSet()
         assertEquals(hashes.keys, files)
         for ((path, hash) in hashes) assertEquals(hash, Delivery.sha256(File(out, path as String).readBytes()), path)
-        assertTrue((manifest["assets"] as List<*>).isNotEmpty() && manifest["i18n"] != null, "the package has every kind of file, or this proves less")
+        assertTrue((manifest["assets"] as List<*>).isNotEmpty() && manifest["i18n"] != null && "data/untyped.bin" in hashes, "the package has every kind of file, or this proves less")
     }
 
     @Test

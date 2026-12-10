@@ -537,7 +537,7 @@ class UpdatesTest {
         val c = ConformancePackage
         for ((path, base64) in c.SERVED) server[path] = base64.decodeBase64()!!.toByteArray()
         val manifest = BuildManifest.parse(server.getValue("${c.NAME}/${c.HOST_VERSION}/${c.VERSION}/manifest.json").decodeToString())
-        assertTrue(manifest.assets.isNotEmpty() && manifest.i18n != null && manifest.pages.size > 1, "the package has every kind of file, or this proves less")
+        assertTrue(manifest.assets.isNotEmpty() && manifest.i18n != null && manifest.pages.size > 1 && "data/untyped.bin" in manifest.hashes, "the package has every kind of file, or this proves less")
         val older = embedded(name = c.NAME, createdAt = "2025-12-01T00:00:00Z", publicKey = c.PUBLIC_KEY, engine = c.ENGINE, tinyui = c.TINYUI)
         fun real() = updates(older, verifier = PlatformSignatureVerifier, engine = c.ENGINE, tinyui = c.TINYUI)
 
@@ -547,6 +547,8 @@ class UpdatesTest {
         assertEquals(c.VERSION, next.current(c.NAME).manifest.version)
         assertTrue(events.none { it is UpdateEvent.Failed }, "$events")
         val bundle = next.current(c.NAME)
+        // data/untyped.bin, which nothing reads yet, was downloaded and checked too: the start above reread every file of
+        // hashes and would have run embedded without it
         for (page in manifest.pages) bundle.page(page)
         for (asset in manifest.assets) assertEquals(server.getValue("${c.NAME}/${c.HOST_VERSION}/${c.VERSION}/$asset").toList(), bundle.page(manifest.pages.first()).module.assets.read(asset)?.toList())
 
@@ -555,6 +557,19 @@ class UpdatesTest {
         server[manifestPath] = server.getValue(manifestPath).decodeToString().replace("\"tinyui\": \"${c.TINYUI}\"", "\"tinyui\": \"0.0.2\"").encodeToByteArray()
         fs.deleteRecursively(dir)
         assertEquals(FailStage.SIGNATURE, (real().check(c.NAME) as CheckResult.Failed).stage)
+    }
+
+    @Test
+    fun refusesAManifestListingItselfOrAFileInsideAnother() = runTest {
+        for ((i, key) in listOf("manifest.json", "pages/home.jsb/x").withIndex()) {
+            // a version that failed is not tried again: each case is a version of its own
+            val version = "v${i + 1}"
+            server["shop/1/current.json"] = """{"version":"$version","rollout":100,"signature":"ok"}""".encodeToByteArray()
+            server["shop/1/$version/manifest.json"] = manifest(version = version).replace("\"hashes\":{", "\"hashes\":{\"$key\":\"00\",").encodeToByteArray()
+            val failed = updates(embedded()).check("shop") as CheckResult.Failed
+            assertEquals(FailStage.MANIFEST, failed.stage, key)
+            assertContains(failed.message, "a package cannot hold that file")
+        }
     }
 
     @Test

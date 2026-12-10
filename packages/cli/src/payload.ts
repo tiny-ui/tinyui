@@ -19,11 +19,30 @@ export interface PayloadManifest {
 export function payload(manifest: PayloadManifest): string[] {
     const paths = Object.keys(manifest.hashes);
     for (const path of paths) requirePackagePath(path);
+    const clash = clashingPath(paths);
+    if (clash) throw new Error(`"hashes" lists ${clash}: a package cannot hold that file`);
     const missing = namedFiles(manifest).filter((path) => !Object.hasOwn(manifest.hashes, path));
     if (missing.length > 0) {
         throw new Error(`the manifest names ${missing.join(", ")}, which "hashes" does not list; rebuild the package with a current tinyui-cli`);
     }
     return paths;
+}
+
+/**
+ * The first path of [paths] a package directory cannot hold beside the others: `manifest.json` itself, which the
+ * signature covers instead, or a file that another path needs as a directory (`pages/home` and `pages/home/x.jsb`).
+ */
+function clashingPath(paths: string[]): string | undefined {
+    if (paths.includes("manifest.json")) return "manifest.json";
+    const files = new Set(paths);
+    for (const path of paths) {
+        const segments = path.split("/");
+        for (let i = 1; i < segments.length; i++) {
+            const parent = segments.slice(0, i).join("/");
+            if (files.has(parent)) return `both ${parent} and ${path}`;
+        }
+    }
+    return undefined;
 }
 
 /** The files the manifest's other fields point at: each page's bytecode, each language's strings, each image. */
