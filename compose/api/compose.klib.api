@@ -432,10 +432,12 @@ final class app.tinyui.components/IconValue { // app.tinyui.components/IconValue
 }
 
 final class app.tinyui.components/LoadingStyle { // app.tinyui.components/LoadingStyle|null[0]
-    constructor <init>(app.tinyui.components/LoadingIndicatorKind? = ...) // app.tinyui.components/LoadingStyle.<init>|<init>(app.tinyui.components.LoadingIndicatorKind?){}[0]
+    constructor <init>(app.tinyui.components/LoadingIndicatorKind? = ..., androidx.compose.ui.unit/Dp? = ...) // app.tinyui.components/LoadingStyle.<init>|<init>(app.tinyui.components.LoadingIndicatorKind?;androidx.compose.ui.unit.Dp?){}[0]
 
     final val indicator // app.tinyui.components/LoadingStyle.indicator|{}indicator[0]
         final fun <get-indicator>(): app.tinyui.components/LoadingIndicatorKind? // app.tinyui.components/LoadingStyle.indicator.<get-indicator>|<get-indicator>(){}[0]
+    final val strokeWidth // app.tinyui.components/LoadingStyle.strokeWidth|{}strokeWidth[0]
+        final fun <get-strokeWidth>(): androidx.compose.ui.unit/Dp? // app.tinyui.components/LoadingStyle.strokeWidth.<get-strokeWidth>|<get-strokeWidth>(){}[0]
 }
 
 final class app.tinyui.components/TabPagerStyle { // app.tinyui.components/TabPagerStyle|null[0]

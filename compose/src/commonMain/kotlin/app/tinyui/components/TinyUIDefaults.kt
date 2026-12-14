@@ -64,9 +64,13 @@ class TinyUIDefaults(
  * What a host may set on `Loading`. [indicator] picks one of M3's two indeterminate indicators; null keeps
  * [LoadingIndicatorKind.Expressive]. A host whose native screens all spin M3's circular indicator says
  * [LoadingIndicatorKind.Circular] here once, and every page's `Loading` matches them; pages go on writing `<Loading>`.
+ * [strokeWidth] is the circular indicator's stroke, the `strokeWidth` of M3's `CircularProgressIndicator`; null keeps
+ * M3's [androidx.compose.material3.ProgressIndicatorDefaults.CircularStrokeWidth]. The Expressive indicator is a
+ * filled shape and has none.
  */
 class LoadingStyle(
     val indicator: LoadingIndicatorKind? = null,
+    val strokeWidth: Dp? = null,
 )
 
 /** M3's indeterminate indicators. */
@@ -74,10 +78,7 @@ enum class LoadingIndicatorKind {
     /** M3 Expressive's `LoadingIndicator`: a shape that morphs as it turns. */
     Expressive,
 
-    /**
-     * M3's `CircularProgressIndicator`: a turning arc. Its stroke keeps M3's proportion — 4dp on the default 40dp — at
-     * whatever size the page gives, so a 20dp indicator is drawn 2dp thick rather than 4.
-     */
+    /** M3's `CircularProgressIndicator`: a turning arc, [LoadingStyle.strokeWidth] thick. */
     Circular,
 }
 
