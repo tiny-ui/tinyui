@@ -1,6 +1,5 @@
 package app.tinyui
 
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
@@ -106,7 +105,7 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
                 val message = a.str("message") ?: throw HostException("E_INVALID", "ui.toast needs a message")
                 val long = a.str("duration") == "long"
                 val result = withContext(Dispatchers.Main) {
-                    ui.snackbar.showSnackbar(message, a.str("action"), duration = if (long) SnackbarDuration.Long else SnackbarDuration.Short)
+                    ui.toast(message, a.str("action"), long)
                 }
                 JsonPrimitive(if (result == SnackbarResult.ActionPerformed) "action" else "dismissed").toString()
             }
