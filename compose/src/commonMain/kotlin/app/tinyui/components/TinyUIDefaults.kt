@@ -56,7 +56,31 @@ class TinyUIDefaults(
     val topAppBar: TopAppBarStyle? = null,
     /** The layout of a `TabPager`'s scrolling tab row: where the first tab starts and how narrow a tab may be. */
     val tabPager: TabPagerStyle? = null,
+    /** The look of `Loading`: which of M3's indeterminate indicators it is. */
+    val loading: LoadingStyle? = null,
 )
+
+/**
+ * What a host may set on `Loading`. [indicator] picks one of M3's two indeterminate indicators; null keeps
+ * [LoadingIndicatorKind.Expressive]. A host whose native screens all spin M3's circular indicator says
+ * [LoadingIndicatorKind.Circular] here once, and every page's `Loading` matches them; pages go on writing `<Loading>`.
+ * [strokeWidth] is the circular indicator's stroke, the `strokeWidth` of M3's `CircularProgressIndicator`; null keeps
+ * M3's [androidx.compose.material3.ProgressIndicatorDefaults.CircularStrokeWidth]. The Expressive indicator is a
+ * filled shape and has none.
+ */
+class LoadingStyle(
+    val indicator: LoadingIndicatorKind? = null,
+    val strokeWidth: Dp? = null,
+)
+
+/** M3's indeterminate indicators. */
+enum class LoadingIndicatorKind {
+    /** M3 Expressive's `LoadingIndicator`: a shape that morphs as it turns. */
+    Expressive,
+
+    /** M3's `CircularProgressIndicator`: a turning arc, [LoadingStyle.strokeWidth] thick. */
+    Circular,
+}
 
 /**
  * What a host may set on the tab row of a `TabPager` with `scrollable`: [edgePadding] before the first tab (M3: 52dp)
@@ -160,6 +184,10 @@ class ButtonStyle(
 
 /** The host's [TinyUIDefaults]; the M3 defaults when the host sets none. */
 val LocalTinyUIDefaults = compositionLocalOf { TinyUIDefaults() }
+
+@Composable
+internal fun loadingIndicatorKind(): LoadingIndicatorKind =
+    LocalTinyUIDefaults.current.loading?.indicator ?: LoadingIndicatorKind.Expressive
 
 /** A text input's look with every piece settled: the host's where set, else M3's outlined defaults. */
 internal class ResolvedTextFieldStyle(val colors: TextFieldColors, val contentPadding: PaddingValues, val minHeight: Dp)

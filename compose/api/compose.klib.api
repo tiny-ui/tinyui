@@ -34,6 +34,17 @@ final enum class app.tinyui.components/FieldSpec : kotlin/Enum<app.tinyui.compon
     final fun values(): kotlin/Array<app.tinyui.components/FieldSpec> // app.tinyui.components/FieldSpec.values|values#static(){}[0]
 }
 
+final enum class app.tinyui.components/LoadingIndicatorKind : kotlin/Enum<app.tinyui.components/LoadingIndicatorKind> { // app.tinyui.components/LoadingIndicatorKind|null[0]
+    enum entry Circular // app.tinyui.components/LoadingIndicatorKind.Circular|null[0]
+    enum entry Expressive // app.tinyui.components/LoadingIndicatorKind.Expressive|null[0]
+
+    final val entries // app.tinyui.components/LoadingIndicatorKind.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<app.tinyui.components/LoadingIndicatorKind> // app.tinyui.components/LoadingIndicatorKind.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): app.tinyui.components/LoadingIndicatorKind // app.tinyui.components/LoadingIndicatorKind.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<app.tinyui.components/LoadingIndicatorKind> // app.tinyui.components/LoadingIndicatorKind.values|values#static(){}[0]
+}
+
 abstract fun interface app.tinyui.bundle/BundleFiles { // app.tinyui.bundle/BundleFiles|null[0]
     abstract suspend fun read(kotlin/String): kotlin/ByteArray? // app.tinyui.bundle/BundleFiles.read|read(kotlin.String){}[0]
 }
@@ -420,6 +431,15 @@ final class app.tinyui.components/IconValue { // app.tinyui.components/IconValue
         final fun <get-vector>(): androidx.compose.ui.graphics.vector/ImageVector // app.tinyui.components/IconValue.vector.<get-vector>|<get-vector>(){}[0]
 }
 
+final class app.tinyui.components/LoadingStyle { // app.tinyui.components/LoadingStyle|null[0]
+    constructor <init>(app.tinyui.components/LoadingIndicatorKind? = ..., androidx.compose.ui.unit/Dp? = ...) // app.tinyui.components/LoadingStyle.<init>|<init>(app.tinyui.components.LoadingIndicatorKind?;androidx.compose.ui.unit.Dp?){}[0]
+
+    final val indicator // app.tinyui.components/LoadingStyle.indicator|{}indicator[0]
+        final fun <get-indicator>(): app.tinyui.components/LoadingIndicatorKind? // app.tinyui.components/LoadingStyle.indicator.<get-indicator>|<get-indicator>(){}[0]
+    final val strokeWidth // app.tinyui.components/LoadingStyle.strokeWidth|{}strokeWidth[0]
+        final fun <get-strokeWidth>(): androidx.compose.ui.unit/Dp? // app.tinyui.components/LoadingStyle.strokeWidth.<get-strokeWidth>|<get-strokeWidth>(){}[0]
+}
+
 final class app.tinyui.components/TabPagerStyle { // app.tinyui.components/TabPagerStyle|null[0]
     constructor <init>(androidx.compose.ui.unit/Dp? = ..., androidx.compose.ui.unit/Dp? = ...) // app.tinyui.components/TabPagerStyle.<init>|<init>(androidx.compose.ui.unit.Dp?;androidx.compose.ui.unit.Dp?){}[0]
 
@@ -441,7 +461,7 @@ final class app.tinyui.components/TextFieldStyle { // app.tinyui.components/Text
 }
 
 final class app.tinyui.components/TinyUIDefaults { // app.tinyui.components/TinyUIDefaults|null[0]
-    constructor <init>(app.tinyui.components/TextFieldStyle? = ..., app.tinyui.components/TextFieldStyle? = ..., app.tinyui.components/ButtonStyle? = ..., app.tinyui.components/ButtonStyle? = ..., app.tinyui.components/ButtonStyle? = ..., app.tinyui.components/CheckboxStyle? = ..., androidx.compose.ui.text/TextLinkStyles? = ..., app.tinyui.components/BottomSheetStyle? = ..., app.tinyui.components/TopAppBarStyle? = ..., app.tinyui.components/TabPagerStyle? = ...) // app.tinyui.components/TinyUIDefaults.<init>|<init>(app.tinyui.components.TextFieldStyle?;app.tinyui.components.TextFieldStyle?;app.tinyui.components.ButtonStyle?;app.tinyui.components.ButtonStyle?;app.tinyui.components.ButtonStyle?;app.tinyui.components.CheckboxStyle?;androidx.compose.ui.text.TextLinkStyles?;app.tinyui.components.BottomSheetStyle?;app.tinyui.components.TopAppBarStyle?;app.tinyui.components.TabPagerStyle?){}[0]
+    constructor <init>(app.tinyui.components/TextFieldStyle? = ..., app.tinyui.components/TextFieldStyle? = ..., app.tinyui.components/ButtonStyle? = ..., app.tinyui.components/ButtonStyle? = ..., app.tinyui.components/ButtonStyle? = ..., app.tinyui.components/CheckboxStyle? = ..., androidx.compose.ui.text/TextLinkStyles? = ..., app.tinyui.components/BottomSheetStyle? = ..., app.tinyui.components/TopAppBarStyle? = ..., app.tinyui.components/TabPagerStyle? = ..., app.tinyui.components/LoadingStyle? = ...) // app.tinyui.components/TinyUIDefaults.<init>|<init>(app.tinyui.components.TextFieldStyle?;app.tinyui.components.TextFieldStyle?;app.tinyui.components.ButtonStyle?;app.tinyui.components.ButtonStyle?;app.tinyui.components.ButtonStyle?;app.tinyui.components.CheckboxStyle?;androidx.compose.ui.text.TextLinkStyles?;app.tinyui.components.BottomSheetStyle?;app.tinyui.components.TopAppBarStyle?;app.tinyui.components.TabPagerStyle?;app.tinyui.components.LoadingStyle?){}[0]
 
     final val bottomSheet // app.tinyui.components/TinyUIDefaults.bottomSheet|{}bottomSheet[0]
         final fun <get-bottomSheet>(): app.tinyui.components/BottomSheetStyle? // app.tinyui.components/TinyUIDefaults.bottomSheet.<get-bottomSheet>|<get-bottomSheet>(){}[0]
@@ -449,6 +469,8 @@ final class app.tinyui.components/TinyUIDefaults { // app.tinyui.components/Tiny
         final fun <get-checkbox>(): app.tinyui.components/CheckboxStyle? // app.tinyui.components/TinyUIDefaults.checkbox.<get-checkbox>|<get-checkbox>(){}[0]
     final val filledButton // app.tinyui.components/TinyUIDefaults.filledButton|{}filledButton[0]
         final fun <get-filledButton>(): app.tinyui.components/ButtonStyle? // app.tinyui.components/TinyUIDefaults.filledButton.<get-filledButton>|<get-filledButton>(){}[0]
+    final val loading // app.tinyui.components/TinyUIDefaults.loading|{}loading[0]
+        final fun <get-loading>(): app.tinyui.components/LoadingStyle? // app.tinyui.components/TinyUIDefaults.loading.<get-loading>|<get-loading>(){}[0]
     final val outlinedButton // app.tinyui.components/TinyUIDefaults.outlinedButton|{}outlinedButton[0]
         final fun <get-outlinedButton>(): app.tinyui.components/ButtonStyle? // app.tinyui.components/TinyUIDefaults.outlinedButton.<get-outlinedButton>|<get-outlinedButton>(){}[0]
     final val smallTextField // app.tinyui.components/TinyUIDefaults.smallTextField|{}smallTextField[0]
@@ -1031,6 +1053,7 @@ final val app.tinyui.components/app_tinyui_components_ImageSrc_Asset$stableprop 
 final val app.tinyui.components/app_tinyui_components_ImageSrc_Invalid$stableprop // app.tinyui.components/app_tinyui_components_ImageSrc_Invalid$stableprop|#static{}app_tinyui_components_ImageSrc_Invalid$stableprop[0]
 final val app.tinyui.components/app_tinyui_components_ImageSrc_Remote$stableprop // app.tinyui.components/app_tinyui_components_ImageSrc_Remote$stableprop|#static{}app_tinyui_components_ImageSrc_Remote$stableprop[0]
 final val app.tinyui.components/app_tinyui_components_LayoutProps$stableprop // app.tinyui.components/app_tinyui_components_LayoutProps$stableprop|#static{}app_tinyui_components_LayoutProps$stableprop[0]
+final val app.tinyui.components/app_tinyui_components_LoadingStyle$stableprop // app.tinyui.components/app_tinyui_components_LoadingStyle$stableprop|#static{}app_tinyui_components_LoadingStyle$stableprop[0]
 final val app.tinyui.components/app_tinyui_components_PropSpec$stableprop // app.tinyui.components/app_tinyui_components_PropSpec$stableprop|#static{}app_tinyui_components_PropSpec$stableprop[0]
 final val app.tinyui.components/app_tinyui_components_PropSpec_Bool$stableprop // app.tinyui.components/app_tinyui_components_PropSpec_Bool$stableprop|#static{}app_tinyui_components_PropSpec_Bool$stableprop[0]
 final val app.tinyui.components/app_tinyui_components_PropSpec_ColorSpec$stableprop // app.tinyui.components/app_tinyui_components_PropSpec_ColorSpec$stableprop|#static{}app_tinyui_components_PropSpec_ColorSpec$stableprop[0]
@@ -1109,6 +1132,7 @@ final fun app.tinyui.components/app_tinyui_components_ImageSrc_Asset$stableprop_
 final fun app.tinyui.components/app_tinyui_components_ImageSrc_Invalid$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_ImageSrc_Invalid$stableprop_getter|app_tinyui_components_ImageSrc_Invalid$stableprop_getter(){}[0]
 final fun app.tinyui.components/app_tinyui_components_ImageSrc_Remote$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_ImageSrc_Remote$stableprop_getter|app_tinyui_components_ImageSrc_Remote$stableprop_getter(){}[0]
 final fun app.tinyui.components/app_tinyui_components_LayoutProps$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_LayoutProps$stableprop_getter|app_tinyui_components_LayoutProps$stableprop_getter(){}[0]
+final fun app.tinyui.components/app_tinyui_components_LoadingStyle$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_LoadingStyle$stableprop_getter|app_tinyui_components_LoadingStyle$stableprop_getter(){}[0]
 final fun app.tinyui.components/app_tinyui_components_PropSpec$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_PropSpec$stableprop_getter|app_tinyui_components_PropSpec$stableprop_getter(){}[0]
 final fun app.tinyui.components/app_tinyui_components_PropSpec_Bool$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_PropSpec_Bool$stableprop_getter|app_tinyui_components_PropSpec_Bool$stableprop_getter(){}[0]
 final fun app.tinyui.components/app_tinyui_components_PropSpec_ColorSpec$stableprop_getter(): kotlin/Int // app.tinyui.components/app_tinyui_components_PropSpec_ColorSpec$stableprop_getter|app_tinyui_components_PropSpec_ColorSpec$stableprop_getter(){}[0]
