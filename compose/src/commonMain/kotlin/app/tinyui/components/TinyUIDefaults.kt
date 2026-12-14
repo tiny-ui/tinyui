@@ -188,9 +188,6 @@ val LocalTinyUIDefaults = compositionLocalOf { TinyUIDefaults() }
 internal fun loadingIndicatorKind(): LoadingIndicatorKind =
     LocalTinyUIDefaults.current.loading?.indicator ?: LoadingIndicatorKind.Expressive
 
-/** M3's circular indicator is 40dp across with a 4dp stroke; `Loading` keeps that proportion at any size. */
-internal fun circularStrokeWidth(diameter: Dp): Dp = diameter * 0.1f
-
 /** A text input's look with every piece settled: the host's where set, else M3's outlined defaults. */
 internal class ResolvedTextFieldStyle(val colors: TextFieldColors, val contentPadding: PaddingValues, val minHeight: Dp)
 

@@ -72,11 +72,4 @@ class LoadingDefaultsTest {
 
     @Test
     fun circularRendersAtThePagesSize() = rendersAtThePagesSize(TinyUIDefaults(loading = LoadingStyle(LoadingIndicatorKind.Circular)))
-
-    @Test
-    fun circularStrokeKeepsM3Proportion() {
-        assertEquals(4.dp, circularStrokeWidth(40.dp))
-        assertEquals(2.4.dp, circularStrokeWidth(24.dp))
-        assertEquals(2.dp, circularStrokeWidth(20.dp))
-    }
 }
