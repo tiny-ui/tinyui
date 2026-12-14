@@ -266,7 +266,7 @@ const ok = await ui.confirm({ title?, message, confirm?, cancel? })         // b
 const day = await ui.pickDate({ value?, min?, max?, title?, confirm?, cancel? })   // "2026-12-07" | null
 ```
 
-- toast 由 `TinyUIPage` 自带的 SnackbarHost 显示为 M3 Snackbar，位于页面区域底部；`BottomSheet` 开着时改为浮在最上面那个弹层的上沿之外（2026-11-12 改：弹层是盖住整页的独立窗口，此前提示被压在它下面，页面只能在弹层里自己放一行错误文字），页面的写法不变；对话框为 M3 AlertDialog，只有纯文本。样式经 `MaterialTheme` 跟随宿主主题
+- toast 由 `TinyUIPage` 自带的 SnackbarHost 显示为 M3 Snackbar，位于页面区域底部；`BottomSheet` 开着时改为浮在最上面那个弹层的上沿之外（2026-11-12 改：弹层是盖住整页的独立窗口，此前提示被压在它下面，页面只能在弹层里自己放一行错误文字），页面的写法不变。显示时长按 `duration` 从弹出起算（short 4 秒、long 10 秒，系统无障碍设置会再延长），在页面和弹层之间挪动不重新计时（2026-12-14 修：此前每次开关弹层都从头算，开关得勤时提示一直不消失）；对话框为 M3 AlertDialog，只有纯文本。样式经 `MaterialTheme` 跟随宿主主题
 - 按钮文字缺省用框架内置的文案（随 §8 的当前语言，内置中英文，其余回退英文）
 - 页面关闭时未结束的 toast 与对话框随之消失，Promise 以 `E_CANCELLED` reject
 - 选日期（2026-12-07 加，第一个需要自选起止日期的业务页面触发）：`ui.pickDate` 弹出 M3 的模态日期选择器，只有日历一种形态。选一天、点确定返回这一天，取消、点遮罩或按返回是 `null`；没选中任何一天时确定按钮不可点。与 `ui.confirm` 同一类东西（弹一次、问一件事、有结果、可取消），所以是命令式的；对话框与选择器共用一个队列，一次只显示一个

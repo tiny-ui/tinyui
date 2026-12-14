@@ -7,19 +7,25 @@ import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarVisuals
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.unit.dp
 import app.tinyui.components.ToastLayer
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -72,6 +78,21 @@ internal class DatePickerRequest(
     }
 }
 
+/**
+ * `ui.toast`. Shown for as long as M3 would show a snackbar of that length, but timed by [PageUI.Overlay], not by the
+ * SnackbarHost drawing it: that host moves between the page and a bottom sheet over it as the sheet opens and closes,
+ * and a host timing the toast itself would start again with every move.
+ */
+internal class ToastVisuals(override val message: String, override val actionLabel: String?, val long: Boolean) : SnackbarVisuals {
+    override val withDismissAction: Boolean get() = false
+
+    /** Indefinite to the SnackbarHost, which then leaves the timing to the page. */
+    override val duration: SnackbarDuration get() = SnackbarDuration.Indefinite
+
+    /** M3's own lengths for a snackbar, before accessibility settings lengthen them. */
+    val millis: Long get() = if (long) 10_000L else 4_000L
+}
+
 /** The page's own snackbar and dialog (docs/native-api.md `ui`), drawn by [TinyUIPage] over the page. */
 internal class PageUI {
     val snackbar = SnackbarHostState()
@@ -83,6 +104,9 @@ internal class PageUI {
 
     var datePicker: DatePickerRequest? by mutableStateOf(null)
         private set
+
+    /** Shows a toast after any already up; [SnackbarResult.ActionPerformed] when its action was tapped. */
+    suspend fun toast(message: String, action: String?, long: Boolean): SnackbarResult = snackbar.showSnackbar(ToastVisuals(message, action, long))
 
     // one at a time, dialogs and pickers alike
     private val queue = Mutex()
@@ -109,6 +133,20 @@ internal class PageUI {
 
     @Composable
     fun Overlay(modifier: Modifier) {
+        // the toast's time runs here, where it is not cut short by the toast moving onto a bottom sheet and back
+        val current = snackbar.currentSnackbarData
+        val accessibility = LocalAccessibilityManager.current
+        LaunchedEffect(current) {
+            val visuals = current?.visuals as? ToastVisuals ?: return@LaunchedEffect
+            val millis = accessibility?.calculateRecommendedTimeoutMillis(
+                visuals.millis,
+                containsIcons = true,
+                containsText = true,
+                containsControls = visuals.actionLabel != null,
+            ) ?: visuals.millis
+            delay(millis)
+            current.dismiss()
+        }
         if (!toasts.covered) SnackbarHost(snackbar, modifier)
         dialog?.let { d ->
             AlertDialog(
