@@ -1,6 +1,6 @@
 # 热下发：包、投递协议、发布协议与客户端
 
-- 状态：已定（2026-09-18；2026-11-22 发布目标 `app` / `hostVersion` / `updatesUrl` 可写进 `tinyui.config.json`，见 build-chain.md §2.1；2026-11-22 改 §1.4：内置包由宿主构建时解析、不入库，`tinyui pull` 待两个宿主迁完后删；2026-11-18 加 §8 包下线；2026-11-13 加 `tinyui embed`（§1.4）；2026-09-19 加发布协议、签名、服务端形态；2026-09-19 改为多包模型——App 由 N≥1 个包组成，包名进模块名与 URL，公钥进 manifest，`Updates` 以一组包为单位；2026-09-22 修订：签名覆盖不可变 `manifest.json` 的原始字节，指针文件 `current.json` 只含 `version` / `rollout` / `signature`，启动时重算 installed 包的 sha256；2026-09-23 兼容键 `runtimeVersion` 改名 `hostVersion` 并限定为正整数；同日加 §1.3 发布前核对目标宿主版本、§6 的 app token 与宿主快照端点；2026-09-24 按 ADR-006 §2.11 修订：运行时随宿主、包只含页面，manifest 去 `runtime`，`tinyui` 从"等于宿主"改为"与宿主兼容"（同 major 且不高于宿主），宿主快照的 `tinyui` 行改为下限，单纯升 tinyui 不加 `hostVersion`；2026-09-25 按 ADR-007：manifest 加 `i18n`、`requires` 与宿主快照加网络通道、`hostVersion` 口径随宿主契约收窄；2026-10-27 §4.4：`Running` 在选定之后、重算 sha256 之前发出，损坏时再发一次；同日 §4.5：回退先重挂页面、再等包锁落盘，不可取消，落盘失败不抛；同日加 §4.6：可选的 `UpdatesScheduler` 统一检查时机，检查结果事件带 `trigger`）；已实现，进度见 [updates-plan.md](./updates-plan.md)
+- 状态：已定（2026-09-18；2026-12-16 加 §9 线上版本对应哪个提交；2026-11-22 发布目标 `app` / `hostVersion` / `updatesUrl` 可写进 `tinyui.config.json`，见 build-chain.md §2.1；2026-11-22 改 §1.4：内置包由宿主构建时解析、不入库，`tinyui pull` 待两个宿主迁完后删；2026-11-18 加 §8 包下线；2026-11-13 加 `tinyui embed`（§1.4）；2026-09-19 加发布协议、签名、服务端形态；2026-09-19 改为多包模型——App 由 N≥1 个包组成，包名进模块名与 URL，公钥进 manifest，`Updates` 以一组包为单位；2026-09-22 修订：签名覆盖不可变 `manifest.json` 的原始字节，指针文件 `current.json` 只含 `version` / `rollout` / `signature`，启动时重算 installed 包的 sha256；2026-09-23 兼容键 `runtimeVersion` 改名 `hostVersion` 并限定为正整数；同日加 §1.3 发布前核对目标宿主版本、§6 的 app token 与宿主快照端点；2026-09-24 按 ADR-006 §2.11 修订：运行时随宿主、包只含页面，manifest 去 `runtime`，`tinyui` 从"等于宿主"改为"与宿主兼容"（同 major 且不高于宿主），宿主快照的 `tinyui` 行改为下限，单纯升 tinyui 不加 `hostVersion`；2026-09-25 按 ADR-007：manifest 加 `i18n`、`requires` 与宿主快照加网络通道、`hostVersion` 口径随宿主契约收窄；2026-10-27 §4.4：`Running` 在选定之后、重算 sha256 之前发出，损坏时再发一次；同日 §4.5：回退先重挂页面、再等包锁落盘，不可取消，落盘失败不抛；同日加 §4.6：可选的 `UpdatesScheduler` 统一检查时机，检查结果事件带 `trigger`）；已实现，进度见 [updates-plan.md](./updates-plan.md)
 - 来源：[ADR-006](./adr-006-hot-updates.md)；[build-chain.md](./build-chain.md) §2（manifest、模块名、`tinyui.config.json`）、§7（buildId 与 source map）
 - 四侧：CLI 产出与发布包（`tinyui build` / `bundle` / `publish`）；服务端实现投递与发布两组端点（参考实现 `tinyui-updates-server`，托管实例 `updates.tinyui.app`）；Kotlin 的 `Bundle`（core 库）与 `Updates`（`app.tinyui:tinyui-updates`）
 - 协议规范只在本文一处；服务端仓的一致性测试以本文为准，不复制。**发布后字段与端点只增不改，未知字段透传**——这是两个仓能各自演进的前提
@@ -37,7 +37,7 @@ CLI、运行时、Gradle 插件和投递服务各自读 manifest，这条规则�
 | `pages` / `files` / `buildIds` | `tinyui build` | 不变；`pages` 与 `files` 的键是含包名的模块名（`subscription/home`）。没有 `runtime` 字段：运行时模块随库（ADR-006 §2.11） |
 | `name` | `tinyui build` | 包名，读自 `tinyui.config.json` |
 | `publicKey` | `tinyui build` | 验签公钥（§7 格式），读自 `tinyui.config.json`；**信任来源只有内置包里的这份**，下载的 manifest 里的只用于诊断 |
-| `version` | `tinyui build` | 包标识，目录名，只求唯一：`<createdAt 紧凑形式>-<git 短 sha（12 位）或 nogit>`，如 `20260918T100212Z-3f2a1c9e04b7`；`--version` 可覆盖 |
+| `version` | `tinyui build` | 包标识，目录名，只求唯一：`<createdAt 紧凑形式>-<git 短 sha（12 位）或 nogit>`，如 `20260918T100212Z-3f2a1c9e04b7`；`--version` 可覆盖。由此查线上版本的构建提交见 §9 |
 | `createdAt` | `tinyui build` | ISO 8601 UTC，新旧比较只看它 |
 | `engine` | `tinyui build` | 字节码文件头里的引擎 commit（40 位 hex，所有 `.jsb` 一致，取第一个）；客户端要求等于宿主 |
 | `hashes` | `tinyui build` | 包内路径 → sha256 hex，包里除 `manifest.json` 外的每个文件一项（`pages/home.jsb`、`i18n/en.json`、`assets/<hash>.png`）；键即包的文件清单（见本节开头）。0.15 及之前页面字节码以模块名为键，新库与新插件拒收这种 manifest，要用新 CLI 重新 `bundle` 与 `publish` |
@@ -512,3 +512,28 @@ CLI：`tinyui hosts upload <file> --host-version <n> [--app <app>]`（宿主 mai
 - **设备侧不写迁移**：`Updates` 构造时删掉 `<dir>` 下不属于任何内置包的子目录（§4.4），已下载的这个包随 App 升级自动清掉
 - **`hostVersion` 按宿主契约判断**：只移除包不改宿主对页面的承诺，不加；连带撤掉了只给它用的宿主组件、能力或网络通道，才按 §4.1 加 1。此后 `hostVersion` 加 1 时，已下线的包不用在新版本下发布
 - **口径以宿主版本为界**：宿主按包上报的版本信息（如埋点里每包一个的版本属性）随包一起去掉，说明里写明从哪个 App 版本起不再带，而不是日期
+
+## 9. 线上版本对应哪个提交
+
+给已上线的版本修页面时，要从设备上正在跑的那份代码改起。这份代码以通道指针为准，不按提交历史或发布记录推断：主干上后来的提交可能已经发到了别的 `hostVersion`、别的通道，或者根本没发。
+
+**怎么查**
+
+1. 读目标通道的指针 `<base>/<pkg>/<hostVersion>/current.json`（完整路径 `/<app>/<channel>/<pkg>/<hostVersion>/current.json`，§2.1）。投递面不需要鉴权（§2），不用 token。404 表示这个 `hostVersion` 在该通道上从没发布过。
+2. 取 `version` 末尾的 12 位：它是 `tinyui build` 执行时包仓 `HEAD` 的短 sha（`git rev-parse --short=12 HEAD`，§1.1），在包仓里解析成完整提交即可。
+3. 需要核对构建条件时，读同目录下的 `<version>/manifest.json`：`hostVersion`、`tinyui`（构建时的运行时下限）、`createdAt` 都在里面，签名覆盖这些字段（§7）。
+4. 要看这个 `hostVersion` 下发过的历史版本、各通道各自指向哪一版，用 `tinyui releases list --host-version <n> --pkg <p>`（§6.2）。它走发布端点，要 token。
+
+**查不准的情况**
+
+- `rollout` 小于 100：设备上同时有新旧两个版本，旧的那个在 `releases list` 里看。基线取哪一个由修复的人决定，不能只看指针。
+- 尾部是 `nogit`：构建时不在 git 仓库里；用 `--version` 覆盖过版本号的，尾部是自定的字符串。这两种都查不出提交，构建方要另外记录。
+- 构建时工作区有没提交的改动，sha 反映不出来：包里的内容不等于这个提交。从 CI 构建、或者本地构建前确认工作区干净，就能避开。
+- 提交在包仓里找不到：构建用的提交没有推送，或者后来被 squash、rebase、强推丢掉了。发布的构建只从已推送、不会被改写的分支上做，提交才能一直找得到。
+- 短 sha 有歧义（极少）：用 `createdAt` 附近的提交排除。
+
+**用在热修上**
+
+- 拉分支：热修分支从上面查到的提交拉，不从主干当前位置、也不按提交历史估一个点。分支名和流程由包仓自己定。
+- 发布前检查：往一个已经上过线的 `hostVersion` 发布前，检查要发的提交包含线上指针对应的提交（`git merge-base --is-ancestor <线上提交> HEAD`）。不包含，说明这次发布会把线上已有的改动回退掉。CI 做这项检查时要拉全量历史，浅克隆里可能没有那个提交。指针 404 时没有线上版本，跳过检查。
+- 这两步都放在包仓里做，框架不提供命令：要读哪个通道、热修分支叫什么、哪些分支要检查，都是包仓的约定。
