@@ -1,5 +1,10 @@
 {
     "extends": "../tsconfig.base.json",
-    "compilerOptions": { "noEmit": true },
-    "include": ["*.ts", "components"]
+    "compilerOptions": {
+        "noEmit": true,
+        "jsx": "react-jsx",
+        "jsxImportSource": "tinyui-core",
+        "types": ["tinyui-core/assets"]
+    },
+    "include": ["*.ts", "components", "examples"]
 }

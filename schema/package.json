@@ -6,6 +6,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
-    "tinyui-cli": "workspace:*"
+    "tinyui-cli": "workspace:*",
+    "tinyui-core": "workspace:*",
+    "tinyui-native": "workspace:*"
   }
 }

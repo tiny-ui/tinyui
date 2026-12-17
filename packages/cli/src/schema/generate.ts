@@ -16,7 +16,7 @@ export function generateTs(components: ComponentDef[], nodeImport = "tinyui-core
         out.push("export type ColorValue = `#${string}` | ColorToken;", "");
     }
     out.push("export interface LayoutProps {");
-    for (const [k, p] of Object.entries(LAYOUT_PROPS)) out.push(`    ${k}?: ${tsPropType(p)};`);
+    for (const [k, p] of Object.entries(LAYOUT_PROPS)) out.push(...tsProp(k, p));
     out.push("}", "");
     for (const c of components) {
         const id = tsIdent(c.name);
@@ -29,10 +29,7 @@ export function generateTs(components: ComponentDef[], nodeImport = "tinyui-core
         }
         if (c.doc) out.push(`/** ${c.doc} */`);
         out.push(`export interface ${id}Props${c.layout ? " extends LayoutProps" : ""} {`);
-        for (const [k, p] of Object.entries(c.props)) {
-            if (p.doc) out.push(`    /** ${p.doc} */`);
-            out.push(`    ${k}${p.required ? "" : "?"}: ${tsPropType(p)};`);
-        }
+        for (const [k, p] of Object.entries(c.props)) out.push(...tsProp(k, p));
         for (const ev of Object.keys(c.events)) out.push(`    ${ev}?: (e: ${id}${cap(ev.slice(2))}Payload) => void;`);
         if (Object.keys(c.commands).length > 0) out.push(`    ref?: Ref<${id}Commands>;`);
         if (c.children) out.push("    children?: Children;");
@@ -82,6 +79,20 @@ export function generateKt(components: ComponentDef[], pkg: string, objectName: 
     }
     out.push("}");
     return out.join("\n") + "\n";
+}
+
+/** What a prop holds only at creation says so where the page author reads it: the type cannot. */
+const INITIAL_NOTE = "Read once, when the node is created; later values are ignored.";
+
+/** One prop as an interface member, its comment carrying the doc, `initial` and the default (the type alone has none of them). */
+function tsProp(name: string, p: PropDef): string[] {
+    const text = [p.doc, p.initial ? INITIAL_NOTE : undefined].filter((t) => t !== undefined).join(" ");
+    const tag = p.default === undefined ? undefined : `@default ${JSON.stringify(p.default)}`;
+    const member = `    ${name}${p.required ? "" : "?"}: ${tsPropType(p)};`;
+    if (!text && !tag) return [member];
+    // a tag only counts at the start of a line, so a comment with both takes three
+    if (text && tag) return ["    /**", `     * ${text}`, `     * ${tag}`, "     */", member];
+    return [`    /** ${text || tag} */`, member];
 }
 
 function tsInterface(name: string, fields: Record<string, FieldDef>): string[] {

@@ -78,7 +78,7 @@ tinyui/
 │   └── cli/            tinyui-cli     构建工具：TSX → h()（ES2025）→ 每页一个 ESM 模块字节码，`tinyui build`；`tinyui bundle` 产签名后的热下发目录，`tinyui keys generate` 产签名密钥对
 ├── compose/            app.tinyui:tinyui  KMP 库（Compose Multiplatform 侧）：节点表、注册表、桥、内置组件；依赖 quickjs-kmp
 ├── updates/            app.tinyui:tinyui-updates  KMP 库：热下发的校验、落盘、选择、回退（ADR-006 §2.4），依赖 compose/
-├── schema/             内置组件 schema 的唯一真值（TS DSL）→ `pnpm schema` 生成 packages/core 的类型与 compose/ 的注册 schema
+├── schema/             内置组件 schema 的唯一真值（TS DSL）→ `pnpm schema` 生成 packages/core 的类型与组件参考（`docs/`，随包发布）、compose/ 的注册 schema；`examples/` 是每个组件的示例
 ├── sample/             示例 App，M1 Counter / M2 列表页在这里跑
 │   ├── js/             包 `sample` 的页面源码（pnpm workspace 成员），shared 的 Gradle 任务调 CLI 编成字节码打进 Compose 资源
 │   ├── js-extra/       包 `sample-extra`：第二个包，演示多包热下发（docs/updates.md §0）
