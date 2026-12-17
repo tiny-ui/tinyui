@@ -58,7 +58,7 @@ internal enum class J4(val wire: String) {
     TimerCancel("timer.cancel"), NavigationPush("navigation.push"), NavigationReplace("navigation.replace"), NavigationPop("navigation.pop"),
     StoreSet("store.set"), StoreSubscribe("store.subscribe"), StorageRemove("storage.remove"), StorageClear("storage.clear"),
     EventsEmit("events.emit"), EventsSubscribe("events.subscribe"), I18nSubscribe("i18n.subscribe"), SessionSubscribe("session.subscribe"),
-    AnalyticsTrack("analytics.track");
+    AnalyticsTrack("analytics.track"), SocketOpen("socket.open"), SocketSend("socket.send"), SocketClose("socket.close");
 
     companion object {
         private val byWire = entries.associateBy { it.wire }

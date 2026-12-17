@@ -51,6 +51,8 @@ class TinyUIHost(
     internal val storages = Storages(dataDir, sink)
     internal val missingKeys = MissingKeys()
     internal val defaultChannel: HttpChannel by lazy { KtorChannel(defaultHttpClient) }
+    /** Where a page's `WebSocket` connects through (docs/native-api.md §18); replaceable so tests need no server. */
+    internal var sockets: SocketConnector = KtorSocketConnector { defaultHttpClient }
     /** The platform's zone when [timeZone] is null; replaceable so tests can move it. */
     internal var systemZone: () -> String = ::systemTimeZone
 

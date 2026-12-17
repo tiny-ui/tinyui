@@ -1,6 +1,6 @@
 # `tinyui-native` 与宿主接口
 
-- 状态：已定（2026-09-16）；2026-11-13 加 `i18n.setLocale`、`TinyUIHost.locale` 改为 `LocaleSource`（§8，破坏性）、`device.info` 加 `region`（§17）；2026-11-12 加 `navigation.replace` 与 `replace` / `pop` 的 `since`（§3，破坏性：宿主的 `Navigator` 接口多一个方法、`pop` 多一个参数），`BottomSheet` 开着时 toast 浮在弹层上方（§10）；2026-11-11 加 `device.info` 的 JS 封装（§17）；2026-10-28 加 `http` 请求 `tags`（§6）与 `crypto.rsaEncrypt`（§16），同日 `Navigator` 带调用方 `from`、`pop` 定为关闭调用方（§3）；2026-09-25 按 [ADR-007](./adr-007-host-boundary.md) 重写：框架自己实现网络、存储、i18n、toast / 对话框、打开链接、埋点门面与会话，宿主只提供标准接口的实现；删 `HostServices`、`config.get`、宿主 `I18n` / `Config` / `HttpClient`
+- 状态：已定（2026-09-16）；2026-12-17 加 `WebSocket`（§18）；2026-11-13 加 `i18n.setLocale`、`TinyUIHost.locale` 改为 `LocaleSource`（§8，破坏性）、`device.info` 加 `region`（§17）；2026-11-12 加 `navigation.replace` 与 `replace` / `pop` 的 `since`（§3，破坏性：宿主的 `Navigator` 接口多一个方法、`pop` 多一个参数），`BottomSheet` 开着时 toast 浮在弹层上方（§10）；2026-11-11 加 `device.info` 的 JS 封装（§17）；2026-10-28 加 `http` 请求 `tags`（§6）与 `crypto.rsaEncrypt`（§16），同日 `Navigator` 带调用方 `from`、`pop` 定为关闭调用方（§3）；2026-09-25 按 [ADR-007](./adr-007-host-boundary.md) 重写：框架自己实现网络、存储、i18n、toast / 对话框、打开链接、埋点门面与会话，宿主只提供标准接口的实现；删 `HostServices`、`config.get`、宿主 `I18n` / `Config` / `HttpClient`
 - 来源：ADR-002 §3.1（J2 白名单、J3 / J4）、[app-model.md](./app-model.md)（路由、store、会话、事件）、ADR-004 §3.1（连续事件阈值）、ADR-007（职责边界）
 - 两侧：JS 的 `tinyui-native` 是 `__host_*` 的类型化封装；Kotlin 侧宿主给页面的东西只有 App 级的 `TinyUIHost`（§1），启动时建一次，交给每个 `TinyUIPage`
 
@@ -182,7 +182,7 @@ class AppChannel(…) : HttpChannel {
 }
 ```
 
-`setTimeout` / `clearTimeout` 是 core 提供的全局，经 J3 `timer.schedule` / J4 `timer.cancel`，宿主侧由 `PageHost` 实现，随页面关闭取消。
+`setTimeout` / `clearTimeout` 是 core 提供的全局，经 J3 `timer.schedule` / J4 `timer.cancel`，宿主侧由 `PageHost` 实现，随页面关闭取消；`setInterval` / `clearInterval` 在它们之上（runtime-api.md §7）。
 
 ## 7. `storage`
 
@@ -398,3 +398,46 @@ const scene = device.info().os === "ios" ? SCENES.ios : SCENES.android
 - J2 `device.info`（§2），同步返回 `{ os, osVersion, model, region }`：`os` 是 `"android"` 或 `"ios"`，`osVersion` 与 `model` 是系统报的原值。`region` 是设备地区设置的 ISO 3166-1 两位国家码（`"US"`、`"CN"`，大写；Android 取系统配置 `Resources.getSystem().configuration.locales[0].country`，iOS `NSLocale.currentLocale.countryCode`）。Android 不读 `Locale.getDefault()`：App 自己切界面语言时会 `Locale.setDefault` 成只有语言的 locale，整个进程的地区就被抹成空的了，系统没给、或给的不是国家（地区设置可以是 `419` 这样的区域码）时是空字符串（2026-11-13 加：按设备地区预选手机区号，原生要给的只有这一个值，字典在页面自己手里）。它是设备的地区，不是 App 的语言（§8），也不是用户实际所在地。框架实现，宿主不参与；原生两侧早已实现，这里只补 JS 封装。封装在随宿主内置的运行时里，用到它的页面要求宿主内置的是带 `device` 的框架版本，与其他新 API 一样由版本检查把关
 - 只给「按平台取不同值」这类少数场合用：同一个配置在两个平台各有一套值，页面按 `os` 取。界面差异交给组件，不要按平台分支画界面
 - 2026-11-11 加（第一个需要的页面触发：人机验证的场景配置按平台各有一套）
+
+## 18. `WebSocket`
+
+```ts
+import { WebSocket } from "tinyui-native";
+
+const ws = new WebSocket("wss://stream.example.com/feed", ["v1"]);
+ws.onopen = () => ws.send(JSON.stringify({ subscribe: "ticker" }));
+ws.onmessage = (e) => setPrice(JSON.parse(e.data).price);
+ws.onclose = (e) => { if (!e.wasClean) retryLater(); };
+```
+
+形状照 web 的 `WebSocket`，取它最小的一圈：
+
+| 成员 | 说明 |
+|---|---|
+| `new WebSocket(url, protocols?)` | `url` 必须是 `ws://` 或 `wss://`，否则抛 `SyntaxError`；`protocols` 是一个子协议名或一组 |
+| `readyState` | `CONNECTING` 0、`OPEN` 1、`CLOSING` 2、`CLOSED` 3，类上和实例上都有这四个常量 |
+| `protocol` | 服务端选中的子协议，没选是 `""` |
+| `onopen` / `onmessage` / `onerror` / `onclose` | 事件是普通对象：`{ type }`、`{ type, data }`、`{ type, message }`、`{ type, code, reason, wasClean }` |
+| `send(text)` | 发一个文本帧；还没连上时调用抛错，正在关闭或已关闭时丢弃 |
+| `close(code?, reason?)` | `code` 只能是 1000 或 3000–4999，否则抛 `RangeError`；还没连上时调用就是放弃这次连接 |
+
+- 实现：J4 `socket.open` `{ id, url, protocols }`、`socket.send` `{ id, data }`、`socket.close` `{ id, code, reason }`，`id` 由 JS 分配；连接上发生的事经 K5 发回，主题是这条连接自己的 `socket:<id>`，只到发起它的那一页。每个事件是一次事务，顺序与到达顺序一致，`close` 总是最后一个、只有一次
+- 连不上、中途断开：先 `onerror`、再 `onclose`（`code` 1006、`wasClean: false`）。对端没发关闭帧就断开也是 1006。`error` 事件的 `message` 是给日志看的，web 上没有这个字段，两边都跑的代码不要依赖它
+- 连接走框架内置的 ktor client，与 `http` 的 `default` 通道是同一个：**不带宿主的任何身份**。协议要鉴权的，由页面在连接上自己发（多数推送协议的鉴权本来就是连上后的一条消息）；凭据从哪来是页面与宿主之间的事（§13）
+- 生命周期：连接属于创建它的页面，页面关闭即断开，不发关闭帧。页面不可见时照常收发（app-model.md §5），要不要在后台断开由页面看 `pageVisible()` 决定
+- 框架不重连、不发心跳、不排队：这些是协议的事，各家不同，留给页面或它用的库。接受自定义 WebSocket 构造器的库可以直接把这个类传进去；按浏览器环境写的库多半还要 `setInterval`（runtime-api.md §7）
+
+与 web 的差别：
+
+| | web | 这里 |
+|---|---|---|
+| 二进制帧 | `Blob` / `ArrayBuffer` | 不支持：`send` 只收字符串，收到的二进制帧丢弃；`binaryType` 可以赋值但不起作用 |
+| 事件监听 | `on…` 与 `addEventListener` | 只有 `on…` |
+| `bufferedAmount`、`extensions` | 有 | 没有 |
+| 全局 | `globalThis.WebSocket` | 从 `tinyui-native` 导入 |
+
+不做，等第一个需要的页面：二进制帧；握手请求带自定义请求头或宿主身份（那时按 `http` 的做法加宿主通道）；跨页面共用一条连接（连接是页面级的，app-model.md §5）。
+
+业界同类：React Native 的 `WebSocket`（同样照 web 的形状在原生实现）、小程序的 `SocketTask`。照 web 的形状而不是自己起一套，是因为已有的客户端库都按它写。
+
+2026-12-17 加（第一个需要订阅服务端推送的页面触发）。ADR-007 §5.3 把「流式响应 / SSE」列为推迟项，SSE 仍未做。

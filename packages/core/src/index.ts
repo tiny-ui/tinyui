@@ -25,4 +25,7 @@ declare global {
     /** Runs [fn] once after [ms], in a transaction of its own; gone with the page (docs/runtime-api.md §7). */
     function setTimeout(fn: () => void, ms?: number): number;
     function clearTimeout(id: number | undefined): void;
+    /** Runs [fn] every [ms], each run in a transaction of its own, until cleared or the page is gone (docs/runtime-api.md §7). */
+    function setInterval(fn: () => void, ms?: number): number;
+    function clearInterval(id: number | undefined): void;
 }

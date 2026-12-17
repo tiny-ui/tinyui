@@ -43,6 +43,8 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             api(libs.okio)
             api(libs.ktor.client.core)
+            // WebSocket (docs/native-api.md §18): the plugin for the client above
+            implementation(libs.ktor.client.websockets)
             // Image (docs/components.md §3): coil decodes and caches; network goes through the ktor client above
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)

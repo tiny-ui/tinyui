@@ -31,11 +31,19 @@ export function onEmit(topic: string, fn: (payload: unknown) => void): void {
     onCleanup(() => { set.delete(fn); });
 }
 
-/** A K5 subscription for the life of the page, for runtime state that is not tied to a component (session, locale). */
-export function listen(topic: string, fn: (payload: unknown) => void): void {
+/**
+ * A K5 subscription that is not tied to a component: for the life of the page (session, locale), or until the returned
+ * function is called (a socket that closed).
+ */
+export function listen(topic: string, fn: (payload: unknown) => void): () => void {
     let set = topics.get(topic);
     if (!set) topics.set(topic, (set = new Set()));
-    set.add(fn);
+    const listeners = set;
+    listeners.add(fn);
+    return () => {
+        listeners.delete(fn);
+        if (listeners.size === 0 && topics.get(topic) === listeners) topics.delete(topic);
+    };
 }
 
 function guarded(entry: string, fn: () => void): void {

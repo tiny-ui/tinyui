@@ -27,14 +27,14 @@
 | 异步 | `resource(fetcher)` / `resource(source, fetcher)` | 同步期建 signal，异步期写；`load()` 可等待 |
 | | `action(fn)` → `[run, running]` | 不会和自己重叠的操作：在途时再调用直接丢弃 |
 | | `actionLock()` | 几个 `action` 共用的一把锁 |
-| | `setTimeout` / `clearTimeout` | 全局，经宿主定时器实现 |
+| | `setTimeout` / `clearTimeout`、`setInterval` / `clearInterval` | 全局，经宿主定时器实现（§7） |
 | 页面 | `pageVisible()` | 页面是否可见（K1 `visible`） |
 | | `manifest()` | Kotlin 下发的组件 / 能力清单 |
 | 错误 | `HostError` | 宿主调用失败时 Promise 以它 reject，带 `code`（native-api.md §14），`http` 的还带 `status` / `headers` / `body`；也从 `tinyui-native` 导出 |
 | 版本 | `VERSION` | 包版本 |
 | 内部 | `internal.{call, query, send, onEmit, listen}` | core 与 `tinyui-native` 之间的桥契约（§9），业务不用 |
 
-不在 v1：`createContext`、`ErrorBoundary`、`Suspense`、`Switch/Match`、`Index`、`Portal`、`lazy`、`setInterval`。页内跨组件共享状态直接用模块顶层的 `signal` / `observable`（每页一个引擎，模块作用域就是页面作用域）。
+不在 v1：`createContext`、`ErrorBoundary`、`Suspense`、`Switch/Match`、`Index`、`Portal`、`lazy`。页内跨组件共享状态直接用模块顶层的 `signal` / `observable`（每页一个引擎，模块作用域就是页面作用域）。
 
 **命名规则**（2026-09-17 定）：状态与异步原语一律无前缀小写（`signal` / `memo` / `effect` / `resource` / `observable`），不用 `create*`、`use*` 前缀——`use*` 会被读成 React hooks 的"每次渲染重跑"，而组件只跑一次；组件与结构原语首字母大写。`observable` 原拟名 `createStore`（Solid），改名因 "store" 留给 `tinyui-native` 的跨页 KV（业界 store 的主流含义）。
 
@@ -330,6 +330,13 @@ const [submit, submitting] = action(async () => {
 ## 7. 定时器
 
 `setTimeout(fn, ms)` / `clearTimeout(id)` 为全局函数，由运行时经 J3 `timer.schedule` 实现，id 与 J3 的 cbId 同一空间。回调在 K3 到达的那次事务里执行；回调里创建 effect 抛错（§2.3）。页面卸载即引擎关闭，未触发的定时器随之消失。
+
+`setInterval(fn, ms)` / `clearInterval(id)` 同为全局函数（2026-12-17 加，第一个需要的页面触发：按浏览器环境写的第三方库直接调用它），是 `setTimeout` 的一条链，不占新的桥名字：
+
+- 每次触发是一次独立的事务，规则同 `setTimeout` 的回调
+- 先排下一次、再调回调：回调抛错不会让它停下，回调里 `clearInterval` 立刻生效
+- 间隔不补偿：实际周期是 `ms` 加一次过桥和回调的时间，不能拿它计时，计时看 `Date.now()`
+- id 与 `setTimeout` 同一空间，`clearTimeout` 与 `clearInterval` 可以互换，与 web 一致
 
 ## 8. 页面模块
 

@@ -7,6 +7,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.ClipEntry
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
+import io.ktor.client.plugins.websocket.WebSockets
 import okio.FileSystem
 import platform.Foundation.NSDate
 import platform.Foundation.NSLocale
@@ -50,4 +51,5 @@ internal actual fun plainTextClipEntry(text: String): ClipEntry = ClipEntry.with
 
 internal actual val platformFileSystem: FileSystem = FileSystem.SYSTEM
 
-internal actual val defaultHttpClient: HttpClient by lazy { HttpClient(Darwin) }
+// WebSockets: a page's `WebSocket` goes through this client too (docs/native-api.md §18)
+internal actual val defaultHttpClient: HttpClient by lazy { HttpClient(Darwin) { install(WebSockets) } }

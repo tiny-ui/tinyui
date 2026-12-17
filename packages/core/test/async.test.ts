@@ -333,6 +333,50 @@ describe("other entries", () => {
         assert.deepEqual(bridge.sent.at(-1), { name: "timer.cancel", args: { cbId: id } });
     });
 
+    it("setInterval runs again after every firing until it is cleared", () => {
+        bridge.reset();
+        let runs = 0;
+        const id = timers.setInterval(() => { runs++; }, 20);
+        const first = bridge.calls.at(-1)!;
+        assert.deepEqual([first.name, first.args], ["timer.schedule", { ms: 20 }]);
+        tinyui().resolve(first.cbId, "");
+        const second = bridge.calls.at(-1)!;
+        assert.equal(runs, 1);
+        assert.notEqual(second.cbId, first.cbId, "the next run is armed before the callback returns");
+        tinyui().resolve(second.cbId, "");
+        assert.equal(runs, 2);
+        const armed = bridge.calls.at(-1)!.cbId;
+        timers.clearInterval(id);
+        assert.deepEqual(bridge.sent.at(-1), { name: "timer.cancel", args: { cbId: armed } });
+        tinyui().resolve(armed, "");
+        assert.equal(runs, 2);
+        assert.equal(bridge.calls.length, 3, "a cleared interval arms nothing");
+    });
+
+    it("an interval cleared from its own callback stops there; clearTimeout takes an interval id", () => {
+        bridge.reset();
+        let runs = 0;
+        const id = timers.setInterval(() => { runs++; timers.clearInterval(id); }, 5);
+        tinyui().resolve(bridge.calls.at(-1)!.cbId, "");
+        assert.equal(runs, 1);
+        tinyui().resolve(bridge.calls.at(-1)!.cbId, "");
+        assert.equal(runs, 1);
+
+        const other = timers.setInterval(() => { runs++; }, 5);
+        const armed = bridge.calls.at(-1)!.cbId;
+        timers.clearTimeout(other);
+        assert.deepEqual(bridge.sent.at(-1), { name: "timer.cancel", args: { cbId: armed } });
+    });
+
+    it("listen() stops when its disposer is called", () => {
+        const seen: unknown[] = [];
+        const stop = internal.listen("socket:1", (p) => seen.push(p));
+        tinyui().emit("socket:1", JSON.stringify({ n: 1 }));
+        stop();
+        tinyui().emit("socket:1", JSON.stringify({ n: 2 }));
+        assert.deepEqual(seen, [{ n: 1 }]);
+    });
+
     it("visible() and emit() reach subscribed effects in one transaction", () => {
         mount(() => {
             const [net, setNet] = signal("?");
