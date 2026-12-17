@@ -100,6 +100,7 @@ export class Page {
     #nodes = new Map<number, UINode>([[0, this.container]]);
     #fields = new Map<number, string>();
     #tabs = new Map<number, unknown>();
+    #refreshing = new Set<number>();
     #queue: { name: string; cbId: number; args: Record<string, unknown> }[] = [];
     #timers: { cbId: number; at: number }[] = [];
     #now = 0;
@@ -269,6 +270,30 @@ export class Page {
         if (node.props["onCommit"] === true) await this.fire(node, "onCommit", { text: this.fieldText(node) });
     }
 
+    /**
+     * The user presses system back. True when the page took it: an enabled `BackHandler` is listening (the last one,
+     * of several) and its `onBack` ran. False when nothing in the page holds it back: the host closes the page.
+     */
+    async back(): Promise<boolean> {
+        const handler = this.visible().filter((n) => n.type === "BackHandler" && n.props["enabled"] !== false && n.props["onBack"] === true).at(-1);
+        if (!handler) return false;
+        await this.fire(handler, "onBack");
+        return true;
+    }
+
+    /** The user pulls a `PullToRefresh` down past its threshold: `onRefresh`, and the indicator shows until the page's `finish`. */
+    async pull(node: UINode): Promise<void> {
+        if (node.type !== "PullToRefresh") throw new Error(`${node.type} #${node.id} is not a PullToRefresh`);
+        if (node.props["enabled"] === false) throw new Error(`PullToRefresh #${node.id} is disabled: a pull does nothing`);
+        this.#refreshing.add(node.id);
+        await this.fire(node, "onRefresh");
+    }
+
+    /** Whether a `PullToRefresh` is showing its indicator: pulled, and not yet told to `finish`. */
+    refreshing(node: UINode): boolean {
+        return this.#refreshing.has(node.id);
+    }
+
     /** What a field holds right now: what was typed, or set by the page's `setText` / `clear` command, else its `initialText`. */
     fieldText(node: UINode): string {
         return this.#fields.get(node.id) ?? String(node.props["initialText"] ?? "");
@@ -430,6 +455,7 @@ export class Page {
                 if (b === "setText") this.#fields.set(node.id, String(args["text"] ?? ""));
                 else if (b === "clear") this.#fields.set(node.id, "");
                 else if (b === "select" && node.type === "TabPager") this.#tabs.set(node.id, args["value"]);
+                else if (b === "finish") this.#refreshing.delete(node.id);
             } else {
                 this.errors.push(`E5: unknown op ${JSON.stringify(op)}`);
             }

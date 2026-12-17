@@ -74,7 +74,7 @@ pnpm --filter tinyui-evals eval --help
 
 - 需要本机已登录的 `claude` 命令行。每次运行都在消耗额度，`--budget` 是单次运行的上限。
 - 工作区建在仓库之外（默认 `~/.cache/tinyui-evals`），祖先目录里没有任何指令文件。Agent 以 `--setting-sources project,local` 启动，不带机器主人的个人指令、技能和 MCP 服务。
-- Agent 能读写工程、跑 `pnpm` / `node` / `tsc` / `tinyui` 和只读的 shell 命令，没有联网工具。超出范围的调用会被拒绝，拒绝次数记在结果里。
+- Agent 能读写工程，shell 命令在 Claude Code 自带的沙箱里随便跑：写只能落在工作区内，网络一律不通，也没有联网工具。被拒绝的调用次数记在结果里。
 
 ## 读结果
 

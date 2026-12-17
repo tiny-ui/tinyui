@@ -40,10 +40,12 @@ interface Result {
     grade: Grade;
 }
 
-// What the agent may do without anyone to ask: read and write the project, and run its tools. No network tools:
-// what it knows about TinyUI comes from the project.
+// What the agent may do without anyone to ask: read and write the project, and run any shell command inside Claude
+// Code's sandbox, which keeps writes to the workspace and lets nothing out to the network. No network tools either:
+// what it knows about TinyUI comes from the project. A list of allowed commands was tried first and refused too much
+// (`cd x && ./node_modules/.bin/tsc; echo $?`), which cost the agent the very checks a run is measured by.
 const TOOLS = "Read,Edit,Write,Glob,Grep,Bash";
-const ALLOWED = ["Read", "Edit", "Write", "Glob", "Grep", ...["cd", "pnpm", "npm", "npx", "node", "tsc", "tinyui", "ls", "cat", "head", "tail", "find", "grep", "rg", "wc", "mkdir", "pwd", "sed -n"].map((c) => `Bash(${c}:*)`)];
+const SANDBOX = { sandbox: { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false, failIfUnavailable: true, network: { allowedDomains: [], strictAllowlist: true } } };
 
 async function runAgent(task: Task, workspace: string, model: string, budget: string, transcript: string): Promise<AgentRun> {
     // a session started from inside another must not take itself for part of it
@@ -58,7 +60,8 @@ async function runAgent(task: Task, workspace: string, model: string, budget: st
         "--disable-slash-commands",
         "--no-session-persistence",
         "--tools", TOOLS,
-        "--allowedTools", ...ALLOWED,
+        "--allowedTools", "Read", "Edit", "Write", "Glob", "Grep",
+        "--settings", JSON.stringify(SANDBOX),
         "--permission-mode", "acceptEdits",
         "--max-budget-usd", budget,
     ], { cwd: workspace, env, timeoutMs: 20 * 60_000 });
