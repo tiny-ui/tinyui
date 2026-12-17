@@ -1,0 +1,5 @@
+{
+    "welcome.greeting": "Welcome, {name}!",
+    "welcome.unread": "You have {count} new messages",
+    "welcome.continue": "Continue"
+}

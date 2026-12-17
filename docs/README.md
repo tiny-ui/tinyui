@@ -85,6 +85,7 @@ tinyui/
 │   ├── shared/         KMP 模块：App() 与 iOS 入口，出静态 framework（AGP 9 不允许 application 与 KMP 插件同模块）
 │   ├── androidApp/     Android 壳（纯 com.android.application）
 │   └── iosApp/         Xcode 壳
+├── evals/              Agent 评测集：给编码 Agent 一个页面工程和一句需求，无头挂载它写出的页面并判分（见 evals/README.md）
 ├── bench/              响应式模型与引擎 benchmark（引擎现场编译进 .engine*/，见 bench/README.md）
 └── build-logic/        Gradle convention plugins
 ```

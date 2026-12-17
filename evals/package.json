@@ -1,0 +1,17 @@
+{
+  "name": "tinyui-evals",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test 'test/*.test.ts'",
+    "eval": "node src/run.ts"
+  },
+  "devDependencies": {
+    "@material-symbols/svg-400": "0.47.5",
+    "@types/node": "latest",
+    "tinyui-cli": "workspace:*",
+    "tinyui-core": "workspace:*",
+    "tinyui-native": "workspace:*"
+  }
+}
