@@ -68,6 +68,7 @@ pnpm --filter tinyui-evals compare baseline with-reference
 - `--overlay` 把一个目录叠进每个工作区，用来试「工程里多一份 `AGENTS.md`」这类条件。
 - 结果写到 `evals/results/<label>/`（不入库）：每次运行一个 `.json`（判分与三步的输出）、一个 `.jsonl`（Agent 的完整过程），外加 `summary.json`。
 - `--grade-only` 对已有工作区重新判分，改了检查之后用。
+- `--resume` 只跑这个 label 还没有结果、或结果无效的那些，一批运行中断后用它接着跑。
 - `compare` 把两个 label 的结果按任务并排：通过次数，以及每次运行平均的轮数、耗时、花费、检查失败次数和读了包里多少文档、类型、源码。
 - 同一个 `--label` 的结果是累加的：只重跑几个任务（`--tasks a,b`）会替换它们的结果、保留其余的。
 - Agent 被外因打断的运行（接口拒绝、额度用完、命令起不来）记为 `VOID`，不计入通过率，重跑即可；撞上自己的预算或时限的记为未通过。遇到额度或鉴权类拒绝时，剩下的任务不再启动。

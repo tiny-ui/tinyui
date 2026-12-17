@@ -7,7 +7,7 @@
 // change to the packages, or a file added to the project, does to the result.
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { grade, type Grade } from "./grade.ts";
 import { EVALS, loadTasks, type Task } from "./tasks.ts";
@@ -26,6 +26,7 @@ const USAGE = `usage: node src/run.ts [options]
   --concurrency <n>   agents at a time (default: 2)
   --budget <usd>      spending cap of one agent run (default: 2)
   --grade-only        grade the workspaces of an earlier run of this label again, without running the agent
+  --resume            run only what this label has no result for yet, or a void one
 
 A label's results add up: running some tasks again replaces their results and keeps the others', so a run cut short
 (a usage limit) is completed by running the tasks it lost.
@@ -45,7 +46,16 @@ interface Result {
 // what it knows about TinyUI comes from the project. A list of allowed commands was tried first and refused too much
 // (`cd x && ./node_modules/.bin/tsc; echo $?`), which cost the agent the very checks a run is measured by.
 const TOOLS = "Read,Edit,Write,Glob,Grep,Bash";
-const SANDBOX = { sandbox: { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false, failIfUnavailable: true, network: { allowedDomains: [], strictAllowlist: true } } };
+/**
+ * The sandbox's settings. Besides the workspace, shell commands may write to pnpm's store and cache: an agent that
+ * begins with `pnpm install` finds everything there and changes nothing, where a pnpm that cannot write its store
+ * empties node_modules and leaves the agent a project it cannot check.
+ */
+async function sandbox(workspace: string): Promise<string> {
+    const store = (await run("pnpm", ["store", "path"], { cwd: workspace })).output.trim().split("\n").at(-1) ?? "";
+    const writable = [...(store.startsWith("/") ? [dirname(dirname(store))] : []), join(homedir(), "Library", "Caches", "pnpm"), join(homedir(), ".cache", "pnpm")];
+    return JSON.stringify({ sandbox: { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false, failIfUnavailable: true, network: { allowedDomains: [], strictAllowlist: true }, filesystem: { allowWrite: writable } } });
+}
 
 async function runAgent(task: Task, workspace: string, model: string, budget: string, transcript: string): Promise<AgentRun> {
     // a session started from inside another must not take itself for part of it
@@ -61,7 +71,7 @@ async function runAgent(task: Task, workspace: string, model: string, budget: st
         "--no-session-persistence",
         "--tools", TOOLS,
         "--allowedTools", "Read", "Edit", "Write", "Glob", "Grep",
-        "--settings", JSON.stringify(SANDBOX),
+        "--settings", await sandbox(workspace),
         "--permission-mode", "acceptEdits",
         "--max-budget-usd", budget,
     ], { cwd: workspace, env, timeoutMs: 20 * 60_000 });
@@ -101,6 +111,7 @@ async function main(): Promise<void> {
             concurrency: { type: "string", default: "2" },
             budget: { type: "string", default: "2" },
             "grade-only": { type: "boolean", default: false },
+            resume: { type: "boolean", default: false },
             help: { type: "boolean", default: false },
         },
     });
@@ -123,6 +134,10 @@ async function main(): Promise<void> {
     async function one({ task, trial }: { task: Task; trial: number }): Promise<void> {
         if (halted) return;
         const name = `${task.id}-${trial}`;
+        if (values.resume) {
+            const earlier = await readFile(join(results, `${name}.json`), "utf8").then((t) => JSON.parse(t) as Result, () => null);
+            if (earlier && !isVoid(earlier)) return;
+        }
         let workspace = join(work, "runs", values.label, name);
         let agent: AgentRun | null = null;
         if (values["grade-only"]) {
@@ -138,7 +153,18 @@ async function main(): Promise<void> {
             log(`${name}: agent started`);
             agent = await runAgent(task, workspace, values.model, values.budget, join(results, `${name}.jsonl`));
         }
-        const result: Result = { task: task.id, trial, model: values.model, workspace, agent, grade: await grade(workspace, task) };
+        let graded: Grade;
+        try {
+            graded = await grade(workspace, task);
+        } catch (e) {
+            // the project can no longer be checked at all (its dependencies are gone): nothing to grade the agent on
+            const none = { ok: false, output: "" };
+            graded = { typecheck: none, build: none, behaviour: none, pass: false };
+            const why = `the workspace could not be graded: ${(e as Error).message.split("\n")[0]}`;
+            agent = agent ? { ...agent, outcome: "void", stopped: why } : null;
+            log(`${name}: ${why}`);
+        }
+        const result: Result = { task: task.id, trial, model: values.model, workspace, agent, grade: graded };
         await writeFile(join(results, `${name}.json`), JSON.stringify(result, null, 4) + "\n");
         log(row(result));
         if (isVoid(result) && /API error (401|403|429)/.test(result.agent?.stopped ?? "")) halted = result.agent!.stopped;

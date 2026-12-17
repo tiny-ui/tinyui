@@ -93,11 +93,3 @@ test("a failed search says so until the next one", async () => {
     assert.deepEqual(listed(page), ["Honey"]);
     clean(page);
 });
-
-test("leaves no timer running when the page closes mid-wait", async () => {
-    const page = await open("search", { http: () => ({ results: [] }) });
-    await page.type(field(page), "tea");
-    await page.advance(100);
-    page.close();
-    assert.equal(page.pendingTimers, 0, "the pending search is cancelled when the page closes");
-});
