@@ -115,7 +115,7 @@ class SocketTest {
         val connection = FakeConnection()
         connector.next().opened.complete(connection)
         host.await { host.seen == "socket:1 open:" }
-        host.dispatch(1, "socket.close", """{"id":1,"code":4000,"reason":"done"}""")
+        host.dispatch(1, "socket.close", """{"id":1,"code":4000,"reason":"done","opened":true}""")
         host.await { host.seen.endsWith("socket:1 close:4000:done:true") }
         assertEquals(4000, connection.closedWith?.code)
         assertEquals("done", connection.closedWith?.reason)
@@ -141,6 +141,48 @@ class SocketTest {
         connection.incoming.close(IllegalStateException("connection reset"))
         host.await { host.seen.endsWith("socket:1 error:connection reset > socket:1 close:1006::false") }
         host.await { connection.aborted }
+        host.close()
+    }
+
+    /** The engine dropping the session ends `receive` with a cancellation that is not the page's: the page still has to hear. */
+    @Test
+    fun aConnectionCancelledUnderALivePageIsAnErrorThenClose1006() = runTest {
+        val host = mounted()
+        host.open()
+        val connection = FakeConnection()
+        connector.next().opened.complete(connection)
+        host.await { host.seen == "socket:1 open:" }
+        connection.incoming.close(CancellationException("engine gone"))
+        host.await { host.seen.endsWith("socket:1 error:engine gone > socket:1 close:1006::false") }
+        host.await { connection.aborted }
+        host.close()
+    }
+
+    @Test
+    fun aFrameThatCannotGoOutEndsTheConnection() = runTest {
+        val host = mounted()
+        host.open()
+        val connection = FakeConnection(failSends = true)
+        connector.next().opened.complete(connection)
+        host.await { host.seen == "socket:1 open:" }
+        host.dispatch(1, "socket.send", """{"id":1,"data":"hello"}""")
+        host.await { host.seen.endsWith("socket:1 error:broken pipe > socket:1 close:1006::false") }
+        host.await { connection.aborted }
+        host.close()
+    }
+
+    /** `close()` in a page whose `open` signal is still queued: for that page the connection never opened (§18). */
+    @Test
+    fun closeFromAPageThatHasNotSeenOpenGivesTheConnectionUp() = runTest {
+        val host = mounted()
+        host.open()
+        val connection = FakeConnection()
+        connector.next().opened.complete(connection)
+        host.await { host.seen == "socket:1 open:" }
+        host.dispatch(1, "socket.close", """{"id":1,"code":1000,"reason":"","opened":false}""")
+        host.await { host.seen.endsWith("socket:1 close:1006::false") }
+        host.await { connection.aborted }
+        assertNull(connection.closedWith)
         host.close()
     }
 
@@ -239,14 +281,17 @@ private class FakeConnector : SocketConnector {
     }
 }
 
-private class FakeConnection(override val protocol: String = "") : SocketConnection {
+private class FakeConnection(override val protocol: String = "", private val failSends: Boolean = false) : SocketConnection {
     val sent = Channel<String>(Channel.UNLIMITED)
     val incoming = Channel<String>(Channel.UNLIMITED)
     @Volatile var closedWith: SocketClose? = null
     @Volatile var aborted = false
     @Volatile private var closeFrame: SocketClose? = null
 
-    override suspend fun send(text: String) { sent.send(text) }
+    override suspend fun send(text: String) {
+        if (failSends) throw IllegalStateException("broken pipe")
+        sent.send(text)
+    }
 
     override suspend fun receive(): String? {
         val next = incoming.receiveCatching()

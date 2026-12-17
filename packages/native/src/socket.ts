@@ -34,6 +34,18 @@ type Signal =
     | WebSocketCloseEvent;
 
 const URL = /^wss?:\/\//i;
+/** what is left of a close frame's 125 bytes after the code */
+const MAX_REASON_BYTES = 123;
+
+/** The engine has no TextEncoder; a surrogate pair is one code point of four bytes. */
+function utf8Length(text: string): number {
+    let bytes = 0;
+    for (const ch of text) {
+        const cp = ch.codePointAt(0)!;
+        bytes += cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+    }
+    return bytes;
+}
 let nextId = 1;
 
 /**
@@ -83,10 +95,13 @@ export class WebSocket {
 
     /** Starts the closing handshake, or gives up a connection that is still opening; `onclose` follows either way. */
     close(code = 1000, reason = ""): void {
-        if (code !== 1000 && (code < 3000 || code > 4999)) throw new RangeError(`WebSocket: close code ${code} is neither 1000 nor in 3000–4999`);
+        if (!Number.isInteger(code) || (code !== 1000 && (code < 3000 || code > 4999))) throw new RangeError(`WebSocket: close code ${code} is neither 1000 nor in 3000–4999`);
+        if (utf8Length(reason) > MAX_REASON_BYTES) throw new SyntaxError(`WebSocket: a close reason is at most ${MAX_REASON_BYTES} bytes of UTF-8`);
         if (this.readyState === WebSocket.CLOSING || this.readyState === WebSocket.CLOSED) return;
+        // the host goes by what this page saw: its open signal may be on its way while the page still reads CONNECTING
+        const opened = this.readyState === WebSocket.OPEN;
         this.readyState = WebSocket.CLOSING;
-        internal.send("socket.close", { id: this.#id, code, reason });
+        internal.send("socket.close", { id: this.#id, code, reason, opened });
     }
 
     #on(signal: Signal): void {

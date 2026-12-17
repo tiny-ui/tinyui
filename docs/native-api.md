@@ -419,10 +419,10 @@ ws.onclose = (e) => { if (!e.wasClean) retryLater(); };
 | `protocol` | 服务端选中的子协议，没选是 `""` |
 | `onopen` / `onmessage` / `onerror` / `onclose` | 事件是普通对象：`{ type }`、`{ type, data }`、`{ type, message }`、`{ type, code, reason, wasClean }` |
 | `send(text)` | 发一个文本帧；还没连上时调用抛错，正在关闭或已关闭时丢弃 |
-| `close(code?, reason?)` | `code` 只能是 1000 或 3000–4999，否则抛 `RangeError`；还没连上时调用就是放弃这次连接 |
+| `close(code?, reason?)` | `code` 只能是 1000 或 3000–4999 的整数，否则抛 `RangeError`；`reason` 按 UTF-8 最多 123 字节，超了抛 `SyntaxError`；`onopen` 之前调用就是放弃这次连接（`onclose` 的 `code` 是 1006） |
 
-- 实现：J4 `socket.open` `{ id, url, protocols }`、`socket.send` `{ id, data }`、`socket.close` `{ id, code, reason }`，`id` 由 JS 分配；连接上发生的事经 K5 发回，主题是这条连接自己的 `socket:<id>`，只到发起它的那一页。每个事件是一次事务，顺序与到达顺序一致，`close` 总是最后一个、只有一次
-- 连不上、中途断开：先 `onerror`、再 `onclose`（`code` 1006、`wasClean: false`）。对端没发关闭帧就断开也是 1006。`error` 事件的 `message` 是给日志看的，web 上没有这个字段，两边都跑的代码不要依赖它
+- 实现：J4 `socket.open` `{ id, url, protocols }`、`socket.send` `{ id, data }`、`socket.close` `{ id, code, reason, opened }`（`opened` 是页面是否已收到 `open`：握手可能已经完成而信号还在路上，放弃还是发关闭帧以页面看到的为准），`id` 由 JS 分配；连接上发生的事经 K5 发回，主题是这条连接自己的 `socket:<id>`，只到发起它的那一页。每个事件是一次事务，顺序与到达顺序一致，`close` 总是最后一个、只有一次
+- 连不上、中途断开、有帧发不出去：先 `onerror`、再 `onclose`（`code` 1006、`wasClean: false`）。对端没发关闭帧就断开也是 1006。`error` 事件的 `message` 是给日志看的，web 上没有这个字段，两边都跑的代码不要依赖它
 - 连接走框架内置的 ktor client，与 `http` 的 `default` 通道是同一个：**不带宿主的任何身份**。协议要鉴权的，由页面在连接上自己发（多数推送协议的鉴权本来就是连上后的一条消息）；凭据从哪来是页面与宿主之间的事（§13）
 - 生命周期：连接属于创建它的页面，页面关闭即断开，不发关闭帧。页面不可见时照常收发（app-model.md §5），要不要在后台断开由页面看 `pageVisible()` 决定
 - 框架不重连、不发心跳、不排队：这些是协议的事，各家不同，留给页面或它用的库。接受自定义 WebSocket 构造器的库可以直接把这个类传进去；按浏览器环境写的库多半还要 `setInterval`（runtime-api.md §7）

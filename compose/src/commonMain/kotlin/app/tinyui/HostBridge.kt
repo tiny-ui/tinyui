@@ -8,7 +8,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -290,28 +293,27 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
                 val c = host.sockets.connect(url, protocols).also { connection = it }
                 socket.open = true
                 socketSignal(id, "open") { put("protocol", c.protocol) }
-                val writer = launch {
-                    try {
+                // one scope for both directions: a frame that cannot go out ends the read too and is the error the page
+                // hears; a read that fails takes the writer with it, so nothing is left waiting on the outbox
+                coroutineScope {
+                    val writer = launch {
                         for (out in socket.outbox) when (out) {
                             is SocketOut.Text -> c.send(out.text)
                             is SocketOut.Close -> c.close(out.code, out.reason)
                         }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        // a frame that could not go out: the connection is broken, and the reader is the one who says so
                     }
+                    while (true) {
+                        val text = c.receive() ?: break
+                        socketSignal(id, "message") { put("data", text) }
+                    }
+                    writer.cancel()
                 }
-                while (true) {
-                    val text = c.receive() ?: break
-                    socketSignal(id, "message") { put("data", text) }
-                }
-                writer.cancel()
                 val close = c.closed()
                 socketClosed(id, close?.code ?: CLOSED_ABNORMALLY, close?.reason.orEmpty())
-            } catch (e: CancellationException) {
-                throw e
             } catch (e: Exception) {
+                // this coroutine cancelled: the page is going, or gave the connection up, and nobody is left to tell.
+                // A cancellation with the coroutine still alive came from the connection (the engine dropped it): a failure
+                if (e is CancellationException) currentCoroutineContext().ensureActive()
                 socketSignal(id, "error") { put("message", e.message ?: e.toString()) }
                 socketClosed(id, CLOSED_ABNORMALLY, "")
             } finally {
@@ -320,11 +322,14 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
         }
     }
 
-    /** J4 `socket.close`: a close frame on an open connection; one that is still opening is dropped, as on the web. */
+    /**
+     * J4 `socket.close`: a close frame on an open connection; one that is still opening is dropped, as on the web.
+     * "Open" is what the page saw (`opened`): its `open` signal may still be queued when it calls `close()`.
+     */
     private fun closeSocket(a: JsonObject) {
         val id = a["id"]?.jsonPrimitive?.intOrNull ?: return
         val socket = sockets[id] ?: return
-        if (socket.open) {
+        if (socket.open && a["opened"]?.jsonPrimitive?.booleanOrNull == true) {
             socket.outbox.trySend(SocketOut.Close(a["code"]?.jsonPrimitive?.intOrNull ?: 1000, a.str("reason").orEmpty()))
         } else {
             socket.job.cancel()

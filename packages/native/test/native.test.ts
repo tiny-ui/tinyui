@@ -343,7 +343,7 @@ describe("WebSocket", () => {
         ws.close(4000, "done");
         ws.close();
         assert.equal(ws.readyState, WebSocket.CLOSING);
-        assert.deepEqual(bridge.sent.filter((s) => s.name === "socket.close" && (s.args as { id: number }).id === id), [{ name: "socket.close", args: { id, code: 4000, reason: "done" } }]);
+        assert.deepEqual(bridge.sent.filter((s) => s.name === "socket.close" && (s.args as { id: number }).id === id), [{ name: "socket.close", args: { id, code: 4000, reason: "done", opened: true } }]);
         // closing: frames still on their way in are not delivered, as nothing can answer them
         let got = 0;
         ws.onmessage = () => { got++; };
@@ -374,6 +374,8 @@ describe("WebSocket", () => {
         ws.onopen = () => { opens++; };
         const { id } = opened();
         ws.close();
+        // the host may have finished the handshake already: it is told that this page never saw it open
+        assert.deepEqual(bridge.sent.at(-1), { name: "socket.close", args: { id, code: 1000, reason: "", opened: false } });
         signal(id, { type: "open", protocol: "" });
         assert.equal(opens, 0);
         assert.equal(ws.readyState, WebSocket.CLOSING);
@@ -383,8 +385,15 @@ describe("WebSocket", () => {
         assert.throws(() => new WebSocket("https://example.test"), SyntaxError);
         const ws = new WebSocket("wss://example.test");
         assert.throws(() => ws.close(1001), RangeError);
+        assert.throws(() => ws.close(3000.5), RangeError);
+        assert.throws(() => ws.close(Number.NaN), RangeError);
+        // a close frame holds 123 bytes of reason, counted in UTF-8
+        assert.throws(() => ws.close(1000, "é".repeat(62)), SyntaxError);
+        assert.equal(ws.readyState, WebSocket.CONNECTING, "a close() that threw changed nothing");
         signal(opened().id, { type: "open", protocol: "" });
         assert.throws(() => ws.send(new Uint8Array(1) as unknown as string), TypeError);
+        ws.close(1000, "a".repeat(123));
+        assert.equal(ws.readyState, WebSocket.CLOSING);
     });
 
     it("each socket has its own topic", () => {

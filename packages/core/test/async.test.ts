@@ -366,6 +366,11 @@ describe("other entries", () => {
         const armed = bridge.calls.at(-1)!.cbId;
         timers.clearTimeout(other);
         assert.deepEqual(bridge.sent.at(-1), { name: "timer.cancel", args: { cbId: armed } });
+        // the host may already have fired it: the run that was armed neither calls back nor arms another
+        const calls = bridge.calls.length;
+        tinyui().resolve(armed, "");
+        assert.equal(runs, 1);
+        assert.equal(bridge.calls.length, calls);
     });
 
     it("listen() stops when its disposer is called", () => {
