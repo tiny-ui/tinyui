@@ -162,11 +162,25 @@ class SocketTest {
     fun aFrameThatCannotGoOutEndsTheConnection() = runTest {
         val host = mounted()
         host.open()
-        val connection = FakeConnection(failSends = true)
+        val connection = FakeConnection(sendFailure = IllegalStateException("broken pipe"))
         connector.next().opened.complete(connection)
         host.await { host.seen == "socket:1 open:" }
         host.dispatch(1, "socket.send", """{"id":1,"data":"hello"}""")
         host.await { host.seen.endsWith("socket:1 error:broken pipe > socket:1 close:1006::false") }
+        host.await { connection.aborted }
+        host.close()
+    }
+
+    /** A send that ends in a cancellation which is not the page's (the engine dropped the session) is a failed send like any other. */
+    @Test
+    fun aSendCancelledUnderALivePageEndsTheConnection() = runTest {
+        val host = mounted()
+        host.open()
+        val connection = FakeConnection(sendFailure = CancellationException("engine gone"))
+        connector.next().opened.complete(connection)
+        host.await { host.seen == "socket:1 open:" }
+        host.dispatch(1, "socket.send", """{"id":1,"data":"hello"}""")
+        host.await { host.seen.endsWith("socket:1 error:engine gone > socket:1 close:1006::false") }
         host.await { connection.aborted }
         host.close()
     }
@@ -281,7 +295,7 @@ private class FakeConnector : SocketConnector {
     }
 }
 
-private class FakeConnection(override val protocol: String = "", private val failSends: Boolean = false) : SocketConnection {
+private class FakeConnection(override val protocol: String = "", private val sendFailure: Exception? = null) : SocketConnection {
     val sent = Channel<String>(Channel.UNLIMITED)
     val incoming = Channel<String>(Channel.UNLIMITED)
     @Volatile var closedWith: SocketClose? = null
@@ -289,7 +303,7 @@ private class FakeConnection(override val protocol: String = "", private val fai
     @Volatile private var closeFrame: SocketClose? = null
 
     override suspend fun send(text: String) {
-        if (failSends) throw IllegalStateException("broken pipe")
+        sendFailure?.let { throw it }
         sent.send(text)
     }
 

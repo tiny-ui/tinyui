@@ -270,6 +270,9 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
         @Volatile var open = false
     }
 
+    /** A send the connection cancelled under a live page. */
+    private class SocketBroken(message: String) : Exception(message)
+
     private sealed interface SocketOut {
         class Text(val text: String) : SocketOut
         class Close(val code: Int, val reason: String) : SocketOut
@@ -297,9 +300,16 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
                 // hears; a read that fails takes the writer with it, so nothing is left waiting on the outbox
                 coroutineScope {
                     val writer = launch {
-                        for (out in socket.outbox) when (out) {
-                            is SocketOut.Text -> c.send(out.text)
-                            is SocketOut.Close -> c.close(out.code, out.reason)
+                        try {
+                            for (out in socket.outbox) when (out) {
+                                is SocketOut.Text -> c.send(out.text)
+                                is SocketOut.Close -> c.close(out.code, out.reason)
+                            }
+                        } catch (e: CancellationException) {
+                            // cancelled with the scope: goes on. Otherwise the connection's own (see below), and a child
+                            // that ends cancelled would not fail the scope: say it as the failure it is
+                            ensureActive()
+                            throw SocketBroken(e.message ?: e.toString())
                         }
                     }
                     while (true) {
