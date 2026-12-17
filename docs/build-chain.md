@@ -1,6 +1,6 @@
 # 构建链：TSX → ESM 模块字节码
 
-- 状态：已完成（2026-09-16，PR #2；2026-09-17 加 §7 错误上报与 source map）；2026-11-12 加 §10 路由类型；2026-11-26 加 §12 图片；2026-11-22 `tinyui.config.json` 加 `app` / `hostVersion` / `updatesUrl`（§2.1），`routes --host` 去掉、改读 `tinyui-host/<hostVersion>.txt`（§10）；2026-09-19 修订模块名规则——加包名前缀、去 `pages/` 段，引入 `tinyui.config.json`（[ADR-006](./adr-006-hot-updates.md) §2.10），随热下发 M1 实施，sample 与 TrendingAI 的现有模块名一并改；2026-09-24 按 ADR-006 §2.11 修订：运行时模块改由库构建、随库发布，`tinyui build` 只编页面；2026-09-25 按 [ADR-007](./adr-007-host-boundary.md) 加包内 i18n 资源（§8）、SVG 图标（§9）与网络通道名的静态识别（§5.1）
+- 状态：已完成（2026-09-16，PR #2；2026-09-17 加 §7 错误上报与 source map）；2026-11-12 加 §10 路由类型；2026-11-26 加 §12 图片；2026-11-22 `tinyui.config.json` 加 `app` / `hostVersion` / `updatesUrl`（§2.1），`routes --host` 去掉、改读 `tinyui-host/<hostVersion>.txt`（§10）；2026-09-19 修订模块名规则——加包名前缀、去 `pages/` 段，引入 `tinyui.config.json`（[ADR-006](./adr-006-hot-updates.md) §2.10），随热下发 M1 实施，sample 与 TrendingAI 的现有模块名一并改；2026-09-24 按 ADR-006 §2.11 修订：运行时模块改由库构建、随库发布，`tinyui build` 只编页面；2026-09-25 按 [ADR-007](./adr-007-host-boundary.md) 加包内 i18n 资源（§8）、SVG 图标（§9）与网络通道名的静态识别（§5.1）；2026-12-17 npm 依赖按 `module`、`main` 解析（§3）
 - 来源：[ADR-005](./adr-005-engine.md) §4 "语言目标 / 模块" 两行的展开；roadmap A 组"构建链打通"
 - 范围：`tinyui-cli` 的 `tinyui build`、`compose/` 的 K0 加载序列、sample 的接线与 CI。自动 thunk 已随 M1 做进 CLI（[jsx-transform.md](./jsx-transform.md)），`qjsc-kmp` 二进制分发已于 2026-09-23 随热下发 M5.2 做完（§5）；字节码行号回映射见 §7
 
@@ -50,6 +50,11 @@ tinyui-native 同上（对它而言 tinyui-core 是 external）
 实现上"一页一次 build()"是对产物形态的描述，不是对 esbuild 调用次数的要求：所有页面作为 `entryPoints` 放进一次 `build()`、`splitting: false`，每个入口的输出仍各自自包含，且共享解析缓存。
 
 目前产物不拆页面间或包间的共享模块：包自包含是多包模型的前提（ADR-006 §2.10），拆出来会多一条独立的分发链，而运行时一分不省（见上）。共用代码（含 npm 依赖）会编进每个引用它的页面。安装包体积成问题时先考虑拆包。
+
+npm 依赖怎么解析：先看包的 `exports`，没有就依次看 `package.json` 的 `module`、`main`（2026-12-17 加，第一个要用老式 npm 包的页面触发；此前这两个字段都不看，入口只写在 `main` 里的包解析不到）。只发 CommonJS 的包由 esbuild 包成 ES 模块合进页面。两点要知道：
+
+- 能打进来不等于能跑。引擎里没有 Node 和浏览器的环境，只有 ES 标准库和运行时给的全局（runtime-api.md §7 的定时器等），依赖用到别的就在运行时出错，要先实测。
+- CommonJS 的包摇不掉没用到的代码，它 `require` 的依赖也按 CommonJS 那份整包进来。实测一个 CommonJS 的库连同它依赖的一个大库，页面字节码约 300 KB；同一份代码按 ES 模块引入是约 90 KB。体积要紧时，让依赖发一份 ES 模块（`module` 字段），或直接引它的源码。
 
 ## 4. 工具选型：esbuild
 
