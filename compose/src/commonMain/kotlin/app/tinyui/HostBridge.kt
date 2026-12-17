@@ -1,11 +1,17 @@
 package app.tinyui
 
 import androidx.compose.material3.SnackbarResult
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -14,6 +20,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
@@ -40,6 +47,8 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
     val storage by lazy { host.storages.of(page.pkg) }
     private val timers = HashMap<Int, Job>()
     private val subscriptions = HashMap<String, AutoCloseable>()
+    /** The page's open `WebSocket`s by the id JS gave them; touched under the runtime lock, like [timers]. */
+    private val sockets = HashMap<Int, PageSocket>()
     private val storeVersions = HashMap<String, Long>()
     /** The system zone the page last got, once it subscribed without a host zone; under the runtime lock like [timers]. */
     private var systemZoneSeen: String? = null
@@ -248,9 +257,106 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
                 subscriptions.getOrPut("session") { follow(source.state) { pageHost.emit("session", sessionJson(it)) } }
             }
             J4.AnalyticsTrack -> track(a)
+            J4.SocketOpen -> openSocket(a)
+            J4.SocketSend -> a["id"]?.jsonPrimitive?.intOrNull?.let { sockets[it] }?.outbox?.trySend(SocketOut.Text(a.str("data") ?: return))
+            J4.SocketClose -> closeSocket(a)
             null -> sink.log("unknown J4 $name")
         }
     }
+
+    private class PageSocket(val outbox: Channel<SocketOut>) {
+        lateinit var job: Job
+        /** Set once the handshake is over: from then on `close()` is a close frame, before it the connection is given up. */
+        @Volatile var open = false
+    }
+
+    /** A send the connection cancelled under a live page. */
+    private class SocketBroken(message: String) : Exception(message)
+
+    private sealed interface SocketOut {
+        class Text(val text: String) : SocketOut
+        class Close(val code: Int, val reason: String) : SocketOut
+    }
+
+    /**
+     * J4 `socket.open` (docs/native-api.md §18): one coroutine per connection, on the page scope so that it ends with the
+     * page. Everything the connection does goes back as K5 on `socket:<id>`, `close` always last and exactly once.
+     */
+    private fun openSocket(a: JsonObject) {
+        val id = a["id"]?.jsonPrimitive?.intOrNull ?: return
+        if (id in sockets) return
+        val url = a.str("url").orEmpty()
+        val protocols = (a["protocols"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
+        val socket = PageSocket(Channel(Channel.UNLIMITED))
+        sockets[id] = socket
+        socket.job = scope.launch {
+            var connection: SocketConnection? = null
+            try {
+                if (!SOCKET_URL.containsMatchIn(url)) throw HostException("E_INVALID", "WebSocket needs a ws:// or wss:// URL")
+                val c = host.sockets.connect(url, protocols).also { connection = it }
+                socket.open = true
+                socketSignal(id, "open") { put("protocol", c.protocol) }
+                // one scope for both directions: a frame that cannot go out ends the read too and is the error the page
+                // hears; a read that fails takes the writer with it, so nothing is left waiting on the outbox
+                coroutineScope {
+                    val writer = launch {
+                        try {
+                            for (out in socket.outbox) when (out) {
+                                is SocketOut.Text -> c.send(out.text)
+                                is SocketOut.Close -> c.close(out.code, out.reason)
+                            }
+                        } catch (e: CancellationException) {
+                            // cancelled with the scope: goes on. Otherwise the connection's own (see below), and a child
+                            // that ends cancelled would not fail the scope: say it as the failure it is
+                            ensureActive()
+                            throw SocketBroken(e.message ?: e.toString())
+                        }
+                    }
+                    while (true) {
+                        val text = c.receive() ?: break
+                        socketSignal(id, "message") { put("data", text) }
+                    }
+                    writer.cancel()
+                }
+                val close = c.closed()
+                socketClosed(id, close?.code ?: CLOSED_ABNORMALLY, close?.reason.orEmpty())
+            } catch (e: Exception) {
+                // this coroutine cancelled: the page is going, or gave the connection up, and nobody is left to tell.
+                // A cancellation with the coroutine still alive came from the connection (the engine dropped it): a failure
+                if (e is CancellationException) currentCoroutineContext().ensureActive()
+                socketSignal(id, "error") { put("message", e.message ?: e.toString()) }
+                socketClosed(id, CLOSED_ABNORMALLY, "")
+            } finally {
+                connection?.abort()
+            }
+        }
+    }
+
+    /**
+     * J4 `socket.close`: a close frame on an open connection; one that is still opening is dropped, as on the web.
+     * "Open" is what the page saw (`opened`): its `open` signal may still be queued when it calls `close()`.
+     */
+    private fun closeSocket(a: JsonObject) {
+        val id = a["id"]?.jsonPrimitive?.intOrNull ?: return
+        val socket = sockets[id] ?: return
+        if (socket.open && a["opened"]?.jsonPrimitive?.booleanOrNull == true) {
+            socket.outbox.trySend(SocketOut.Close(a["code"]?.jsonPrimitive?.intOrNull ?: 1000, a.str("reason").orEmpty()))
+        } else {
+            socket.job.cancel()
+            socketClosed(id, CLOSED_ABNORMALLY, "")
+        }
+    }
+
+    private inline fun socketSignal(id: Int, type: String, fields: JsonObjectBuilder.() -> Unit) =
+        pageHost.emit("socket:$id", buildJsonObject { put("type", type); fields() }.toString())
+
+    /** The last signal of a socket; it is forgotten inside that entry, so no J4 for it can come in between. */
+    private fun socketClosed(id: Int, code: Int, reason: String) = pageHost.entry(
+        "emit",
+        JsValue.Str("socket:$id"),
+        JsValue.Str(buildJsonObject { put("type", "close"); put("code", code); put("reason", reason); put("wasClean", code != CLOSED_ABNORMALLY) }.toString()),
+        before = { sockets.remove(id) },
+    )
 
     /** K5 for every value of [flow], the current one included; stops with the page. */
     private fun <T> follow(flow: StateFlow<T>, push: (T) -> Unit): AutoCloseable {
@@ -311,6 +417,8 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
     fun close() {
         subscriptions.values.forEach { runCatching { it.close() } }
         subscriptions.clear()
+        // their coroutines went with the page scope, each dropping its connection on the way out
+        sockets.clear()
     }
 
     private fun args(json: String): JsonObject = runCatching { Json.parseToJsonElement(json).jsonObject }.getOrDefault(JsonObject(emptyMap()))
@@ -318,5 +426,8 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
 
     private companion object {
         private val URL_SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*:")
+        private val SOCKET_URL = Regex("^wss?://", RegexOption.IGNORE_CASE)
+        /** The close code for a connection that ended without a close frame, or never opened (RFC 6455 §7.4.1). */
+        private const val CLOSED_ABNORMALLY = 1006
     }
 }

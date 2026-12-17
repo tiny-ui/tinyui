@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { bridge } from "./host-stub.ts";
 import { Column, h, Text, thunk } from "tinyui-core";
-import { analytics, cached, clipboard, crypto, device, events, HostError, host, http, i18n, linking, navigation, session, storage, store, ui } from "../src/index.ts";
+import { analytics, cached, clipboard, crypto, device, events, HostError, host, http, i18n, linking, navigation, session, storage, store, ui, WebSocket } from "../src/index.ts";
 
 type Entries = { mount(page: unknown, props: string, host: string): void; unmount(): void; flush(): void; resolve(id: number, json: string): void; emit(topic: string, json: string): void };
 const tinyui = (): Entries => (globalThis as Record<string, unknown>)["__tinyui"] as Entries;
@@ -294,5 +294,121 @@ describe("tinyui-native", () => {
         assert.deepEqual(bridge.sent.at(-1), { name: "navigation.pop", args: { result: null } });
         navigation.pop({ done: true }, { since: "pages/first" });
         assert.deepEqual(bridge.sent.at(-1), { name: "navigation.pop", args: { result: { done: true }, since: "pages/first" } });
+    });
+});
+
+describe("WebSocket", () => {
+    const opened = () => bridge.sent.findLast((s) => s.name === "socket.open")!.args as { id: number; url: string; protocols: string[] };
+    const signal = (id: number, payload: unknown) => tinyui().emit(`socket:${id}`, JSON.stringify(payload));
+
+    it("opens over J4 and walks the web's states: open, message, close", () => {
+        const seen: unknown[] = [];
+        const ws = new WebSocket("wss://example.test/feed", "v1");
+        ws.onopen = (e) => seen.push(e);
+        ws.onmessage = (e) => seen.push(e);
+        ws.onclose = (e) => seen.push(e);
+        const { id } = opened();
+        assert.deepEqual(opened(), { id, url: "wss://example.test/feed", protocols: ["v1"] });
+        assert.equal(ws.readyState, WebSocket.CONNECTING);
+        assert.throws(() => ws.send("early"), /before the connection is open/);
+
+        signal(id, { type: "open", protocol: "v1" });
+        assert.equal(ws.readyState, WebSocket.OPEN);
+        assert.equal(ws.protocol, "v1");
+        ws.send("hello");
+        assert.deepEqual(bridge.sent.at(-1), { name: "socket.send", args: { id, data: "hello" } });
+
+        signal(id, { type: "message", data: "{\"n\":1}" });
+        signal(id, { type: "close", code: 1000, reason: "bye", wasClean: true });
+        assert.equal(ws.readyState, WebSocket.CLOSED);
+        assert.deepEqual(seen, [
+            { type: "open" },
+            { type: "message", data: "{\"n\":1}" },
+            { type: "close", code: 1000, reason: "bye", wasClean: true },
+        ]);
+
+        // closed: nothing more goes out, and a late signal reaches nobody
+        const sent = bridge.sent.length;
+        ws.send("late");
+        ws.close();
+        signal(id, { type: "message", data: "late" });
+        assert.equal(bridge.sent.length, sent);
+        assert.equal(seen.length, 3);
+    });
+
+    it("close() asks the host once and waits for its close signal", () => {
+        const ws = new WebSocket("ws://example.test");
+        const { id } = opened();
+        signal(id, { type: "open", protocol: "" });
+        ws.close(4000, "done");
+        ws.close();
+        assert.equal(ws.readyState, WebSocket.CLOSING);
+        assert.deepEqual(bridge.sent.filter((s) => s.name === "socket.close" && (s.args as { id: number }).id === id), [{ name: "socket.close", args: { id, code: 4000, reason: "done", opened: true } }]);
+        // closing: frames still on their way in are not delivered, as nothing can answer them
+        let got = 0;
+        ws.onmessage = () => { got++; };
+        signal(id, { type: "message", data: "x" });
+        assert.equal(got, 0);
+        let closed: unknown;
+        ws.onclose = (e) => { closed = e; };
+        signal(id, { type: "close", code: 4000, reason: "done", wasClean: true });
+        assert.deepEqual(closed, { type: "close", code: 4000, reason: "done", wasClean: true });
+    });
+
+    it("a connection that never opens reports error, then close 1006", () => {
+        const seen: string[] = [];
+        const ws = new WebSocket("wss://unreachable.test");
+        ws.onopen = () => seen.push("open");
+        ws.onerror = (e) => seen.push(`error:${e.message}`);
+        ws.onclose = (e) => seen.push(`close:${e.code}:${e.wasClean}`);
+        const { id } = opened();
+        signal(id, { type: "error", message: "connection refused" });
+        signal(id, { type: "close", code: 1006, reason: "", wasClean: false });
+        assert.deepEqual(seen, ["error:connection refused", "close:1006:false"]);
+        assert.equal(ws.readyState, WebSocket.CLOSED);
+    });
+
+    it("close() while connecting ignores an open that was already on its way", () => {
+        const ws = new WebSocket("wss://example.test");
+        let opens = 0;
+        ws.onopen = () => { opens++; };
+        const { id } = opened();
+        ws.close();
+        // the host may have finished the handshake already: it is told that this page never saw it open
+        assert.deepEqual(bridge.sent.at(-1), { name: "socket.close", args: { id, code: 1000, reason: "", opened: false } });
+        signal(id, { type: "open", protocol: "" });
+        assert.equal(opens, 0);
+        assert.equal(ws.readyState, WebSocket.CLOSING);
+    });
+
+    it("rejects what the web rejects: a non-ws URL, a reserved close code, a non-text frame", () => {
+        assert.throws(() => new WebSocket("https://example.test"), SyntaxError);
+        const ws = new WebSocket("wss://example.test");
+        assert.throws(() => ws.close(1001), RangeError);
+        assert.throws(() => ws.close(3000.5), RangeError);
+        assert.throws(() => ws.close(Number.NaN), RangeError);
+        // a close frame holds 123 bytes of reason, counted in UTF-8
+        assert.throws(() => ws.close(1000, "é".repeat(62)), SyntaxError);
+        assert.equal(ws.readyState, WebSocket.CONNECTING, "a close() that threw changed nothing");
+        signal(opened().id, { type: "open", protocol: "" });
+        assert.throws(() => ws.send(new Uint8Array(1) as unknown as string), TypeError);
+        ws.close(1000, "a".repeat(123));
+        assert.equal(ws.readyState, WebSocket.CLOSING);
+    });
+
+    it("each socket has its own topic", () => {
+        const a = new WebSocket("wss://example.test/a");
+        const idA = opened().id;
+        const b = new WebSocket("wss://example.test/b");
+        const idB = opened().id;
+        assert.notEqual(idA, idB);
+        const got: string[] = [];
+        a.onmessage = (e) => got.push(`a:${e.data}`);
+        b.onmessage = (e) => got.push(`b:${e.data}`);
+        signal(idA, { type: "open", protocol: "" });
+        signal(idB, { type: "open", protocol: "" });
+        signal(idB, { type: "message", data: "2" });
+        signal(idA, { type: "message", data: "1" });
+        assert.deepEqual(got, ["b:2", "a:1"]);
     });
 });

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { access, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { after, before, describe, it } from "node:test";
 import { build, buildRuntime, type BuildResult } from "../src/build.ts";
 import { findQjsc } from "../src/qjsc.ts";
@@ -151,6 +152,49 @@ describe("tinyui build", () => {
             await assert.rejects(build({ root: bare, jsOnly: true }), /no pages found under .*\.\.pages/, "a dot-dot prefix is still inside the root");
         } finally {
             await rm(bare, { recursive: true, force: true });
+        }
+    });
+
+    it("bundles npm packages that only name their entry in main or module, CommonJS included", async () => {
+        const project = await mkdtemp(join(tmpdir(), "tinyui-npm-"));
+        const pkg = async (name: string, files: Record<string, string>) => {
+            await mkdir(join(project, "node_modules", name), { recursive: true });
+            for (const [file, text] of Object.entries(files)) await writeFile(join(project, "node_modules", name, file), text);
+        };
+        try {
+            await copyFile(join(root, "tinyui.config.json"), join(project, "tinyui.config.json"));
+            await mkdir(join(project, "src", "pages"), { recursive: true });
+            // outside the workspace the build still has to find the runtime it records the version of
+            await mkdir(join(project, "node_modules"), { recursive: true });
+            await symlink(join(import.meta.dirname, "..", "..", "core"), join(project, "node_modules", "tinyui-core"), "dir");
+            // no `exports`, no `module`: what a package compiled to CommonJS years ago looks like
+            await pkg("legacy-greet", {
+                "package.json": JSON.stringify({ name: "legacy-greet", version: "1.0.0", main: "lib/index.js" }),
+            });
+            await mkdir(join(project, "node_modules", "legacy-greet", "lib"), { recursive: true });
+            await writeFile(join(project, "node_modules", "legacy-greet", "lib", "index.js"), 'exports.greet = function (name) { return "hello " + name; };');
+            // both fields: the ES build wins
+            await pkg("dual-kind", {
+                "package.json": JSON.stringify({ name: "dual-kind", version: "1.0.0", main: "cjs.js", module: "esm.js" }),
+                "cjs.js": 'exports.kind = "commonjs";',
+                "esm.js": 'export const kind = "module";',
+            });
+            await writeFile(
+                join(project, "src", "pages", "home.ts"),
+                'import { greet } from "legacy-greet";\nimport { kind } from "dual-kind";\nexport default () => greet("page") + " / " + kind;\n',
+            );
+            const built = await mkdtemp(join(tmpdir(), "tinyui-npm-out-"));
+            try {
+                await build({ root: project, out: built, jsOnly: true });
+                const js = await readFile(join(built, "pages", "home.js"), "utf8");
+                assert.doesNotMatch(js, /from "legacy-greet"|from "dual-kind"|require\("legacy-greet"\)/, "nothing is left to resolve at run time");
+                const page = (await import(pathToFileURL(join(built, "pages", "home.js")).href)) as { default: () => string };
+                assert.equal(page.default(), "hello page / module");
+            } finally {
+                await rm(built, { recursive: true, force: true });
+            }
+        } finally {
+            await rm(project, { recursive: true, force: true });
         }
     });
 

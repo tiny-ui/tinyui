@@ -9,6 +9,7 @@ import android.os.Build
 import androidx.compose.ui.platform.ClipEntry
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.websocket.WebSockets
 import java.util.Locale
 import java.util.TimeZone
 import okio.FileSystem
@@ -44,4 +45,5 @@ internal actual fun plainTextClipEntry(text: String): ClipEntry = ClipEntry(Clip
 
 internal actual val platformFileSystem: FileSystem = FileSystem.SYSTEM
 
-internal actual val defaultHttpClient: HttpClient by lazy { HttpClient(OkHttp) }
+// WebSockets: a page's `WebSocket` goes through this client too (docs/native-api.md §18)
+internal actual val defaultHttpClient: HttpClient by lazy { HttpClient(OkHttp) { install(WebSockets) } }

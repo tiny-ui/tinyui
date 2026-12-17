@@ -448,6 +448,9 @@ function common(root: string) {
         bundle: true,
         format: "esm" as const,
         platform: "neutral" as const,
+        // "neutral" reads no package.json entry field by itself, so a package without `exports` would not resolve.
+        // `module` before `main`: the ES build when a package has both; a CommonJS-only package is wrapped by esbuild
+        mainFields: ["module", "main"],
         target: "esnext",
         sourcemap: true as const,
         logLevel: "silent" as const,
