@@ -79,7 +79,7 @@ describe("contracts", () => {
 
     it("is written to the config's contracts file, again when a prop changed, and the build carries it in the manifest", async () => {
         const schema = join(root, "src/generated/routes.json");
-        const generate = async () => (await writeStale(await generatedFiles(root))).map((f) => f.slice(root.length + 1));
+        const generate = async () => (await writeStale(await generatedFiles(root))).map((f) => f.file.slice(root.length + 1));
         assert.deepEqual(await generate(), ["src/generated/routes.ts", "src/generated/routes.json"]);
         const written = JSON.parse(await readFile(schema, "utf8"));
         assert.deepEqual(Object.keys(written), ["shop/home", "shop/verify"]);

@@ -208,11 +208,11 @@ rolldown 是真正的备选（Rollup 同形 API、oxc 转译）。CLI 只包一�
 
 定于 2026-12-19（取代 `tinyui i18n`、`tinyui routes` 两条命令）。改了页面之后只跑这一条，不用记先生成什么再查什么；编码 Agent 写页面时也只需要知道它（评测见 `evals/`）。
 
-1. 把生成物写到最新：`src/generated/i18n.ts`（有文案时，§8）、`src/generated/routes.ts`（§10）、`contracts` 指向的契约文件（配置了时，§10）。位置固定，命令不带参数，`tinyui dev` 也按同样的内容维护这几个文件。生成失败（例如 `hostVersion` 对应的快照不在）就报这一条，后面两步不跑
+1. 把生成物写到最新：`src/generated/i18n.ts`（有文案时，§8；文案删光了就删掉它，否则已经不存在的 key 仍能通过类型检查）、`src/generated/routes.ts`（§10）、`contracts` 指向的契约文件（配置了时，§10）。位置固定，命令不带参数，`tinyui dev` 也按同样的内容维护这几个文件。生成失败（例如 `hostVersion` 对应的快照不在）就报这一条，后面两步不跑
 2. 两件事同时跑，都跑完再报：
     - 构建：同 `tinyui build --js-only`，输出到临时目录、跑完删掉，不碰 `dist/`。JSX 规则（[jsx-transform.md](./jsx-transform.md) §3）、文案、图标、页面声明的校验都在这一步
     - 类型：工程自己的 TypeScript 跑 `tsc --noEmit -p tsconfig.json`，与编辑器看到的一致；工程没装 `typescript` 时报错
-3. 写了哪些生成物逐行打 `wrote <文件>`；每个失败的步骤打 `<步骤> failed:` 加原始输出；全部通过打 `ok`。退出码 0 表示通过
+3. 写了哪些生成物逐行打 `wrote <文件>`，删了的打 `removed <文件>`；每个失败的步骤打 `<步骤> failed:` 加原始输出；全部通过打 `ok`。退出码 0 表示通过
 
 CI 里写 `tinyui check && git diff --exit-code`：生成物改了而没提交，diff 非空即失败，取代原来的 `--check`。`check` 不提供只读模式：本地总是要写，CI 看 diff 就够，同一件事只留一种写法。
 

@@ -10,7 +10,7 @@ import type { Schema } from "../src/contracts.ts";
 import { routesTypes, schemaType } from "../src/routes.ts";
 
 /** What `tinyui check` and `tinyui dev` do first: the generated files it had to write, relative to [root]. */
-const generate = async (root: string) => (await writeStale(await generatedFiles(root))).map((f) => f.slice(root.length + 1));
+const generate = async (root: string) => (await writeStale(await generatedFiles(root))).map((f) => f.file.slice(root.length + 1));
 
 describe("routes types", () => {
     let root: string;

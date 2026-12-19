@@ -211,6 +211,7 @@ const COMMANDS: Record<string, { options: Options; run: (v: Values, positionals:
         run: async (v) => {
             const result = await check({ root: (v["root"] as string | undefined) ?? process.cwd() });
             for (const file of result.written) process.stdout.write(`wrote ${file}\n`);
+            for (const file of result.removed) process.stdout.write(`removed ${file}\n`);
             for (const problem of result.problems) process.stderr.write(`${problem.step} failed:\n${problem.message}\n`);
             if (result.problems.length === 0) process.stdout.write("ok\n");
             return result.problems.length === 0 ? 0 : 1;

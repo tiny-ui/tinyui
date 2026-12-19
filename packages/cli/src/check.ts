@@ -21,6 +21,8 @@ export interface CheckProblem {
 export interface CheckResult {
     /** Generated files that were out of date and are now written, relative to the root. */
     written: string[];
+    /** Generated files that no longer have a source (the strings are gone) and are now removed, relative to the root. */
+    removed: string[];
     /** Empty when the project passes. */
     problems: CheckProblem[];
 }
@@ -33,14 +35,16 @@ export interface CheckResult {
 export async function check(options: CheckOptions): Promise<CheckResult> {
     const root = resolve(options.root);
     const shown = (file: string) => relative(root, file).split(sep).join("/");
-    let written: string[];
+    let changed;
     try {
-        written = (await writeStale(await generatedFiles(root))).map(shown);
+        changed = await writeStale(await generatedFiles(root));
     } catch (e) {
-        return { written: [], problems: [{ step: "generate", message: messageOf(e) }] };
+        return { written: [], removed: [], problems: [{ step: "generate", message: messageOf(e) }] };
     }
+    const written = changed.filter((f) => f.content !== null).map((f) => shown(f.file));
+    const removed = changed.filter((f) => f.content === null).map((f) => shown(f.file));
     const [built, typed] = await Promise.all([buildProblem(root), typecheckProblem(root)]);
-    return { written, problems: [built, typed].filter((p) => p !== null) };
+    return { written, removed, problems: [built, typed].filter((p) => p !== null) };
 }
 
 async function buildProblem(root: string): Promise<CheckProblem | null> {

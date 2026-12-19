@@ -94,7 +94,7 @@ export async function dev(options: DevOptions): Promise<DevServer> {
         const staging = join(dist, `incoming-${++attempts}`);
         try {
             // the files `tinyui check` writes, so the editor's types follow the pages while the server runs
-            for (const file of await writeStale(await generatedFiles(root))) emit({ kind: "generated", file });
+            for (const file of await writeStale(await generatedFiles(root))) emit({ kind: "generated", file: file.file });
             const result = await build({ root, out: staging, version: "dev", ...(options.qjsc !== undefined && { qjsc: options.qjsc }) });
             const manifest = JSON.parse(await readFile(result.manifest, "utf8")) as Manifest;
             const id = buildId(manifest, await Promise.all(manifest.pages.map((page) => readFile(join(staging, `${manifest.files[page]}.js.map`)))));

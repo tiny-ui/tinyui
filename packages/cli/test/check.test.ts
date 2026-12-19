@@ -29,10 +29,27 @@ describe("tinyui check", () => {
     after(() => rm(root, { recursive: true, force: true }));
 
     it("writes the generated files, then passes; a second run writes nothing", async () => {
-        assert.deepEqual(await check({ root }), { written: ["src/generated/i18n.ts", "src/generated/routes.ts"], problems: [] });
+        assert.deepEqual(await check({ root }), { written: ["src/generated/i18n.ts", "src/generated/routes.ts"], removed: [], problems: [] });
         assert.match(await readFile(join(root, "src/generated/i18n.ts"), "utf8"), /"home\.title": never;/);
         assert.match(await readFile(join(root, "src/generated/routes.ts"), "utf8"), /"shop\/home": PageProps/);
-        assert.deepEqual(await check({ root }), { written: [], problems: [] });
+        assert.deepEqual(await check({ root }), { written: [], removed: [], problems: [] });
+    });
+
+    it("removes the i18n types once the strings are gone, so keys that are gone stop type-checking", async () => {
+        const config = JSON.parse(await readFile(join(root, "tinyui.config.json"), "utf8")) as Record<string, unknown>;
+        const { defaultLocale: _, ...withoutStrings } = config;
+        await writeFile(join(root, "tinyui.config.json"), JSON.stringify(withoutStrings));
+        await rm(join(root, "i18n"), { recursive: true });
+        try {
+            assert.deepEqual(await check({ root }), { written: [], removed: ["src/generated/i18n.ts"], problems: [] });
+            await assert.rejects(readFile(join(root, "src/generated/i18n.ts")), { code: "ENOENT" });
+            assert.deepEqual(await check({ root }), { written: [], removed: [], problems: [] });
+        } finally {
+            await writeFile(join(root, "tinyui.config.json"), JSON.stringify(config));
+            await mkdir(join(root, "i18n"));
+            await writeFile(join(root, "i18n/en.json"), JSON.stringify({ "home.title": "Home" }));
+            await check({ root });
+        }
     });
 
     it("reports what the build rejects and what tsc rejects in one run", async () => {
