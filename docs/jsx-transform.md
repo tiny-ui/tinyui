@@ -67,6 +67,8 @@ h(Text, { text: thunk(() => ("Count: " + count())), color: thunk(() => (theme.pr
 
 后四条 2026-12-19 加：此前它们在挂载时才报 `must return exactly one node`，类型检查和构建都放行，是评测里 Agent 失败的主要来源（`evals/`）。判定只看语法：返回值的根（穿过括号、`as`、`satisfies`、`!`、`await`、`?:`、`||` / `??` 和逗号表达式）是 JSX，就要求它是一个节点，同一个函数里确定不是节点的返回值一并报；`Show` 等认的是从 `tinyui-core` 引入的名字（含改名与 `import * as`），同名的本地组件不受影响。任何返回 JSX 的函数都按这条判：JSX 只能写在属性、children 和这些返回值里，返回值不会落到别处。返回变量、调用结果的写法跟不到，仍由运行时报；同名的局部变量遮蔽了引入的 `Show` 时会误判，要做作用域分析才分得清，真实代码里没有遇到过，先不做。
 
+报错末尾带 `(see node_modules/tinyui-core/docs/guide.md#<章节>)`（2026-12-19 加）：指向随包的页面指南里讲这条规则的那一节，正例在那里。路径是页面工程里一定有的、与报错的构建同一版本；Agent 读 `node_modules` 比打开网站上的链接可靠（Next.js 评测的观察）。章节名在 `transform.ts` 的 `GUIDE_SECTIONS`，由测试核对它们都是指南里的标题。
+
 例外：
 
 - children 里恰好一个箭头 / 函数表达式（`For` / `Show` / `Keyed` / `BottomSheet` 的渲染函数）合法，原样传为 `children`

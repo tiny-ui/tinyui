@@ -183,7 +183,7 @@ pnpm add -D tinyui-cli typescript
 }
 ```
 
-`tinyui check` 把文案、路由的类型和契约写进 `src/generated/`，再做构建期检查和 `tsc --noEmit`（[build-chain.md](./build-chain.md) §13）。`src/generated/` 提交进仓。写页面见 [runtime-api.md](./runtime-api.md)、[components.md](./components.md)、[native-api.md](./native-api.md)。
+`tinyui check` 把文案、路由的类型和契约写进 `src/generated/`，再做构建期检查和 `tsc --noEmit`（[build-chain.md](./build-chain.md) §13）。`src/generated/` 提交进仓。写页面先读随 `tinyui-core` 发布的页面指南 `node_modules/tinyui-core/docs/guide.md`（英文，人和编码 Agent 共用），细节见 [runtime-api.md](./runtime-api.md)、[components.md](./components.md)、[native-api.md](./native-api.md)。
 
 ### 3.2 CI：检查与发布
 
