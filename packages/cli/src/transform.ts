@@ -152,7 +152,8 @@ function returned(fn: AnyNode): { jsx: AnyNode[]; others: { node: AnyNode; what:
                 return collect(expr["alternate"] as AnyNode);
             case "LogicalExpression":
                 if (expr["operator"] === "&&") others.push({ node: expr, what: "`… && …` gives back the falsy left side when it is false" });
-                else collect(expr["left"] as AnyNode);
+                // a literal on the left of || / ?? decides the branch rather than being returned: only follow it otherwise
+                else if (!isLiteral(expr["left"] as AnyNode)) collect(expr["left"] as AnyNode);
                 return collect(expr["right"] as AnyNode);
             case "SequenceExpression":
                 return collect((expr["expressions"] as AnyNode[]).at(-1)!);
@@ -191,6 +192,11 @@ function returned(fn: AnyNode): { jsx: AnyNode[]; others: { node: AnyNode; what:
     };
     for (const statement of body["body"] as AnyNode[]) statements(statement);
     return { jsx, others };
+}
+
+function isLiteral(expr: AnyNode): boolean {
+    if (expr.type === "ParenthesizedExpression") return isLiteral(expr["expression"] as AnyNode);
+    return expr.type === "Literal" || expr.type === "TemplateLiteral" || (expr.type === "Identifier" && expr["name"] === "undefined");
 }
 
 /** A literal as the source writes it, shortened. */

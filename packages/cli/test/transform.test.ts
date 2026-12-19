@@ -95,7 +95,7 @@ describe("what a function returns", () => {
         rejects(`export default function P() { if (!a()) return; return <Text />; }`, /a bare `return` gives back undefined/);
         rejects(`export default () => [<Text />, <Text />];`, /it returns an array/);
         rejects(`export default async function P() { return await (<Text />); }`, /an async function cannot return JSX/);
-        assert.doesNotThrow(source(`export default () => props.icon ?? <Text />;\nconst label = () => (a() ? "x" : null);\nexport const Row = () => (a() ? <Text /> : fallback());`), "a value it cannot judge, and a function that returns no JSX");
+        assert.doesNotThrow(source(`export default () => props.icon ?? <Text />;\nexport const A = () => null ?? <Text />;\nexport const B = () => (undefined || <Text />);\nconst label = () => (a() ? "x" : null);\nexport const Row = () => (a() ? <Text /> : fallback());`), "a value it cannot judge, and a function that returns no JSX");
     });
     it("rejects importing thunk: the build inserts it", () => {
         assert.throws(() => transformJsx("p.tsx", `import { Column, thunk } from "tinyui-core";\nexport default () => <Column />;`), (e: unknown) => e instanceof TransformError && /^p\.tsx:1:18: thunk is inserted by the build/.test(e.message));
