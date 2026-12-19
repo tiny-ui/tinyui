@@ -31,7 +31,8 @@ export function withAgentRules(current: string | null, rules: string): string {
     if (current === null || current.trim() === "") return `${block}\n`;
     const begins = current.split(BEGIN).length - 1;
     const ends = current.split(END).length - 1;
-    if (begins === 0 && ends === 0) return `${current.trimEnd()}\n\n${block}\n`;
+    // appended after the project's text byte for byte: a blank line between, whatever the file ends with
+    if (begins === 0 && ends === 0) return `${current}${current.endsWith("\n") ? "\n" : "\n\n"}${block}\n`;
     const start = current.indexOf(BEGIN);
     const end = current.indexOf(END);
     if (begins !== 1 || ends !== 1 || end < start) {

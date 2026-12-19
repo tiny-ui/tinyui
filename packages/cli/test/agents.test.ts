@@ -21,6 +21,8 @@ describe("the AGENTS.md block", () => {
         const text = withAgentRules(own, RULES);
         assert.ok(text.startsWith(`${own}\n${BEGIN}\n`));
         assert.equal(withAgentRules(text, RULES), text, "written again: the same file");
+        // a hard line break (two trailing spaces), trailing blank lines: none of it is the writer's to tidy
+        for (const ending of ["Last line  ", "Last line\n\n\n"]) assert.ok(withAgentRules(`# Notes\n${ending}`, RULES).startsWith(`# Notes\n${ending}\n`), JSON.stringify(ending));
     });
 
     it("replaces only what is between its markers", () => {
