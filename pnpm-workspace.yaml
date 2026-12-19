@@ -3,6 +3,7 @@ packages:
   - sample/js
   - sample/js-extra
   - schema
+  - evals
 
 onlyBuiltDependencies:
   - esbuild

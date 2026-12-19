@@ -1,0 +1,19 @@
+{
+  "name": "shop-pages",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.20.0",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tinyui build"
+  },
+  "dependencies": {
+    "tinyui-core": "*",
+    "tinyui-native": "*"
+  },
+  "devDependencies": {
+    "@material-symbols/svg-400": "0.47.5",
+    "tinyui-cli": "*",
+    "typescript": "7.0.2"
+  }
+}
