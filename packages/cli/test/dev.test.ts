@@ -94,7 +94,7 @@ describe("tinyui dev", { skip: qjsc ? false : "no qjsc-kmp on this machine" }, (
         assert.notEqual(manifest.hashes["pages/nested/detail.jsb"], before.hashes["pages/nested/detail.jsb"], "the page that changed");
         assert.equal(manifest.hashes["pages/home.jsb"], before.hashes["pages/home.jsb"], "a page that did not change is byte for byte the same");
         assert.equal((await get(`/builds/${first}/manifest.json`)).status, 200);
-        assert.deepEqual(events.map((e) => e.kind), ["generated", "built", "built"], "the first build writes src/generated/routes.ts");
+        assert.deepEqual(events.map((e) => e.kind), ["generated", "generated", "built", "built"], "the first build writes src/generated/routes.ts and AGENTS.md");
     });
 
     it("names a build by its content: a change that does not reach it, or one undone, is no new build", async () => {

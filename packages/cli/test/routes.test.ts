@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { discoverPages } from "../src/build.ts";
@@ -15,7 +14,7 @@ const generate = async (root: string) => (await writeStale(await generatedFiles(
 describe("routes types", () => {
     let root: string;
     before(async () => {
-        root = await mkdtemp(join(tmpdir(), "tinyui-routes-"));
+        root = await mkdtemp(join(import.meta.dirname, ".routes-"));
         await writeFile(join(root, "tinyui.config.json"), JSON.stringify({ name: "shop", publicKey: generateKeyPair().publicKey }));
         await mkdir(join(root, "src/pages/checkout"), { recursive: true });
         await writeFile(join(root, "src/pages/home.tsx"), "export default function Home() { return 0; }");
@@ -62,7 +61,7 @@ describe("routes types", () => {
     });
 
     it("types native routes from the snapshot of the config's hostVersion, and regenerates when the host changed", async () => {
-        const project = await mkdtemp(join(tmpdir(), "tinyui-routes-host-"));
+        const project = await mkdtemp(join(import.meta.dirname, ".routes-host-"));
         try {
             const key = generateKeyPair().publicKey;
             await mkdir(join(project, "src/pages"), { recursive: true });
@@ -76,7 +75,7 @@ describe("routes types", () => {
 
             await mkdir(join(project, "tinyui-host"), { recursive: true });
             await writeFile(join(project, "tinyui-host/3.txt"), body("3", `  settings  {"type":"object","properties":{},"required":[]}\n`));
-            assert.deepEqual(await generate(project), routes);
+            assert.deepEqual(await generate(project), [...routes, "AGENTS.md"]);
             assert.match(await readFile(out, "utf8"), /"settings": \{\};/);
             assert.deepEqual(await generate(project), [], "up to date: nothing written");
             await writeFile(join(project, "tinyui-host/3.txt"), body("3", `  settings  {"type":"object","properties":{"tab":{"type":"string"}},"required":[]}\n`));
@@ -97,7 +96,7 @@ describe("routes types", () => {
     it("writes src/generated/routes.ts, again once a page hands back a result or a page was added", async () => {
         const out = join(root, "src/generated/routes.ts");
         const routes = ["src/generated/routes.ts"];
-        assert.deepEqual(await generate(root), routes, "no strings: no i18n.ts");
+        assert.deepEqual(await generate(root), [...routes, "AGENTS.md"], "no strings: no i18n.ts");
         assert.match(await readFile(out, "utf8"), /"shop\/home"/);
         assert.deepEqual(await generate(root), []);
         assert.doesNotMatch(await readFile(out, "utf8"), /\.Result;/);

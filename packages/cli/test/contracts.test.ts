@@ -80,7 +80,7 @@ describe("contracts", () => {
     it("is written to the config's contracts file, again when a prop changed, and the build carries it in the manifest", async () => {
         const schema = join(root, "src/generated/routes.json");
         const generate = async () => (await writeStale(await generatedFiles(root))).map((f) => f.file.slice(root.length + 1));
-        assert.deepEqual(await generate(), ["src/generated/routes.ts", "src/generated/routes.json"]);
+        assert.deepEqual(await generate(), ["src/generated/routes.ts", "src/generated/routes.json", "AGENTS.md"]);
         const written = JSON.parse(await readFile(schema, "utf8"));
         assert.deepEqual(Object.keys(written), ["shop/home", "shop/verify"]);
         assert.deepEqual(written["shop/verify"].result.anyOf.map((s: { properties: { status: unknown } }) => s.properties.status), [{ const: "expired" }, { const: "passed" }], "the Result export was found without being told");
