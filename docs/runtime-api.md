@@ -137,7 +137,7 @@ children 展平（数组、`Fragment`、`null` / `false` 忽略）后按顺序�
 
 - 只跑一次，函数体就是挂载逻辑；没有 `useEffect`，需要副作用用 `effect`
 - 读 `props.title` 拿到的是实时值（getter），在 effect 里读会订阅；组件不该把它解构成常量再用
-- 必须同步返回一个 `Node`。返回 Promise（`async` 组件）、数组、`null` 抛 E2；多根用 `Fragment` 时只能作为 children，不能作为组件 / 行 / 分支的根
+- 必须同步返回一个 `Node`。返回 Promise（`async` 组件）、数组、`null` 抛 E2；多根用 `Fragment` 时只能作为 children，不能作为组件 / 行 / 分支的根。返回的 JSX 写得出来的那几种（`async`、根是 `<Show>` / `<For>` / `<Keyed>` / `<>`）在构建期就报（[jsx-transform.md](./jsx-transform.md) §3）
 - 不开作用域：组件本身在运行时不留任何东西
 - 收到的 children 可以原样转交给内置节点：`<Column>{props.children}</Column>`，类型写 `children: Children`。这些节点在组件函数运行之前已经建好，转交只决定它们放在哪，不会再建一遍；所以同一份 children 只能放一处，要按条件显示就在外面包 `Show`
 

@@ -60,8 +60,11 @@ h(Text, { text: thunk(() => ("Count: " + count())), color: thunk(() => (theme.pr
 | `{...props}` 展开属性 | 展开会立刻求值 getter，丢失响应式 | 显式列出属性 |
 | children 里的表达式：`{cond && <A/>}`、`{cond ? <A/> : <B/>}`、`{list.map(...)}`、`{value}` | children 创建后不可变（runtime-api.md §3.1） | `<Show>` / `<For>`；文本走 `text` prop |
 | 非空白的 JSXText：`<Text>hi</Text>` | 同上 | `<Text text="hi" />` |
+| 函数返回的 JSX 的根是 `<Show>` / `<For>` / `<Keyed>` / `<>…</>`（含 `?:`、`&&` 的各个分支） | 页面、组件和 `Show` / `For` / `Keyed` / `BottomSheet` 的渲染函数都要返回恰好一个节点，这几样放进的是父节点的 children，自己不是节点（runtime-api.md §3.1） | 外面包一层容器，如 `<Column>` |
+| `async` 函数返回 JSX | 组件同步构建，`async` 组件返回的是 Promise | `resource()` 取数据，`<Show>` 显示 |
+| `import { thunk } from "tinyui-core"` | `thunk` 由本 pass 插入，手写的会再被包一层 | 直接写表达式，`text={count()}` |
 
-`async` 组件不在编译期拦：运行时在组件返回 Promise 时抛错（runtime-api.md §3.1），改用 `resource`。
+后三条 2026-12-19 加：此前它们在挂载时才报 `must return exactly one node`，类型检查和构建都放行，是评测里 Agent 失败的主要来源（`evals/`）。判定只看语法：返回值的根（穿过括号、`as`、`satisfies`、`!`、`?:`、`&&` / `||` / `??` 和逗号表达式）是 JSX，就要求它是一个节点；`Show` 等认的是从 `tinyui-core` 引入的名字（含改名与 `import * as`），同名的本地组件不受影响。任何返回 JSX 的函数都按这条判：JSX 只能写在属性、children 和这些返回值里，返回值不会落到别处。返回变量、调用结果的写法跟不到，仍由运行时报。
 
 例外：
 

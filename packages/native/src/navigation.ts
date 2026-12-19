@@ -14,18 +14,18 @@ export type Json = string | number | boolean | null | Json[] | { [key: string]: 
 export type Params = Record<string, Json>;
 
 /**
- * Augmented by `tinyui routes --ts … --host <snapshot>`: each native route of the host the package is written for
+ * Augmented by `src/generated/routes.ts` (`tinyui check`) from the snapshot of the config's hostVersion: each native route of the host the package is written for
  * and the params it takes (docs/native-api.md §3).
  */
 export interface HostRoutes {}
 
-/** Augmented by `tinyui routes --ts`: each page of this package and the props it takes (docs/build-chain.md §10). */
+/** Augmented by `src/generated/routes.ts`, which `tinyui check` writes: each page of this package and the props it takes (docs/build-chain.md §10). */
 export interface Routes {}
 
-/** Augmented by `tinyui routes --ts`: each page of this package that exports a type named `Result`, and that type. */
+/** Augmented by `src/generated/routes.ts`, which `tinyui check` writes: each page of this package that exports a type named `Result`, and that type. */
 export interface RouteResults {}
 
-/** Augmented by `tinyui routes --ts`: `{ name: "<package>" }`. */
+/** Augmented by `src/generated/routes.ts`, which `tinyui check` writes: `{ name: "<package>" }`. */
 export interface RoutePackage {}
 
 /** The props of a page module, `{}` for a page that takes none; what the generated `Routes` is written with. */
@@ -36,7 +36,7 @@ type OwnName = RoutePackage extends { name: infer N extends string } ? `${N}/${s
 /** A page name outside this package that is not a native route either: another package's page. */
 type Foreign<P extends string> = P extends OwnName | keyof HostRoutes ? never : P;
 type HostArgs<K extends keyof HostRoutes> = {} extends HostRoutes[K] ? [params?: HostRoutes[K]] : [params: HostRoutes[K]];
-/** What `page` closes with: its `Result`, nothing but `null` for a page that declares none, anything before `tinyui routes` ran. */
+/** What `page` closes with: its `Result`, nothing but `null` for a page that declares none, anything before `tinyui check` ran. */
 type ResultOf<K> = [keyof Routes] extends [never] ? unknown : K extends keyof RouteResults ? RouteResults[K] : never;
 type RouteArgs<K extends keyof Routes> = {} extends Routes[K] ? [params?: Routes[K]] : [params: Routes[K]];
 

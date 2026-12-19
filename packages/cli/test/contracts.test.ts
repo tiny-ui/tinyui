@@ -2,18 +2,13 @@ import assert from "node:assert/strict";
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { execFile } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { build, discoverPages } from "../src/build.ts";
 import { ContractError, pageContracts, type PageContract } from "../src/contracts.ts";
+import { generatedFiles, writeStale } from "../src/generated.ts";
 import { generateKeyPair } from "../src/keys.ts";
 
-const bin = fileURLToPath(new URL("../src/bin.ts", import.meta.url));
-const tinyui = (...args: string[]) => promisify(execFile)(process.execPath, [bin, ...args]);
-
 // inside the repo, not the system temp directory: the project's own `typescript` is found from its root
-describe("tinyui routes --schema", () => {
+describe("contracts", () => {
     let root: string;
     const page = (name: string, source: string) => writeFile(join(root, "src/pages", `${name}.ts`), source);
     const contracts = async (results: string[] = []) => pageContracts(root, await discoverPages("shop", join(root, "src/pages")), new Set(results));
@@ -82,27 +77,28 @@ describe("tinyui routes --schema", () => {
         await rm(join(root, "src/pages/bad.ts"));
     });
 
-    it("the command writes the file, --check notices a changed prop, and the build carries it in the manifest", async () => {
-        const ts = join(root, "src/generated/routes.ts");
+    it("is written to the config's contracts file, again when a prop changed, and the build carries it in the manifest", async () => {
         const schema = join(root, "src/generated/routes.json");
-        await tinyui("routes", "--root", root, "--ts", ts, "--schema", schema);
+        const generate = async () => (await writeStale(await generatedFiles(root))).map((f) => f.slice(root.length + 1));
+        assert.deepEqual(await generate(), ["src/generated/routes.ts", "src/generated/routes.json"]);
         const written = JSON.parse(await readFile(schema, "utf8"));
         assert.deepEqual(Object.keys(written), ["shop/home", "shop/verify"]);
         assert.deepEqual(written["shop/verify"].result.anyOf.map((s: { properties: { status: unknown } }) => s.properties.status), [{ const: "expired" }, { const: "passed" }], "the Result export was found without being told");
-        await tinyui("routes", "--root", root, "--ts", ts, "--schema", schema, "--check");
+        assert.deepEqual(await generate(), []);
 
         const out = join(root, "dist");
         const manifest = JSON.parse(await readFile((await build({ root, out, jsOnly: true })).manifest, "utf8"));
         assert.deepEqual(manifest.contracts, written);
 
         await page("home", `export default function Home(props: { tab?: string }) { return 0; }`);
-        await assert.rejects(tinyui("routes", "--root", root, "--ts", ts, "--schema", schema, "--check"), /routes\.json is out of date/);
-        assert.deepEqual(JSON.parse(await readFile(schema, "utf8")), written, "--check writes nothing");
+        assert.deepEqual(await generate(), ["src/generated/routes.json"]);
+        assert.notDeepEqual(JSON.parse(await readFile(schema, "utf8")), written);
+        await writeFile(schema, JSON.stringify(written));
         await page("extra", `export default function Extra() { return 0; }`);
         await assert.rejects(build({ root, out, jsOnly: true }), /contracts: .*out of date \(no shop\/extra\)/);
         await access(join(out, "pages", "home.js")); // refused before the previous output was touched
         await rm(join(root, "src/pages/extra.ts"));
         await writeFile(schema, JSON.stringify({ ...written, "shop/home": { params: { type: "object", properties: { tab: { anyOf: {} } }, required: [] } } }));
-        await assert.rejects(build({ root, out, jsOnly: true }), /not what tinyui routes --schema writes \(shop\/home params\.properties\.tab\.anyOf: not a list of shapes\)/);
+        await assert.rejects(build({ root, out, jsOnly: true }), /not what tinyui check writes \(shop\/home params\.properties\.tab\.anyOf: not a list of shapes\)/);
     });
 });

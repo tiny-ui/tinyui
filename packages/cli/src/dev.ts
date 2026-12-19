@@ -7,7 +7,7 @@ import { networkInterfaces } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { build, type Manifest } from "./build.ts";
 import { loadConfig } from "./config.ts";
-import { i18nFile, routesFiles, upToDate, writeGenerated, type GeneratedFile } from "./generated.ts";
+import { generatedFiles, I18N_TYPES, ROUTES_TYPES, writeStale } from "./generated.ts";
 import { payload } from "./payload.ts";
 
 /** What `/current` and the paths under `/builds/` mean; a host that knows another number says so instead of guessing. */
@@ -35,10 +35,6 @@ export interface DevOptions {
     host?: string;
     /** Where the builds go; emptied once the port is bound. Defaults to `<root>/dist/dev`. */
     dist?: string;
-    /** Kept current with the strings, as `tinyui i18n --ts` writes it. */
-    i18nTs?: string;
-    /** Kept current with the pages, as `tinyui routes --ts` writes it; the project's `contracts` file with it. */
-    routesTs?: string;
     qjsc?: string;
     /** False leaves rebuilding to [DevServer.rebuild]; for tests. */
     watch?: boolean;
@@ -93,29 +89,12 @@ export async function dev(options: DevOptions): Promise<DevServer> {
     /** The build that only makes sure nothing was missed while the watchers were not in place yet: silent unless it finds something. */
     let settling = false;
 
-    /** The files `tinyui i18n` / `tinyui routes` would write; read again on each build, the config may have changed. */
-    async function generated(): Promise<GeneratedFile[]> {
-        const files: GeneratedFile[] = [];
-        if (options.i18nTs !== undefined) {
-            const file = await i18nFile(root, resolve(root, options.i18nTs));
-            if (file) files.push(file);
-        }
-        if (options.routesTs !== undefined) {
-            const contracts = (await loadConfig(root)).contracts;
-            files.push(...(await routesFiles(root, resolve(root, options.routesTs), contracts === undefined ? undefined : join(root, contracts))));
-        }
-        return files;
-    }
-
     async function buildOnce(): Promise<void> {
         const started = Date.now();
         const staging = join(dist, `incoming-${++attempts}`);
         try {
-            for (const file of await generated()) {
-                if (await upToDate(file)) continue;
-                await writeGenerated(file);
-                emit({ kind: "generated", file: file.file });
-            }
+            // the files `tinyui check` writes, so the editor's types follow the pages while the server runs
+            for (const file of await writeStale(await generatedFiles(root))) emit({ kind: "generated", file });
             const result = await build({ root, out: staging, version: "dev", ...(options.qjsc !== undefined && { qjsc: options.qjsc }) });
             const manifest = JSON.parse(await readFile(result.manifest, "utf8")) as Manifest;
             const id = buildId(manifest, await Promise.all(manifest.pages.map((page) => readFile(join(staging, `${manifest.files[page]}.js.map`)))));
@@ -209,9 +188,9 @@ export async function dev(options: DevOptions): Promise<DevServer> {
     // the port is this server's now: only then is the directory, which another server of this project would be serving from
     await rm(dist, { recursive: true, force: true });
     await mkdir(dist, { recursive: true });
-    const ignored = new Set([options.i18nTs, options.routesTs].filter((f) => f !== undefined).map((f) => resolve(root, f)));
-    if (config.contracts !== undefined && options.routesTs !== undefined) ignored.add(join(root, config.contracts));
     await rebuild();
+    // what a build writes itself does not start the next one
+    const ignored = new Set([I18N_TYPES, ROUTES_TYPES, ...(config.contracts === undefined ? [] : [config.contracts])].map((f) => join(root, f)));
     const watching = options.watch === false ? null : await watchSources(root, dist, ignored, () => void rebuild());
     if (watching) {
         // an edit made after that build read the sources and before the watchers were in place raised no event: look once more.

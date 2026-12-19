@@ -178,14 +178,12 @@ pnpm add -D tinyui-cli typescript
 
 ```json
 {
-    "i18n": "tinyui i18n --ts src/generated/i18n.ts",
-    "routes": "tinyui routes --ts src/generated/routes.ts --schema src/generated/routes.json",
-    "check": "tinyui i18n --check --ts src/generated/i18n.ts && tinyui routes --check --ts src/generated/routes.ts --schema src/generated/routes.json && tsc --noEmit",
+    "check": "tinyui check",
     "build": "tinyui build"
 }
 ```
 
-`src/generated/` 提交进仓。写页面见 [runtime-api.md](./runtime-api.md)、[components.md](./components.md)、[native-api.md](./native-api.md)。
+`tinyui check` 把文案、路由的类型和契约写进 `src/generated/`，再做构建期检查和 `tsc --noEmit`（[build-chain.md](./build-chain.md) §13）。`src/generated/` 提交进仓。写页面见 [runtime-api.md](./runtime-api.md)、[components.md](./components.md)、[native-api.md](./native-api.md)。
 
 ### 3.2 CI：检查与发布
 
@@ -195,6 +193,7 @@ pnpm add -D tinyui-cli typescript
 # 检查
 pnpm install --frozen-lockfile
 pnpm check
+git diff --exit-code   # 生成物改了却没提交
 pnpm build
 
 # 发布到 staging（主干，且只在页面相关文件有改动时）
@@ -235,7 +234,7 @@ tinyui.login.dev=http://127.0.0.1:8790
 ```sh
 # 页面工程里；Android（模拟器、USB 真机）先把设备的端口转到电脑，iOS 模拟器不用
 adb reverse tcp:8790 tcp:8790
-tinyui dev --port 8790 --i18n-ts src/generated/i18n.ts --routes-ts src/generated/routes.ts
+tinyui dev --port 8790
 ```
 
 带着这一行构建、安装一次，此后保存页面源码约 1 秒后设备上的页面原地重挂，导航位置和 props 不变；没改到的页面不动。开发服务没起时 App 照常跑内置包。几个包各起各的服务、各占一个端口，写进页面工程的脚本里。

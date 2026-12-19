@@ -35,9 +35,11 @@ export function transformJsx(file: string, source: string): TransformResult {
         throw new TransformError(file, line, column, e.message);
     }
     const ms = new MagicString(source);
-    const ctx = { file, source, ms };
+    const ctx: Ctx = { file, source, ms, ...coreImports(file, source, program as unknown as AnyNode) };
     walk(program as unknown as AnyNode, (node) => {
-        if (node.type === "JSXElement") {
+        if (FUNCTIONS.has(node.type)) {
+            visitFunction(ctx, node);
+        } else if (node.type === "JSXElement") {
             for (const attr of (node["openingElement"] as AnyNode)["attributes"] as AnyNode[]) visitAttribute(ctx, attr);
             visitChildren(ctx, node["children"] as AnyNode[]);
         } else if (node.type === "JSXFragment") {
@@ -50,8 +52,122 @@ export function transformJsx(file: string, source: string): TransformResult {
     };
 }
 
-interface Ctx { file: string; source: string; ms: MagicString }
+interface Ctx {
+    file: string;
+    source: string;
+    ms: MagicString;
+    /** Local names of the `tinyui-core` exports that render into a slot of the parent instead of one node. */
+    slots: Map<string, string>;
+    /** Local names of `import * as … from "tinyui-core"`. */
+    namespaces: Set<string>;
+}
 type AnyNode = { type: string; start: number; end: number; [k: string]: unknown };
+
+/** What these return is a slot in the parent's children, not a node: docs/jsx-transform.md §3. */
+const SLOT_EXPORTS = new Set(["For", "Show", "Keyed", "Fragment"]);
+
+const FUNCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
+
+/** Reads the file's imports of `tinyui-core`, rejecting `thunk`: the build inserts it, a hand-written one wraps twice. */
+function coreImports(file: string, source: string, program: AnyNode): Pick<Ctx, "slots" | "namespaces"> {
+    const slots = new Map<string, string>();
+    const namespaces = new Set<string>();
+    for (const statement of program["body"] as AnyNode[]) {
+        if (statement.type !== "ImportDeclaration" || (statement["source"] as AnyNode)["value"] !== "tinyui-core") continue;
+        for (const specifier of (statement["specifiers"] as AnyNode[] | null) ?? []) {
+            const local = (specifier["local"] as AnyNode)["name"] as string;
+            if (specifier.type === "ImportNamespaceSpecifier") {
+                namespaces.add(local);
+                continue;
+            }
+            if (specifier.type !== "ImportSpecifier") continue;
+            const imported = specifier["imported"] as AnyNode;
+            const name = (imported["name"] ?? imported["value"]) as string;
+            if (name === "thunk") {
+                const { line, column } = position(source, specifier.start);
+                throw new TransformError(file, line, column, "thunk is inserted by the build around every dynamic prop; write the expression itself, as in text={count()}, and drop the import");
+            }
+            if (SLOT_EXPORTS.has(name)) slots.set(local, name);
+        }
+    }
+    return { slots, namespaces };
+}
+
+/**
+ * A component, a page and the render function of `Show` / `For` / `Keyed` / `BottomSheet` must each give back
+ * exactly one node; the runtime finds out only when it mounts them. Any function returning JSX is one of those: JSX
+ * is accepted nowhere else a function's result could go (§3, children positions).
+ */
+function visitFunction(ctx: Ctx, fn: AnyNode) {
+    const returned = returnedJsx(fn);
+    if (returned.length === 0) return;
+    if (fn["async"] === true) {
+        fail(ctx, returned[0]!, "an async function cannot return JSX: a component is built synchronously, and an async one hands back a Promise; load data with resource() and show it with <Show>");
+    }
+    for (const node of returned) {
+        const slot = node.type === "JSXFragment" ? "Fragment" : slotName(ctx, (node["openingElement"] as AnyNode)["name"] as AnyNode);
+        if (slot === undefined) continue;
+        const what = node.type === "JSXFragment" ? "<>…</> is several nodes" : `<${slot}> places its content in the parent's children and is not a node itself`;
+        fail(ctx, node, `${what}; a component, a page and the render function of Show / For / Keyed / BottomSheet return exactly one node: wrap it in a container such as <Column>`);
+    }
+}
+
+/** The JSX a function gives back, through conditionals and casts; nested functions are visited on their own. */
+function returnedJsx(fn: AnyNode): AnyNode[] {
+    const out: AnyNode[] = [];
+    const collect = (expr: AnyNode | null | undefined) => {
+        if (!expr) return;
+        switch (expr.type) {
+            case "JSXElement":
+            case "JSXFragment":
+                out.push(expr);
+                return;
+            case "ParenthesizedExpression":
+            case "TSAsExpression":
+            case "TSSatisfiesExpression":
+            case "TSNonNullExpression":
+                return collect(expr["expression"] as AnyNode);
+            case "ConditionalExpression":
+                collect(expr["consequent"] as AnyNode);
+                return collect(expr["alternate"] as AnyNode);
+            case "LogicalExpression":
+                collect(expr["left"] as AnyNode);
+                return collect(expr["right"] as AnyNode);
+            case "SequenceExpression":
+                return collect((expr["expressions"] as AnyNode[]).at(-1));
+        }
+    };
+    const body = fn["body"] as AnyNode | null;
+    if (!body) return out;
+    if (fn["expression"] === true || body.type !== "BlockStatement") {
+        collect(body);
+        return out;
+    }
+    const statements = (node: AnyNode) => {
+        if (FUNCTIONS.has(node.type) || node.type === "ClassDeclaration" || node.type === "ClassExpression") return;
+        if (node.type === "ReturnStatement") return collect(node["argument"] as AnyNode | null);
+        for (const value of Object.values(node)) {
+            if (Array.isArray(value)) {
+                for (const item of value) if (isNode(item)) statements(item);
+            } else if (isNode(value)) {
+                statements(value);
+            }
+        }
+    };
+    for (const statement of body["body"] as AnyNode[]) statements(statement);
+    return out;
+}
+
+/** `Show`, or `ui.Show` with `import * as ui from "tinyui-core"`, under whatever local name it was imported as. */
+function slotName(ctx: Ctx, name: AnyNode): string | undefined {
+    if (name.type === "JSXIdentifier") return ctx.slots.get(name["name"] as string);
+    if (name.type === "JSXMemberExpression") {
+        const object = name["object"] as AnyNode;
+        const property = (name["property"] as AnyNode)["name"] as string;
+        if (object.type === "JSXIdentifier" && ctx.namespaces.has(object["name"] as string) && SLOT_EXPORTS.has(property)) return property;
+    }
+    return undefined;
+}
 
 function visitAttribute(ctx: Ctx, attr: AnyNode) {
     if (attr.type === "JSXSpreadAttribute") {

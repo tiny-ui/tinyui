@@ -24,15 +24,15 @@ tinyui dev ── 监听源码                       DevPage ── 每 0.5 秒 
 ## 2. `tinyui dev` 与协议
 
 ```sh
-tinyui dev [--port 8790] [--host 127.0.0.1] [--i18n-ts <file>] [--routes-ts <file>]
+tinyui dev [--port 8790] [--host 127.0.0.1]
 ```
 
 **每次改动。** 监听工程根下除 `node_modules`、`dist`、`.git`、`.idea`、`.local` 以外的一切，去抖 50 ms，然后：
 
-1. 给了 `--i18n-ts` / `--routes-ts` 时，按 `tinyui i18n` / `tinyui routes` 的内容更新这两个文件，以及 `tinyui.config.json` 的 `contracts` 指向的契约文件。契约会并进 manifest，props 改了而契约没跟上，页面挂载时会被 E8 拒掉，所以开发服务顺带维护它
+1. 按 `tinyui check` 的内容更新 `src/generated/` 下的类型，以及 `tinyui.config.json` 的 `contracts` 指向的契约文件（[build-chain.md](./build-chain.md) §13）。契约会并进 manifest，props 改了而契约没跟上，页面挂载时会被 E8 拒掉，所以开发服务顺带维护它（2026-12-19 起总是维护，原 `--i18n-ts` / `--routes-ts` 去掉）
 2. `build()` 整包重编。不做增量：整包本来就在 0.5 秒以内
 
-不查类型。那是编辑器与 `tsc` 的事，发布前的 `check` 照旧。
+不查类型。那是编辑器与 `tinyui check` 的事。
 
 **一次构建是一份不变的快照。** 编到 `dist/dev/` 下的独立目录，按内容起名：manifest（去掉 `version`、`createdAt`）加各页 source map 的 sha256 前 12 位。于是：
 

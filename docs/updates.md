@@ -145,7 +145,7 @@ tinyui embed --out <目录> [--maps] [--root <JS 工程>] [--dist <构建目录>
 - 整目录换入：删掉的页面不残留，失败时原来的包还在。目录里已有别的包（`manifest.json` 的包名不同）、或有文件却不是一个包时拒绝；`--out` 的上级目录不存在时也拒绝
 - 它写的 manifest 没有 `hostVersion`，不验签、不看灰度
 - 内置包的文件就是 manifest `hashes` 的键（§1），`--maps` 带进来的 `.js.map` 是唯一例外：只供本地调试的附带文件，不进 `hashes`、不校验，正式通道发布的包从不带。业界同类是 Expo 的 `export:embed`、React Native 的 `bundle --bundle-output … --assets-dest …`
-- 类型检查、`i18n --check`、`routes --check` 不在里面：那是页面工程自己的检查，由工程的脚本串在它前面
+- 类型检查与生成物的检查不在里面：那是页面工程自己的 `tinyui check`（[build-chain.md](./build-chain.md) §13），由工程的脚本串在它前面
 
 ## 2. 投递协议
 
