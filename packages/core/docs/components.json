@@ -1,0 +1,1115 @@
+{
+    "layoutProps": {
+        "weight": {
+            "kind": "number",
+            "doc": "share of the parent's remaining main-axis space; only as a direct child of Row / Column"
+        },
+        "animateSize": {
+            "kind": "boolean",
+            "doc": "animates its own size when its content grows or shrinks (Compose animateContentSize), e.g. a section that expands"
+        },
+        "width": {
+            "kind": "size",
+            "doc": "dp, or fill / wrap"
+        },
+        "height": {
+            "kind": "size",
+            "doc": "dp, or fill / wrap"
+        },
+        "invisible": {
+            "kind": "boolean",
+            "doc": "keeps its room but is not drawn, tapped or read (CSS visibility: hidden, Android INVISIBLE); for a node that should not take room, do not render it"
+        },
+        "opacity": {
+            "kind": "number",
+            "doc": "0 to 1, the node and its subtree drawn at that alpha, background and border included (CSS opacity); it still takes room and taps"
+        },
+        "cornerRadius": {
+            "kind": "dp",
+            "doc": "clips background and content"
+        },
+        "background": {
+            "kind": "color"
+        },
+        "borderWidth": {
+            "kind": "dp",
+            "doc": "drawn inside the corner radius; color defaults to the outline token"
+        },
+        "borderColor": {
+            "kind": "color"
+        },
+        "padding": {
+            "kind": "dp",
+            "doc": "all four sides"
+        },
+        "paddingHorizontal": {
+            "kind": "dp",
+            "doc": "start and end; overrides padding on that axis"
+        },
+        "paddingVertical": {
+            "kind": "dp",
+            "doc": "top and bottom; overrides padding on that axis"
+        },
+        "role": {
+            "kind": "enum",
+            "doc": "what a screen reader announces the clickable container as",
+            "values": [
+                "button",
+                "checkbox",
+                "switch",
+                "radio",
+                "tab"
+            ]
+        },
+        "selected": {
+            "kind": "boolean",
+            "doc": "makes the clickable container one selectable node (announced selected / not selected)"
+        },
+        "pressEffect": {
+            "kind": "enum",
+            "doc": "what a press on the clickable container draws; unset, M3's ripple. none draws nothing (a tab whose selected look is the feedback); the tap, selection and screen reader stay",
+            "values": [
+                "none"
+            ]
+        }
+    },
+    "colorTokens": [
+        "primary",
+        "onPrimary",
+        "primaryContainer",
+        "onPrimaryContainer",
+        "inversePrimary",
+        "secondary",
+        "onSecondary",
+        "secondaryContainer",
+        "onSecondaryContainer",
+        "tertiary",
+        "onTertiary",
+        "tertiaryContainer",
+        "onTertiaryContainer",
+        "background",
+        "onBackground",
+        "surface",
+        "onSurface",
+        "surfaceVariant",
+        "onSurfaceVariant",
+        "surfaceTint",
+        "inverseSurface",
+        "inverseOnSurface",
+        "error",
+        "onError",
+        "errorContainer",
+        "onErrorContainer",
+        "outline",
+        "outlineVariant",
+        "scrim",
+        "surfaceBright",
+        "surfaceDim",
+        "surfaceContainer",
+        "surfaceContainerHigh",
+        "surfaceContainerHighest",
+        "surfaceContainerLow",
+        "surfaceContainerLowest",
+        "primaryFixed",
+        "primaryFixedDim",
+        "onPrimaryFixed",
+        "onPrimaryFixedVariant",
+        "secondaryFixed",
+        "secondaryFixedDim",
+        "onSecondaryFixed",
+        "onSecondaryFixedVariant",
+        "tertiaryFixed",
+        "tertiaryFixedDim",
+        "onTertiaryFixed",
+        "onTertiaryFixedVariant"
+    ],
+    "textStyles": [
+        "displayLarge",
+        "displayMedium",
+        "displaySmall",
+        "headlineLarge",
+        "headlineMedium",
+        "headlineSmall",
+        "titleLarge",
+        "titleMedium",
+        "titleSmall",
+        "bodyLarge",
+        "bodyMedium",
+        "bodySmall",
+        "labelLarge",
+        "labelMedium",
+        "labelSmall"
+    ],
+    "components": [
+        {
+            "name": "Column",
+            "doc": "Vertical stack.",
+            "props": {
+                "gap": {
+                    "kind": "dp",
+                    "default": 0,
+                    "doc": "space between children"
+                },
+                "align": {
+                    "kind": "enum",
+                    "default": "start",
+                    "doc": "cross axis; stretch gives every child without its own width the width of the widest one",
+                    "values": [
+                        "start",
+                        "center",
+                        "end",
+                        "stretch"
+                    ]
+                },
+                "justify": {
+                    "kind": "enum",
+                    "default": "start",
+                    "doc": "main axis",
+                    "values": [
+                        "start",
+                        "center",
+                        "end",
+                        "spaceBetween"
+                    ]
+                },
+                "scroll": {
+                    "kind": "boolean",
+                    "default": false,
+                    "doc": "scrolls along the main axis; padding stays outside the scrolling content"
+                }
+            },
+            "events": {
+                "onClick": {}
+            },
+            "commands": {},
+            "children": true,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Column, Text } from \"tinyui-core\";\n\nexport default function Example() {\n    return (\n        <Column width=\"fill\" padding={16} gap={8}>\n            <Text text=\"Delivery\" style=\"titleMedium\" />\n            <Text text=\"Arrives in two to three days\" style=\"bodyMedium\" color=\"onSurfaceVariant\" />\n        </Column>\n    );\n}\n"
+        },
+        {
+            "name": "Row",
+            "doc": "Horizontal stack.",
+            "props": {
+                "gap": {
+                    "kind": "dp",
+                    "default": 0,
+                    "doc": "space between children"
+                },
+                "align": {
+                    "kind": "enum",
+                    "default": "start",
+                    "doc": "cross axis; stretch gives every child without its own height the height of the tallest one",
+                    "values": [
+                        "start",
+                        "center",
+                        "end",
+                        "stretch"
+                    ]
+                },
+                "justify": {
+                    "kind": "enum",
+                    "default": "start",
+                    "doc": "main axis",
+                    "values": [
+                        "start",
+                        "center",
+                        "end",
+                        "spaceBetween"
+                    ]
+                },
+                "scroll": {
+                    "kind": "boolean",
+                    "default": false,
+                    "doc": "scrolls along the main axis; padding stays outside the scrolling content"
+                }
+            },
+            "events": {
+                "onClick": {}
+            },
+            "commands": {},
+            "children": true,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Button, Row, signal, Text } from \"tinyui-core\";\n\nexport default function Example() {\n    const [following, setFollowing] = signal(false);\n    return (\n        <Row width=\"fill\" padding={16} gap={12} align=\"center\">\n            {/* weight gives the name whatever the button leaves */}\n            <Text text=\"Ada Lovelace\" weight={1} maxLines={1} />\n            <Button text={following() ? \"Following\" : \"Follow\"} variant=\"outlined\" onClick={() => setFollowing(!following())} />\n        </Row>\n    );\n}\n"
+        },
+        {
+            "name": "Box",
+            "doc": "Children stacked on top of each other.",
+            "props": {
+                "align": {
+                    "kind": "enum",
+                    "default": "topStart",
+                    "values": [
+                        "topStart",
+                        "topCenter",
+                        "topEnd",
+                        "centerStart",
+                        "center",
+                        "centerEnd",
+                        "bottomStart",
+                        "bottomCenter",
+                        "bottomEnd"
+                    ]
+                }
+            },
+            "events": {
+                "onClick": {}
+            },
+            "commands": {},
+            "children": true,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Box, Text } from \"tinyui-core\";\n\nexport default function Example() {\n    return (\n        <Box width={72} height={72} align=\"center\" cornerRadius={36} background=\"primaryContainer\">\n            <Text text=\"AL\" style=\"titleLarge\" color=\"onPrimaryContainer\" />\n        </Box>\n    );\n}\n"
+        },
+        {
+            "name": "Text",
+            "props": {
+                "text": {
+                    "kind": "string",
+                    "required": true,
+                    "doc": "shown exactly as given unless `markup` is set"
+                },
+                "markup": {
+                    "kind": "boolean",
+                    "default": false,
+                    "doc": "true reads the inline marks in `text`: `**bold**` spans render bold, `[label](id)` spans render as links that report onLinkClick. Flat, no nesting; stray marks stay literal. Leave it off for text that is data (a name, a masked address), where `**` is content"
+                },
+                "style": {
+                    "kind": "enum",
+                    "doc": "Material 3 text style; fontSize / fontWeight override its fields",
+                    "values": [
+                        "displayLarge",
+                        "displayMedium",
+                        "displaySmall",
+                        "headlineLarge",
+                        "headlineMedium",
+                        "headlineSmall",
+                        "titleLarge",
+                        "titleMedium",
+                        "titleSmall",
+                        "bodyLarge",
+                        "bodyMedium",
+                        "bodySmall",
+                        "labelLarge",
+                        "labelMedium",
+                        "labelSmall"
+                    ]
+                },
+                "color": {
+                    "kind": "color"
+                },
+                "fontSize": {
+                    "kind": "sp"
+                },
+                "fontWeight": {
+                    "kind": "enum",
+                    "doc": "400 / 500 / 600 / 700",
+                    "values": [
+                        "normal",
+                        "medium",
+                        "semibold",
+                        "bold"
+                    ]
+                },
+                "maxLines": {
+                    "kind": "number",
+                    "default": 0,
+                    "doc": "0 = unlimited"
+                },
+                "align": {
+                    "kind": "enum",
+                    "default": "start",
+                    "values": [
+                        "start",
+                        "center",
+                        "end"
+                    ]
+                }
+            },
+            "events": {
+                "onClick": {},
+                "onLinkClick": {
+                    "id": {
+                        "kind": "string",
+                        "doc": "the `(id)` of the tapped link; links exist only with `markup` set"
+                    }
+                }
+            },
+            "commands": {},
+            "children": false,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Column, Text } from \"tinyui-core\";\nimport { linking } from \"tinyui-native\";\n\nconst LINKS: Record<string, string> = { terms: \"https://example.com/terms\", privacy: \"https://example.com/privacy\" };\n\nexport default function Example(props: { total: string }) {\n    return (\n        <Column width=\"fill\" padding={16} gap={8}>\n            <Text text=\"Order placed\" style=\"titleMedium\" />\n            <Text text={`Total ${props.total}`} style=\"bodyMedium\" color=\"onSurfaceVariant\" maxLines={1} />\n            <Text\n                markup style=\"bodySmall\"\n                text=\"By paying you accept the [Terms](terms) and the [Privacy Policy](privacy). **No refunds.**\"\n                onLinkClick={(e) => void linking.openUrl(LINKS[e.id] ?? \"https://example.com\")}\n            />\n        </Column>\n    );\n}\n"
+        },
+        {
+            "name": "Button",
+            "doc": "Label is `text`, or the children when given (an indicator, an icon and a label…); children win.",
+            "props": {
+                "text": {
+                    "kind": "string",
+                    "default": ""
+                },
+                "enabled": {
+                    "kind": "boolean",
+                    "default": true
+                },
+                "variant": {
+                    "kind": "enum",
+                    "default": "filled",
+                    "values": [
+                        "filled",
+                        "outlined",
+                        "text"
+                    ]
+                }
+            },
+            "events": {
+                "onClick": {}
+            },
+            "commands": {},
+            "children": true,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Button, Column, signal, Text } from \"tinyui-core\";\n\nexport default function Example() {\n    const [count, setCount] = signal(0);\n    return (\n        <Column padding={16} gap={12}>\n            <Text text={`Count: ${count()}`} />\n            <Button text=\"Add one\" onClick={() => setCount(count() + 1)} />\n            <Button text=\"Reset\" variant=\"text\" enabled={count() > 0} onClick={() => setCount(0)} />\n        </Column>\n    );\n}\n"
+        },
+        {
+            "name": "RadioButton",
+            "doc": "Selection lives in JS: `onClick` reports the tap, `selected` is a plain prop.",
+            "props": {
+                "selected": {
+                    "kind": "boolean",
+                    "required": true
+                },
+                "enabled": {
+                    "kind": "boolean",
+                    "default": true
+                }
+            },
+            "events": {
+                "onClick": {}
+            },
+            "commands": {},
+            "children": false,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Column, For, RadioButton, Row, signal, Text } from \"tinyui-core\";\n\nconst PLANS = [\n    { id: \"monthly\", label: \"Monthly\" },\n    { id: \"yearly\", label: \"Yearly\" },\n];\n\nexport default function Example() {\n    const [plan, setPlan] = signal(\"monthly\");\n    return (\n        <Column width=\"fill\" padding={16} gap={8}>\n            <For each={PLANS} key={(p) => p.id}>\n                {(p) => (\n                    // the row is the control: it takes the tap and tells a screen reader what it is\n                    <Row width=\"fill\" align=\"center\" gap={8} role=\"radio\" selected={plan() === p().id} onClick={() => setPlan(p().id)}>\n                        <RadioButton selected={plan() === p().id} />\n                        <Text text={p().label} />\n                    </Row>\n                )}\n            </For>\n        </Column>\n    );\n}\n"
+        },
+        {
+            "name": "TextField",
+            "doc": "Text and cursor live on the Kotlin side; JS gets notified and issues commands (docs/adr-004 §3.3).",
+            "props": {
+                "initialText": {
+                    "kind": "string",
+                    "initial": true,
+                    "default": ""
+                },
+                "autoFocus": {
+                    "kind": "boolean",
+                    "initial": true,
+                    "default": false,
+                    "doc": "takes focus once, when the field first appears, and brings the keyboard up; later focus changes go through the focus command"
+                },
+                "placeholder": {
+                    "kind": "string",
+                    "default": ""
+                },
+                "singleLine": {
+                    "kind": "boolean",
+                    "default": true
+                },
+                "size": {
+                    "kind": "enum",
+                    "doc": "the host's smaller field (TinyUIDefaults.smallTextField: a search field shorter than the form fields); unset, the host's field (TinyUIDefaults.textField). Height and padding go together, the page writes no number",
+                    "values": [
+                        "small"
+                    ]
+                },
+                "keyboard": {
+                    "kind": "enum",
+                    "default": "text",
+                    "values": [
+                        "text",
+                        "number",
+                        "email",
+                        "phone",
+                        "password"
+                    ]
+                },
+                "secure": {
+                    "kind": "boolean",
+                    "doc": "masks the text; unset follows keyboard=\"password\", so a visibility toggle just flips it"
+                },
+                "error": {
+                    "kind": "boolean",
+                    "default": false,
+                    "doc": "error colours on the outline, label and supportingText"
+                },
+                "supportingText": {
+                    "kind": "string",
+                    "doc": "one line under the field: a hint, or the error message while error is true"
+                },
+                "prefixText": {
+                    "kind": "string",
+                    "doc": "fixed text before the input, such as a calling code"
+                },
+                "prefixIcon": {
+                    "kind": "icon",
+                    "doc": "icon after prefixText, such as a dropdown arrow; tinted like the prefix text"
+                },
+                "prefixIconSize": {
+                    "kind": "dp",
+                    "doc": "size of the prefix icon; unset, the icon's own size (24dp for a packaged icon)"
+                },
+                "prefixBackground": {
+                    "kind": "color",
+                    "doc": "fills the prefix as a block inset 4dp in the field, its corners concentric with the field's; unset, plain text"
+                },
+                "trailingIcon": {
+                    "kind": "icon",
+                    "doc": "icon at the end, such as show / hide or clear; tappable when onTrailingClick is set"
+                },
+                "trailingIconSize": {
+                    "kind": "dp",
+                    "doc": "size of the trailing icon; unset, the icon's own size (24dp for a packaged icon). The 48dp tap target stays"
+                },
+                "imeAction": {
+                    "kind": "enum",
+                    "default": "done",
+                    "doc": "next moves focus to the following field",
+                    "values": [
+                        "done",
+                        "next"
+                    ]
+                },
+                "maxLength": {
+                    "kind": "number",
+                    "default": 0,
+                    "doc": "0 = unlimited; longer input is cut, not rejected"
+                },
+                "autofill": {
+                    "kind": "enum",
+                    "doc": "what the field holds, so the system can offer it; oneTimeCode offers a code just received by SMS. Unset, the system decides",
+                    "values": [
+                        "oneTimeCode"
+                    ]
+                }
+            },
+            "events": {
+                "onChange": {
+                    "text": {
+                        "kind": "string"
+                    }
+                },
+                "onCommit": {
+                    "text": {
+                        "kind": "string",
+                        "doc": "on IME action or focus loss"
+                    }
+                },
+                "onFocusChange": {
+                    "focused": {
+                        "kind": "boolean"
+                    }
+                },
+                "onTrailingClick": {},
+                "onPrefixClick": {}
+            },
+            "commands": {
+                "setText": {
+                    "text": {
+                        "kind": "string"
+                    }
+                },
+                "focus": {},
+                "blur": {}
+            },
+            "children": false,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Button, ref, Row, signal, TextField, type TextFieldCommands } from \"tinyui-core\";\n\nexport default function Example(props: { onSearch: (query: string) => void }) {\n    // the field keeps its own text: the page hears about it in onChange and changes it with a command\n    const [query, setQuery] = signal(\"\");\n    const field = ref<TextFieldCommands>();\n    function clear() {\n        field.cmd(\"setText\", { text: \"\" });\n        setQuery(\"\");\n    }\n    return (\n        <Row width=\"fill\" padding={16} gap={8} align=\"center\">\n            <TextField\n                ref={field} weight={1} placeholder=\"Search\" size=\"small\"\n                onChange={(e) => setQuery(e.text)} onCommit={(e) => props.onSearch(e.text)}\n            />\n            <Button text=\"Clear\" variant=\"text\" enabled={query() !== \"\"} onClick={clear} />\n        </Row>\n    );\n}\n"
+        },
+        {
+            "name": "LazyColumn",
+            "doc": "Virtualised vertical list; children are usually a <For>.",
+            "props": {
+                "gap": {
+                    "kind": "dp",
+                    "default": 0
+                }
+            },
+            "events": {
+                "onReachEnd": {},
+                "onScrollEnd": {
+                    "index": {
+                        "kind": "number",
+                        "doc": "first visible child"
+                    }
+                }
+            },
+            "commands": {
+                "scrollTo": {
+                    "index": {
+                        "kind": "number"
+                    }
+                }
+            },
+            "children": true,
+            "layout": true,
+            "intrinsics": false,
+            "example": "import { Button, Column, For, LazyColumn, ref, signal, Text, type LazyColumnCommands } from \"tinyui-core\";\n\nexport default function Example() {\n    const [rows, setRows] = signal(Array.from({ length: 30 }, (_, i) => i + 1));\n    const list = ref<LazyColumnCommands>();\n    const more = () => setRows([...rows(), ...Array.from({ length: 30 }, (_, i) => rows().length + i + 1)]);\n    return (\n        <Column width=\"fill\" height=\"fill\">\n            <Button text=\"Back to top\" variant=\"text\" onClick={() => list.cmd(\"scrollTo\", { index: 0 })} />\n            <LazyColumn ref={list} width=\"fill\" weight={1} gap={4} onReachEnd={more}>\n                <For each={rows()} key={(n) => n}>\n                    {(n) => <Text text={`Row ${n()}`} width=\"fill\" padding={16} />}\n                </For>\n            </LazyColumn>\n        </Column>\n    );\n}\n"
+        },
+        {
+            "name": "Spacer",
+            "doc": "Empty space; size it with width / height.",
+            "props": {},
+            "events": {},
+            "commands": {},
+            "children": false,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Column, Row, Spacer, Text } from \"tinyui-core\";\n\nexport default function Example() {\n    return (\n        <Column width=\"fill\" padding={16}>\n            <Row width=\"fill\">\n                <Text text=\"Subtotal\" />\n                {/* takes what is left, pushing the amount to the end */}\n                <Spacer weight={1} />\n                <Text text=\"42.00\" />\n            </Row>\n            <Spacer height={24} />\n            <Text text=\"Prices include tax\" style=\"bodySmall\" color=\"onSurfaceVariant\" />\n        </Column>\n    );\n}\n"
+        },
+        {
+            "name": "Icon",
+            "doc": "A single-colour icon whose data comes with the package (`import bolt from \"….svg\"`); tinted, never ships an icon set.",
+            "props": {
+                "icon": {
+                    "kind": "icon",
+                    "required": true
+                },
+                "size": {
+                    "kind": "dp",
+                    "default": 24
+                },
+                "tint": {
+                    "kind": "color",
+                    "doc": "defaults to the content colour"
+                },
+                "label": {
+                    "kind": "string",
+                    "doc": "what a screen reader says; leave unset for a decorative icon next to its text"
+                }
+            },
+            "events": {
+                "onClick": {}
+            },
+            "commands": {},
+            "children": false,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Icon, Row, Text } from \"tinyui-core\";\nimport bolt from \"@material-symbols/svg-400/outlined/bolt.svg\";\n\nexport default function Example() {\n    return (\n        <Row align=\"center\" gap={8}>\n            {/* decorative next to its text, so no label */}\n            <Icon icon={bolt} size={20} tint=\"primary\" />\n            <Text text=\"Fast charging\" />\n        </Row>\n    );\n}\n"
+        },
+        {
+            "name": "Loading",
+            "doc": "Indeterminate M3 loading indicator.",
+            "props": {
+                "size": {
+                    "kind": "dp",
+                    "default": 24
+                },
+                "color": {
+                    "kind": "color",
+                    "default": "primary"
+                }
+            },
+            "events": {},
+            "commands": {},
+            "children": false,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Box, Loading, Show, Text } from \"tinyui-core\";\n\nexport default function Example(props: { message: string | undefined }) {\n    return (\n        <Box width=\"fill\" padding={24} align=\"center\">\n            <Show when={props.message} fallback={() => <Loading size={32} />}>\n                {(message) => <Text text={message()} />}\n            </Show>\n        </Box>\n    );\n}\n"
+        },
+        {
+            "name": "BottomSheet",
+            "doc": "The node behind `BottomSheet`: an M3 modal bottom sheet over the page, shown while `open`. Pages use the `BottomSheet` component of tinyui-core, which builds the content anew at every opening.",
+            "props": {
+                "open": {
+                    "kind": "boolean",
+                    "required": true,
+                    "doc": "true slides it in, false animates it out"
+                },
+                "maxHeightFraction": {
+                    "kind": "number",
+                    "doc": "cap on the sheet's height as a share of the window's, in (0, 1]: content that fills stops there. A cap, not a height: a shorter sheet keeps its content's height. Unset, the host's (`TinyUIDefaults.bottomSheet`), else none (M3: up to the top of the screen)"
+                }
+            },
+            "events": {
+                "onDismiss": {}
+            },
+            "commands": {},
+            "children": true,
+            "layout": false,
+            "intrinsics": true,
+            "example": "import { BottomSheet, Button, Column, signal, Text } from \"tinyui-core\";\n\nexport default function Example(props: { onDelete: () => void }) {\n    const [open, setOpen] = signal(false);\n    return (\n        <Column padding={16}>\n            <Button text=\"Delete\" variant=\"outlined\" onClick={() => setOpen(true)} />\n            {/* the content is a function: it is built anew at every opening */}\n            <BottomSheet open={open()} onDismiss={() => setOpen(false)}>\n                {() => (\n                    <Column width=\"fill\" paddingHorizontal={24} paddingVertical={16} gap={12}>\n                        <Text text=\"Delete this item?\" style=\"titleMedium\" />\n                        <Button text=\"Delete\" width=\"fill\" onClick={() => { setOpen(false); props.onDelete(); }} />\n                        <Button text=\"Cancel\" width=\"fill\" variant=\"text\" onClick={() => setOpen(false)} />\n                    </Column>\n                )}\n            </BottomSheet>\n        </Column>\n    );\n}\n"
+        },
+        {
+            "name": "Divider",
+            "doc": "M3 horizontal divider: a full-width line. Inset it with paddingHorizontal.",
+            "props": {
+                "thickness": {
+                    "kind": "dp",
+                    "default": 1
+                },
+                "color": {
+                    "kind": "color",
+                    "default": "outlineVariant"
+                },
+                "dash": {
+                    "kind": "dp",
+                    "default": 0,
+                    "doc": "length of each dash; 0 draws M3's solid line"
+                },
+                "dashGap": {
+                    "kind": "dp",
+                    "default": 0,
+                    "doc": "space between dashes; 0 is as long as `dash`. Only read when `dash` is set"
+                }
+            },
+            "events": {},
+            "commands": {},
+            "children": false,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Column, Divider, Text } from \"tinyui-core\";\n\nexport default function Example() {\n    return (\n        <Column width=\"fill\">\n            <Text text=\"Account\" width=\"fill\" padding={16} />\n            <Divider paddingHorizontal={16} />\n            <Text text=\"Privacy\" width=\"fill\" padding={16} />\n            {/* a dashed line: 10dp dashes 5dp apart */}\n            <Divider dash={10} dashGap={5} />\n        </Column>\n    );\n}\n"
+        },
+        {
+            "name": "Checkbox",
+            "doc": "Same model as RadioButton: `onClick` reports the tap, `checked` is a plain prop the page owns.",
+            "props": {
+                "checked": {
+                    "kind": "boolean",
+                    "required": true
+                },
+                "enabled": {
+                    "kind": "boolean",
+                    "default": true
+                }
+            },
+            "events": {
+                "onClick": {}
+            },
+            "commands": {},
+            "children": false,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Checkbox, Row, signal, Text } from \"tinyui-core\";\n\nexport default function Example() {\n    const [agreed, setAgreed] = signal(false);\n    return (\n        // the row is the control: it takes the tap and tells a screen reader what it is\n        <Row align=\"center\" gap={4} role=\"checkbox\" selected={agreed()} onClick={() => setAgreed(!agreed())}>\n            <Checkbox checked={agreed()} />\n            <Text text=\"Remember this device\" />\n        </Row>\n    );\n}\n"
+        },
+        {
+            "name": "CodeField",
+            "doc": "A row of digit cells over one input; text, focus and the IME stay on the Kotlin side like TextField (docs/adr-004 §3.3).",
+            "props": {
+                "length": {
+                    "kind": "number",
+                    "default": 6,
+                    "doc": "number of cells, 1 to 12; input stops there"
+                },
+                "autoFocus": {
+                    "kind": "boolean",
+                    "initial": true,
+                    "default": false,
+                    "doc": "takes focus once, when the field first appears, and brings the keyboard up; later focus changes go through the focus command"
+                },
+                "secure": {
+                    "kind": "boolean",
+                    "default": false,
+                    "doc": "shows a dot instead of each digit"
+                },
+                "enabled": {
+                    "kind": "boolean",
+                    "default": true
+                },
+                "error": {
+                    "kind": "boolean",
+                    "default": false,
+                    "doc": "error colour on the cell outlines"
+                },
+                "autofill": {
+                    "kind": "enum",
+                    "default": "none",
+                    "doc": "oneTimeCode lets the system offer a code it just received by SMS; none keeps it from offering anything, saved passwords included",
+                    "values": [
+                        "none",
+                        "oneTimeCode"
+                    ]
+                }
+            },
+            "events": {
+                "onChange": {
+                    "text": {
+                        "kind": "string"
+                    }
+                },
+                "onComplete": {
+                    "text": {
+                        "kind": "string",
+                        "doc": "when the last cell is filled"
+                    }
+                }
+            },
+            "commands": {
+                "setText": {
+                    "text": {
+                        "kind": "string"
+                    }
+                },
+                "focus": {},
+                "clear": {}
+            },
+            "children": false,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { CodeField, Column, ref, signal, Text, type CodeFieldCommands } from \"tinyui-core\";\n\nexport default function Example(props: { verify: (code: string) => Promise<boolean> }) {\n    const [wrong, setWrong] = signal(false);\n    const cells = ref<CodeFieldCommands>();\n    async function submit(code: string) {\n        if (await props.verify(code)) return;\n        setWrong(true);\n        cells.cmd(\"clear\");\n    }\n    return (\n        <Column width=\"fill\" padding={16} gap={8}>\n            <Text text=\"Enter the code we sent you\" />\n            <CodeField\n                ref={cells} width=\"fill\" length={6} autoFocus autofill=\"oneTimeCode\" error={wrong()}\n                onChange={() => setWrong(false)} onComplete={(e) => void submit(e.text)}\n            />\n        </Column>\n    );\n}\n"
+        },
+        {
+            "name": "Select",
+            "doc": "M3 exposed dropdown; the choices are its `Option` children. The selection is the page's: `onSelect` reports the pick, `value` shows it. With `onClick` a tap is the page's too: the menu does not open, the page shows the choices its own way (a sheet) and sets `value`.",
+            "props": {
+                "value": {
+                    "kind": "string",
+                    "doc": "value of the chosen Option; unset or unmatched shows the placeholder (not `selected`, the common selectable-container prop)"
+                },
+                "placeholder": {
+                    "kind": "string",
+                    "default": ""
+                },
+                "label": {
+                    "kind": "string"
+                },
+                "enabled": {
+                    "kind": "boolean",
+                    "default": true
+                },
+                "size": {
+                    "kind": "enum",
+                    "doc": "the host's smaller field (TinyUIDefaults.smallTextField: a search field shorter than the form fields); unset, the host's field (TinyUIDefaults.textField). Height and padding go together, the page writes no number",
+                    "values": [
+                        "small"
+                    ]
+                }
+            },
+            "events": {
+                "onSelect": {
+                    "value": {
+                        "kind": "string"
+                    }
+                },
+                "onClick": {}
+            },
+            "commands": {},
+            "children": true,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Option, Select, signal } from \"tinyui-core\";\n\nexport default function Example() {\n    const [language, setLanguage] = signal(\"\");\n    return (\n        <Select width=\"fill\" label=\"Language\" placeholder=\"Choose\" value={language()} onSelect={(e) => setLanguage(e.value)}>\n            <Option value=\"en\" text=\"English\" />\n            <Option value=\"zh\" text=\"中文\" />\n        </Select>\n    );\n}\n"
+        },
+        {
+            "name": "Option",
+            "doc": "One choice of its parent Select, Menu, Tabs or IndexBar, which reads these props; renders nothing anywhere else.",
+            "props": {
+                "value": {
+                    "kind": "string",
+                    "required": true
+                },
+                "text": {
+                    "kind": "string",
+                    "required": true
+                }
+            },
+            "events": {},
+            "commands": {},
+            "children": false,
+            "layout": false,
+            "intrinsics": true,
+            "example": "import { For, Option, Select, signal } from \"tinyui-core\";\n\nconst COUNTRIES = [\n    { code: \"FR\", name: \"France\" },\n    { code: \"JP\", name: \"Japan\" },\n    { code: \"BR\", name: \"Brazil\" },\n];\n\nexport default function Example() {\n    const [country, setCountry] = signal(\"\");\n    return (\n        <Select width=\"fill\" label=\"Country\" value={country()} onSelect={(e) => setCountry(e.value)}>\n            {/* the choices of a Select, Menu, Tabs or IndexBar; a list of them comes from <For> */}\n            <For each={COUNTRIES} key={(c) => c.code}>\n                {(c) => <Option value={c().code} text={c().name} />}\n            </For>\n        </Select>\n    );\n}\n"
+        },
+        {
+            "name": "Popover",
+            "doc": "Card floating next to its parent, which is the anchor; children are its content. Shown while `open`; it never takes focus, so the keyboard stays up. `onDismiss` reports a tap outside, the page decides whether to close.",
+            "props": {
+                "open": {
+                    "kind": "boolean",
+                    "required": true
+                },
+                "placement": {
+                    "kind": "enum",
+                    "default": "below",
+                    "doc": "preferred side of the anchor; flips when that side has no room",
+                    "values": [
+                        "above",
+                        "below"
+                    ]
+                },
+                "matchAnchorWidth": {
+                    "kind": "boolean",
+                    "default": false,
+                    "doc": "as wide as the anchor instead of its content"
+                }
+            },
+            "events": {
+                "onDismiss": {}
+            },
+            "commands": {},
+            "children": true,
+            "layout": false,
+            "intrinsics": true,
+            "example": "import { Box, Popover, signal, Text, TextField } from \"tinyui-core\";\n\nexport default function Example() {\n    const [focused, setFocused] = signal(false);\n    return (\n        // the parent is the anchor: the card floats next to this Box\n        <Box width=\"fill\">\n            <TextField width=\"fill\" placeholder=\"Password\" keyboard=\"password\" onFocusChange={(e) => setFocused(e.focused)} />\n            <Popover open={focused()} placement=\"above\" matchAnchorWidth>\n                <Text text=\"At least 8 characters, with a letter and a digit\" padding={16} />\n            </Popover>\n        </Box>\n    );\n}\n"
+        },
+        {
+            "name": "TopAppBar",
+            "doc": "M3 top app bar at the top of the page; children go in its trailing actions slot. It pads itself below the status bar; `height` is the bar's own height, the status bar not included; unset, the host's (`TinyUIDefaults.topAppBar`), else M3's 64dp. Its back button sends a system back: an enabled `BackHandler` or the host's navigation takes it; in a host without a back dispatcher it does nothing.",
+            "props": {
+                "title": {
+                    "kind": "string"
+                },
+                "backIcon": {
+                    "kind": "icon",
+                    "doc": "shows a back button with this icon; unset, no back button (the first page of a flow)"
+                },
+                "backLabel": {
+                    "kind": "string",
+                    "doc": "what a screen reader says for the back button"
+                },
+                "backIconSize": {
+                    "kind": "dp",
+                    "doc": "size of the back icon; unset, the host's (`TinyUIDefaults.topAppBar`), else the icon's own size (24dp for a packaged icon). The button stays a 48dp touch target"
+                }
+            },
+            "events": {},
+            "commands": {},
+            "children": true,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Button, Column, Text, TopAppBar } from \"tinyui-core\";\nimport chevronLeft from \"@material-symbols/svg-400/outlined/chevron_left.svg\";\n\nexport default function Example(props: { onSave: () => void }) {\n    return (\n        <Column width=\"fill\" height=\"fill\">\n            <TopAppBar title=\"Edit profile\" backIcon={chevronLeft} backLabel=\"Back\">\n                {/* children are the actions at the end of the bar */}\n                <Button text=\"Save\" variant=\"text\" onClick={() => props.onSave()} />\n            </TopAppBar>\n            <Text text=\"The page goes here\" padding={16} />\n        </Column>\n    );\n}\n"
+        },
+        {
+            "name": "BackHandler",
+            "doc": "While `enabled`, system back (the `TopAppBar` back button sends one too) fires `onBack` instead of reaching the host's navigation; draws nothing. Declared up front because the host cannot ask JS at the moment of the gesture. Of several enabled ones, the last composed wins. Inert in a host without a back dispatcher.",
+            "props": {
+                "enabled": {
+                    "kind": "boolean",
+                    "default": true
+                }
+            },
+            "events": {
+                "onBack": {}
+            },
+            "commands": {},
+            "children": false,
+            "layout": false,
+            "intrinsics": true,
+            "example": "import { BackHandler, Column, signal, TextField } from \"tinyui-core\";\nimport { navigation, ui } from \"tinyui-native\";\n\nexport default function Example() {\n    const [dirty, setDirty] = signal(false);\n    async function leave() {\n        if (await ui.confirm({ message: \"Discard your changes?\", confirm: \"Discard\", cancel: \"Keep editing\" })) navigation.pop();\n    }\n    return (\n        <Column width=\"fill\" padding={16}>\n            <TextField width=\"fill\" placeholder=\"Note\" onChange={() => setDirty(true)} />\n            {/* only while there is something to lose; otherwise back goes to the host as usual */}\n            <BackHandler enabled={dirty()} onBack={() => void leave()} />\n        </Column>\n    );\n}\n"
+        },
+        {
+            "name": "Menu",
+            "doc": "M3 dropdown menu next to its parent, which is the anchor; the items are its `Option` children. Shown while `open`; a pick (`onSelect`) or a tap outside (`onDismiss`) has already closed it when reported, and it stays closed until `open` goes false and true again.",
+            "props": {
+                "open": {
+                    "kind": "boolean",
+                    "required": true
+                }
+            },
+            "events": {
+                "onSelect": {
+                    "value": {
+                        "kind": "string"
+                    }
+                },
+                "onDismiss": {}
+            },
+            "commands": {},
+            "children": true,
+            "layout": false,
+            "intrinsics": true,
+            "example": "import { Icon, Menu, Option, Row, signal, Text } from \"tinyui-core\";\nimport arrowDown from \"@material-symbols/svg-400/outlined/keyboard_arrow_down.svg\";\n\nexport default function Example() {\n    const [open, setOpen] = signal(false);\n    const [sort, setSort] = signal(\"newest\");\n    return (\n        // the parent is the anchor: the menu drops from this Row\n        <Row role=\"button\" align=\"center\" gap={4} padding={8} onClick={() => setOpen(true)}>\n            <Text text={`Sort: ${sort()}`} style=\"labelLarge\" />\n            <Icon icon={arrowDown} size={20} />\n            <Menu open={open()} onDismiss={() => setOpen(false)} onSelect={(e) => { setOpen(false); setSort(e.value); }}>\n                <Option value=\"newest\" text=\"Newest first\" />\n                <Option value=\"oldest\" text=\"Oldest first\" />\n            </Menu>\n        </Row>\n    );\n}\n"
+        },
+        {
+            "name": "Tabs",
+            "doc": "M3 primary tab row; the tabs are its `Option` children, sharing the width equally. The selection is the page's: `onSelect` reports the tap, `value` shows it.",
+            "props": {
+                "value": {
+                    "kind": "string",
+                    "doc": "value of the selected Option; unset or unmatched selects none (not `selected`, the common selectable-container prop)"
+                }
+            },
+            "events": {
+                "onSelect": {
+                    "value": {
+                        "kind": "string"
+                    }
+                }
+            },
+            "commands": {},
+            "children": true,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Column, Option, Show, signal, Tabs, Text } from \"tinyui-core\";\n\nexport default function Example() {\n    const [method, setMethod] = signal(\"email\");\n    return (\n        <Column width=\"fill\" gap={16}>\n            {/* the row only reports the tap; what shows under it is the page's choice */}\n            <Tabs width=\"fill\" value={method()} onSelect={(e) => setMethod(e.value)}>\n                <Option value=\"email\" text=\"Email\" />\n                <Option value=\"phone\" text=\"Phone\" />\n            </Tabs>\n            <Show when={method() === \"email\"} fallback={() => <Text text=\"Sign in with your phone number\" padding={16} />}>\n                {() => <Text text=\"Sign in with your email address\" padding={16} />}\n            </Show>\n        </Column>\n    );\n}\n"
+        },
+        {
+            "name": "SectionHeader",
+            "doc": "The heading of a group of rows in a LazyColumn: a Box the list keeps at its top while the group scrolls under it. Anywhere else, or with `sticky` off, it is a plain Box.",
+            "props": {
+                "index": {
+                    "kind": "string",
+                    "doc": "this group's label on the list's IndexBar: the value of one of its Options. Unset keeps the group out of the index"
+                },
+                "sticky": {
+                    "kind": "boolean",
+                    "default": true,
+                    "doc": "stays at the top of the list while its rows scroll under it; give it an opaque background"
+                },
+                "align": {
+                    "kind": "enum",
+                    "default": "topStart",
+                    "values": [
+                        "topStart",
+                        "topCenter",
+                        "topEnd",
+                        "centerStart",
+                        "center",
+                        "centerEnd",
+                        "bottomStart",
+                        "bottomCenter",
+                        "bottomEnd"
+                    ]
+                }
+            },
+            "events": {
+                "onClick": {}
+            },
+            "commands": {},
+            "children": true,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { For, LazyColumn, SectionHeader, Text } from \"tinyui-core\";\n\ntype Row = { key: string; title: string } | { key: string; name: string };\n\nconst ROWS: Row[] = [\n    { key: \"h:A\", title: \"A\" },\n    { key: \"ada\", name: \"Ada\" },\n    { key: \"alan\", name: \"Alan\" },\n    { key: \"h:G\", title: \"G\" },\n    { key: \"grace\", name: \"Grace\" },\n];\n\nexport default function Example() {\n    return (\n        <LazyColumn width=\"fill\" height=\"fill\">\n            {/* headers are rows of the same list as what they head */}\n            <For each={ROWS} key={(row) => row.key}>\n                {(row) => {\n                    const r = row();\n                    return \"title\" in r\n                        ? (\n                            <SectionHeader width=\"fill\" height={36} paddingHorizontal={16} background=\"surfaceVariant\" align=\"centerStart\">\n                                <Text text={r.title} style=\"bodySmall\" />\n                            </SectionHeader>\n                        )\n                        : <Text text={r.name} width=\"fill\" padding={16} />;\n                }}\n            </For>\n        </LazyColumn>\n    );\n}\n"
+        },
+        {
+            "name": "IndexBar",
+            "doc": "The strip of short labels beside a long list (the A–Z of a contact list). Put it in a LazyColumn, as a direct child: it floats over the list's end edge and is not one of its rows. A tap or a slide over it takes the list to the SectionHeader whose `index` is that label; the highlighted label is the group the list is at. The labels are its `Option` children; without any, the `index` of each SectionHeader in order.",
+            "props": {
+                "label": {
+                    "kind": "string",
+                    "doc": "what a screen reader calls it"
+                }
+            },
+            "events": {},
+            "commands": {},
+            "children": true,
+            "layout": false,
+            "intrinsics": true,
+            "example": "import { For, IndexBar, LazyColumn, SectionHeader, Text } from \"tinyui-core\";\n\ntype Row = { key: string; title: string } | { key: string; name: string };\n\nconst ROWS: Row[] = [\n    { key: \"h:A\", title: \"A\" },\n    { key: \"ada\", name: \"Ada\" },\n    { key: \"alan\", name: \"Alan\" },\n    { key: \"h:G\", title: \"G\" },\n    { key: \"grace\", name: \"Grace\" },\n];\n\nexport default function Example() {\n    return (\n        <LazyColumn width=\"fill\" height=\"fill\">\n            {/* a direct child of the list; without Option children its labels are the headers' `index` values */}\n            <IndexBar label=\"Index\" />\n            <For each={ROWS} key={(row) => row.key}>\n                {(row) => {\n                    const r = row();\n                    return \"title\" in r\n                        ? (\n                            <SectionHeader index={r.title} width=\"fill\" height={36} paddingHorizontal={16} background=\"surfaceVariant\" align=\"centerStart\">\n                                <Text text={r.title} style=\"bodySmall\" />\n                            </SectionHeader>\n                        )\n                        : <Text text={r.name} width=\"fill\" padding={16} />;\n                }}\n            </For>\n        </LazyColumn>\n    );\n}\n"
+        },
+        {
+            "name": "Image",
+            "doc": "A picture: an image imported from the package (`import hero from \"./hero.png\"`) or an https URL. Give it a width and a height: it takes that box before the picture arrives, so nothing moves when it does.",
+            "props": {
+                "src": {
+                    "kind": "string",
+                    "required": true,
+                    "doc": "an imported image, or an https URL; anything else draws nothing and is reported"
+                },
+                "contentScale": {
+                    "kind": "enum",
+                    "default": "fit",
+                    "doc": "fit: whole picture inside the box; crop: fills the box, edges cut; fill: stretched to the box",
+                    "values": [
+                        "fit",
+                        "crop",
+                        "fill"
+                    ]
+                },
+                "label": {
+                    "kind": "string",
+                    "doc": "what a screen reader says; leave unset for a decorative picture"
+                }
+            },
+            "events": {},
+            "commands": {},
+            "children": false,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { Image } from \"tinyui-core\";\n\nexport default function Example(props: { url: string }) {\n    // an https URL here; a picture of the package is `import cover from \"./cover.png\"` and `src={cover}`\n    return <Image src={props.url} width=\"fill\" height={180} contentScale=\"crop\" cornerRadius={12} label=\"Cover photo\" />;\n}\n"
+        },
+        {
+            "name": "TabPager",
+            "doc": "A row of tabs over the content they switch between, which also follows a sideways swipe (docs/tab-pager.md). Each `Tab` child is one tab and its content. Which tab is showing lives on the Kotlin side: the page names where to start, hears `onChange` and sends `select`.",
+            "props": {
+                "initialValue": {
+                    "kind": "string",
+                    "initial": true,
+                    "doc": "value of the Tab to start at; unset or unmatched starts at the first"
+                },
+                "scrollable": {
+                    "kind": "boolean",
+                    "default": false,
+                    "doc": "tabs as wide as their labels in a row that scrolls, for more tabs than fit side by side; off, they share the width equally"
+                },
+                "swipe": {
+                    "kind": "boolean",
+                    "default": true,
+                    "doc": "off for content with a sideways gesture of its own: the tabs and `select` still switch"
+                }
+            },
+            "events": {
+                "onChange": {
+                    "value": {
+                        "kind": "string",
+                        "doc": "of the Tab now showing; once it has come to rest, not while it slides"
+                    }
+                }
+            },
+            "commands": {
+                "select": {
+                    "value": {
+                        "kind": "string"
+                    }
+                }
+            },
+            "children": true,
+            "layout": true,
+            "intrinsics": false,
+            "example": "import { Button, Column, ref, signal, Tab, TabPager, Text, type TabPagerCommands } from \"tinyui-core\";\n\nexport default function Example() {\n    // the pager owns which tab shows; this is only what the page last heard\n    const [tab, setTab] = signal(\"open\");\n    const pager = ref<TabPagerCommands>();\n    return (\n        <Column width=\"fill\" height=\"fill\">\n            <Button text={`Showing ${tab()}: go to closed`} variant=\"text\" onClick={() => pager.cmd(\"select\", { value: \"closed\" })} />\n            <TabPager ref={pager} width=\"fill\" weight={1} initialValue=\"open\" onChange={(e) => setTab(e.value)}>\n                <Tab value=\"open\" text=\"Open\">\n                    <Text text=\"Open orders\" padding={16} />\n                </Tab>\n                <Tab value=\"closed\" text=\"Closed\">\n                    <Text text=\"Closed orders\" padding={16} />\n                </Tab>\n            </TabPager>\n        </Column>\n    );\n}\n"
+        },
+        {
+            "name": "Tab",
+            "doc": "One tab of its parent TabPager: `text` on the tab row, the children as what shows under it. Renders nothing anywhere else.",
+            "props": {
+                "value": {
+                    "kind": "string",
+                    "required": true,
+                    "doc": "names this tab in `initialValue`, `onChange` and `select`; unique within its TabPager"
+                },
+                "text": {
+                    "kind": "string",
+                    "required": true
+                }
+            },
+            "events": {},
+            "commands": {},
+            "children": true,
+            "layout": false,
+            "intrinsics": true,
+            "example": "import { For, LazyColumn, Tab, TabPager, Text } from \"tinyui-core\";\n\nconst STATUSES = [\n    { value: \"all\", text: \"All\" },\n    { value: \"unpaid\", text: \"Unpaid\" },\n    { value: \"done\", text: \"Done\" },\n];\n\nexport default function Example() {\n    return (\n        <TabPager width=\"fill\" height=\"fill\">\n            <For each={STATUSES} key={(s) => s.value}>\n                {(s) => (\n                    // one tab and the content under it; each keeps its own scroll position\n                    <Tab value={s().value} text={s().text}>\n                        <Orders status={s().value} />\n                    </Tab>\n                )}\n            </For>\n        </TabPager>\n    );\n}\n\nfunction Orders(props: { status: string }) {\n    const rows = Array.from({ length: 40 }, (_, i) => i + 1);\n    return (\n        <LazyColumn width=\"fill\" height=\"fill\">\n            <For each={rows} key={(n) => n}>\n                {(n) => <Text text={`${props.status} order ${n()}`} width=\"fill\" padding={16} />}\n            </For>\n        </LazyColumn>\n    );\n}\n"
+        },
+        {
+            "name": "PullToRefresh",
+            "doc": "The node behind `PullToRefresh`: an M3 pull-to-refresh around scrolling content. A pull past the threshold shows the indicator and fires `onRefresh`; the indicator stays until the `finish` command. Pages use the `PullToRefresh` component of tinyui-core, which sends `finish` when what `onRefresh` returned has settled.",
+            "props": {
+                "enabled": {
+                    "kind": "boolean",
+                    "default": true,
+                    "doc": "false ignores the pull; a refresh already running goes on"
+                }
+            },
+            "events": {
+                "onRefresh": {}
+            },
+            "commands": {
+                "finish": {}
+            },
+            "children": true,
+            "layout": true,
+            "intrinsics": true,
+            "example": "import { For, LazyColumn, PullToRefresh, signal, Text } from \"tinyui-core\";\nimport { ui } from \"tinyui-native\";\n\nexport default function Example(props: { load: () => Promise<string[]> }) {\n    const [rows, setRows] = signal<string[]>([]);\n    // the indicator stays until this settles; the rows on screen stay until the new ones are here\n    async function refresh() {\n        try {\n            setRows(await props.load());\n        } catch {\n            // a failure is this handler's to show\n            void ui.toast(\"Could not refresh\");\n        }\n    }\n    return (\n        <PullToRefresh width=\"fill\" height=\"fill\" onRefresh={refresh}>\n            <LazyColumn width=\"fill\" height=\"fill\">\n                <For each={rows()} key={(row) => row}>\n                    {(row) => <Text text={row()} width=\"fill\" padding={16} />}\n                </For>\n            </LazyColumn>\n        </PullToRefresh>\n    );\n}\n"
+        }
+    ]
+}

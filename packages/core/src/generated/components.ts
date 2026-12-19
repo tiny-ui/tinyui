@@ -6,21 +6,35 @@ export type ColorToken = "primary" | "onPrimary" | "primaryContainer" | "onPrima
 export type ColorValue = `#${string}` | ColorToken;
 
 export interface LayoutProps {
+    /** share of the parent's remaining main-axis space; only as a direct child of Row / Column */
     weight?: number;
+    /** animates its own size when its content grows or shrinks (Compose animateContentSize), e.g. a section that expands */
     animateSize?: boolean;
+    /** dp, or fill / wrap */
     width?: number | "fill" | "wrap";
+    /** dp, or fill / wrap */
     height?: number | "fill" | "wrap";
+    /** keeps its room but is not drawn, tapped or read (CSS visibility: hidden, Android INVISIBLE); for a node that should not take room, do not render it */
     invisible?: boolean;
+    /** 0 to 1, the node and its subtree drawn at that alpha, background and border included (CSS opacity); it still takes room and taps */
     opacity?: number;
+    /** clips background and content */
     cornerRadius?: number;
     background?: ColorValue;
+    /** drawn inside the corner radius; color defaults to the outline token */
     borderWidth?: number;
     borderColor?: ColorValue;
+    /** all four sides */
     padding?: number;
+    /** start and end; overrides padding on that axis */
     paddingHorizontal?: number;
+    /** top and bottom; overrides padding on that axis */
     paddingVertical?: number;
+    /** what a screen reader announces the clickable container as */
     role?: "button" | "checkbox" | "switch" | "radio" | "tab";
+    /** makes the clickable container one selectable node (announced selected / not selected) */
     selected?: boolean;
+    /** what a press on the clickable container draws; unset, M3's ripple. none draws nothing (a tab whose selected look is the feedback); the tap, selection and screen reader stay */
     pressEffect?: "none";
 }
 
@@ -29,13 +43,25 @@ export interface ColumnClickPayload {
 
 /** Vertical stack. */
 export interface ColumnProps extends LayoutProps {
-    /** space between children */
+    /**
+     * space between children
+     * @default 0
+     */
     gap?: number;
-    /** cross axis; stretch gives every child without its own width the width of the widest one */
+    /**
+     * cross axis; stretch gives every child without its own width the width of the widest one
+     * @default "start"
+     */
     align?: "start" | "center" | "end" | "stretch";
-    /** main axis */
+    /**
+     * main axis
+     * @default "start"
+     */
     justify?: "start" | "center" | "end" | "spaceBetween";
-    /** scrolls along the main axis; padding stays outside the scrolling content */
+    /**
+     * scrolls along the main axis; padding stays outside the scrolling content
+     * @default false
+     */
     scroll?: boolean;
     onClick?: (e: ColumnClickPayload) => void;
     children?: Children;
@@ -46,13 +72,25 @@ export interface RowClickPayload {
 
 /** Horizontal stack. */
 export interface RowProps extends LayoutProps {
-    /** space between children */
+    /**
+     * space between children
+     * @default 0
+     */
     gap?: number;
-    /** cross axis; stretch gives every child without its own height the height of the tallest one */
+    /**
+     * cross axis; stretch gives every child without its own height the height of the tallest one
+     * @default "start"
+     */
     align?: "start" | "center" | "end" | "stretch";
-    /** main axis */
+    /**
+     * main axis
+     * @default "start"
+     */
     justify?: "start" | "center" | "end" | "spaceBetween";
-    /** scrolls along the main axis; padding stays outside the scrolling content */
+    /**
+     * scrolls along the main axis; padding stays outside the scrolling content
+     * @default false
+     */
     scroll?: boolean;
     onClick?: (e: RowClickPayload) => void;
     children?: Children;
@@ -63,6 +101,7 @@ export interface BoxClickPayload {
 
 /** Children stacked on top of each other. */
 export interface BoxProps extends LayoutProps {
+    /** @default "topStart" */
     align?: "topStart" | "topCenter" | "topEnd" | "centerStart" | "center" | "centerEnd" | "bottomStart" | "bottomCenter" | "bottomEnd";
     onClick?: (e: BoxClickPayload) => void;
     children?: Children;
@@ -79,7 +118,10 @@ export interface TextLinkClickPayload {
 export interface TextProps extends LayoutProps {
     /** shown exactly as given unless `markup` is set */
     text: string;
-    /** true reads the inline marks in `text`: `**bold**` spans render bold, `[label](id)` spans render as links that report onLinkClick. Flat, no nesting; stray marks stay literal. Leave it off for text that is data (a name, a masked address), where `**` is content */
+    /**
+     * true reads the inline marks in `text`: `**bold**` spans render bold, `[label](id)` spans render as links that report onLinkClick. Flat, no nesting; stray marks stay literal. Leave it off for text that is data (a name, a masked address), where `**` is content
+     * @default false
+     */
     markup?: boolean;
     /** Material 3 text style; fontSize / fontWeight override its fields */
     style?: "displayLarge" | "displayMedium" | "displaySmall" | "headlineLarge" | "headlineMedium" | "headlineSmall" | "titleLarge" | "titleMedium" | "titleSmall" | "bodyLarge" | "bodyMedium" | "bodySmall" | "labelLarge" | "labelMedium" | "labelSmall";
@@ -87,8 +129,12 @@ export interface TextProps extends LayoutProps {
     fontSize?: number;
     /** 400 / 500 / 600 / 700 */
     fontWeight?: "normal" | "medium" | "semibold" | "bold";
-    /** 0 = unlimited */
+    /**
+     * 0 = unlimited
+     * @default 0
+     */
     maxLines?: number;
+    /** @default "start" */
     align?: "start" | "center" | "end";
     onClick?: (e: TextClickPayload) => void;
     onLinkClick?: (e: TextLinkClickPayload) => void;
@@ -99,8 +145,11 @@ export interface ButtonClickPayload {
 
 /** Label is `text`, or the children when given (an indicator, an icon and a label…); children win. */
 export interface ButtonProps extends LayoutProps {
+    /** @default "" */
     text?: string;
+    /** @default true */
     enabled?: boolean;
+    /** @default "filled" */
     variant?: "filled" | "outlined" | "text";
     onClick?: (e: ButtonClickPayload) => void;
     children?: Children;
@@ -112,6 +161,7 @@ export interface RadioButtonClickPayload {
 /** Selection lives in JS: `onClick` reports the tap, `selected` is a plain prop. */
 export interface RadioButtonProps extends LayoutProps {
     selected: boolean;
+    /** @default true */
     enabled?: boolean;
     onClick?: (e: RadioButtonClickPayload) => void;
 }
@@ -153,17 +203,30 @@ export type TextFieldCommands = {
 
 /** Text and cursor live on the Kotlin side; JS gets notified and issues commands (docs/adr-004 §3.3). */
 export interface TextFieldProps extends LayoutProps {
+    /**
+     * Read once, when the node is created; later values are ignored.
+     * @default ""
+     */
     initialText?: string;
-    /** takes focus once, when the field first appears, and brings the keyboard up; later focus changes go through the focus command */
+    /**
+     * takes focus once, when the field first appears, and brings the keyboard up; later focus changes go through the focus command Read once, when the node is created; later values are ignored.
+     * @default false
+     */
     autoFocus?: boolean;
+    /** @default "" */
     placeholder?: string;
+    /** @default true */
     singleLine?: boolean;
     /** the host's smaller field (TinyUIDefaults.smallTextField: a search field shorter than the form fields); unset, the host's field (TinyUIDefaults.textField). Height and padding go together, the page writes no number */
     size?: "small";
+    /** @default "text" */
     keyboard?: "text" | "number" | "email" | "phone" | "password";
     /** masks the text; unset follows keyboard="password", so a visibility toggle just flips it */
     secure?: boolean;
-    /** error colours on the outline, label and supportingText */
+    /**
+     * error colours on the outline, label and supportingText
+     * @default false
+     */
     error?: boolean;
     /** one line under the field: a hint, or the error message while error is true */
     supportingText?: string;
@@ -179,9 +242,15 @@ export interface TextFieldProps extends LayoutProps {
     trailingIcon?: string;
     /** size of the trailing icon; unset, the icon's own size (24dp for a packaged icon). The 48dp tap target stays */
     trailingIconSize?: number;
-    /** next moves focus to the following field */
+    /**
+     * next moves focus to the following field
+     * @default "done"
+     */
     imeAction?: "done" | "next";
-    /** 0 = unlimited; longer input is cut, not rejected */
+    /**
+     * 0 = unlimited; longer input is cut, not rejected
+     * @default 0
+     */
     maxLength?: number;
     /** what the field holds, so the system can offer it; oneTimeCode offers a code just received by SMS. Unset, the system decides */
     autofill?: "oneTimeCode";
@@ -211,6 +280,7 @@ export type LazyColumnCommands = {
 
 /** Virtualised vertical list; children are usually a <For>. */
 export interface LazyColumnProps extends LayoutProps {
+    /** @default 0 */
     gap?: number;
     onReachEnd?: (e: LazyColumnReachEndPayload) => void;
     onScrollEnd?: (e: LazyColumnScrollEndPayload) => void;
@@ -228,6 +298,7 @@ export interface IconClickPayload {
 /** A single-colour icon whose data comes with the package (`import bolt from "….svg"`); tinted, never ships an icon set. */
 export interface IconProps extends LayoutProps {
     icon: string;
+    /** @default 24 */
     size?: number;
     /** defaults to the content colour */
     tint?: ColorValue;
@@ -238,7 +309,9 @@ export interface IconProps extends LayoutProps {
 
 /** Indeterminate M3 loading indicator. */
 export interface LoadingProps extends LayoutProps {
+    /** @default 24 */
     size?: number;
+    /** @default "primary" */
     color?: ColorValue;
 }
 
@@ -257,11 +330,19 @@ export interface BottomSheetProps {
 
 /** M3 horizontal divider: a full-width line. Inset it with paddingHorizontal. */
 export interface DividerProps extends LayoutProps {
+    /** @default 1 */
     thickness?: number;
+    /** @default "outlineVariant" */
     color?: ColorValue;
-    /** length of each dash; 0 draws M3's solid line */
+    /**
+     * length of each dash; 0 draws M3's solid line
+     * @default 0
+     */
     dash?: number;
-    /** space between dashes; 0 is as long as `dash`. Only read when `dash` is set */
+    /**
+     * space between dashes; 0 is as long as `dash`. Only read when `dash` is set
+     * @default 0
+     */
     dashGap?: number;
 }
 
@@ -271,6 +352,7 @@ export interface CheckboxClickPayload {
 /** Same model as RadioButton: `onClick` reports the tap, `checked` is a plain prop the page owns. */
 export interface CheckboxProps extends LayoutProps {
     checked: boolean;
+    /** @default true */
     enabled?: boolean;
     onClick?: (e: CheckboxClickPayload) => void;
 }
@@ -302,16 +384,32 @@ export type CodeFieldCommands = {
 
 /** A row of digit cells over one input; text, focus and the IME stay on the Kotlin side like TextField (docs/adr-004 §3.3). */
 export interface CodeFieldProps extends LayoutProps {
-    /** number of cells, 1 to 12; input stops there */
+    /**
+     * number of cells, 1 to 12; input stops there
+     * @default 6
+     */
     length?: number;
-    /** takes focus once, when the field first appears, and brings the keyboard up; later focus changes go through the focus command */
+    /**
+     * takes focus once, when the field first appears, and brings the keyboard up; later focus changes go through the focus command Read once, when the node is created; later values are ignored.
+     * @default false
+     */
     autoFocus?: boolean;
-    /** shows a dot instead of each digit */
+    /**
+     * shows a dot instead of each digit
+     * @default false
+     */
     secure?: boolean;
+    /** @default true */
     enabled?: boolean;
-    /** error colour on the cell outlines */
+    /**
+     * error colour on the cell outlines
+     * @default false
+     */
     error?: boolean;
-    /** oneTimeCode lets the system offer a code it just received by SMS; none keeps it from offering anything, saved passwords included */
+    /**
+     * oneTimeCode lets the system offer a code it just received by SMS; none keeps it from offering anything, saved passwords included
+     * @default "none"
+     */
     autofill?: "none" | "oneTimeCode";
     onChange?: (e: CodeFieldChangePayload) => void;
     onComplete?: (e: CodeFieldCompletePayload) => void;
@@ -329,8 +427,10 @@ export interface SelectClickPayload {
 export interface SelectProps extends LayoutProps {
     /** value of the chosen Option; unset or unmatched shows the placeholder (not `selected`, the common selectable-container prop) */
     value?: string;
+    /** @default "" */
     placeholder?: string;
     label?: string;
+    /** @default true */
     enabled?: boolean;
     /** the host's smaller field (TinyUIDefaults.smallTextField: a search field shorter than the form fields); unset, the host's field (TinyUIDefaults.textField). Height and padding go together, the page writes no number */
     size?: "small";
@@ -351,9 +451,15 @@ export interface PopoverDismissPayload {
 /** Card floating next to its parent, which is the anchor; children are its content. Shown while `open`; it never takes focus, so the keyboard stays up. `onDismiss` reports a tap outside, the page decides whether to close. */
 export interface PopoverProps {
     open: boolean;
-    /** preferred side of the anchor; flips when that side has no room */
+    /**
+     * preferred side of the anchor; flips when that side has no room
+     * @default "below"
+     */
     placement?: "above" | "below";
-    /** as wide as the anchor instead of its content */
+    /**
+     * as wide as the anchor instead of its content
+     * @default false
+     */
     matchAnchorWidth?: boolean;
     onDismiss?: (e: PopoverDismissPayload) => void;
     children?: Children;
@@ -376,6 +482,7 @@ export interface BackHandlerBackPayload {
 
 /** While `enabled`, system back (the `TopAppBar` back button sends one too) fires `onBack` instead of reaching the host's navigation; draws nothing. Declared up front because the host cannot ask JS at the moment of the gesture. Of several enabled ones, the last composed wins. Inert in a host without a back dispatcher. */
 export interface BackHandlerProps {
+    /** @default true */
     enabled?: boolean;
     onBack?: (e: BackHandlerBackPayload) => void;
 }
@@ -414,8 +521,12 @@ export interface SectionHeaderClickPayload {
 export interface SectionHeaderProps extends LayoutProps {
     /** this group's label on the list's IndexBar: the value of one of its Options. Unset keeps the group out of the index */
     index?: string;
-    /** stays at the top of the list while its rows scroll under it; give it an opaque background */
+    /**
+     * stays at the top of the list while its rows scroll under it; give it an opaque background
+     * @default true
+     */
     sticky?: boolean;
+    /** @default "topStart" */
     align?: "topStart" | "topCenter" | "topEnd" | "centerStart" | "center" | "centerEnd" | "bottomStart" | "bottomCenter" | "bottomEnd";
     onClick?: (e: SectionHeaderClickPayload) => void;
     children?: Children;
@@ -432,7 +543,10 @@ export interface IndexBarProps {
 export interface ImageProps extends LayoutProps {
     /** an imported image, or an https URL; anything else draws nothing and is reported */
     src: string;
-    /** fit: whole picture inside the box; crop: fills the box, edges cut; fill: stretched to the box */
+    /**
+     * fit: whole picture inside the box; crop: fills the box, edges cut; fill: stretched to the box
+     * @default "fit"
+     */
     contentScale?: "fit" | "crop" | "fill";
     /** what a screen reader says; leave unset for a decorative picture */
     label?: string;
@@ -453,11 +567,17 @@ export type TabPagerCommands = {
 
 /** A row of tabs over the content they switch between, which also follows a sideways swipe (docs/tab-pager.md). Each `Tab` child is one tab and its content. Which tab is showing lives on the Kotlin side: the page names where to start, hears `onChange` and sends `select`. */
 export interface TabPagerProps extends LayoutProps {
-    /** value of the Tab to start at; unset or unmatched starts at the first */
+    /** value of the Tab to start at; unset or unmatched starts at the first Read once, when the node is created; later values are ignored. */
     initialValue?: string;
-    /** tabs as wide as their labels in a row that scrolls, for more tabs than fit side by side; off, they share the width equally */
+    /**
+     * tabs as wide as their labels in a row that scrolls, for more tabs than fit side by side; off, they share the width equally
+     * @default false
+     */
     scrollable?: boolean;
-    /** off for content with a sideways gesture of its own: the tabs and `select` still switch */
+    /**
+     * off for content with a sideways gesture of its own: the tabs and `select` still switch
+     * @default true
+     */
     swipe?: boolean;
     onChange?: (e: TabPagerChangePayload) => void;
     ref?: Ref<TabPagerCommands>;
@@ -484,7 +604,10 @@ export type PullToRefreshCommands = {
 
 /** The node behind `PullToRefresh`: an M3 pull-to-refresh around scrolling content. A pull past the threshold shows the indicator and fires `onRefresh`; the indicator stays until the `finish` command. Pages use the `PullToRefresh` component of tinyui-core, which sends `finish` when what `onRefresh` returned has settled. */
 export interface PullToRefreshProps extends LayoutProps {
-    /** false ignores the pull; a refresh already running goes on */
+    /**
+     * false ignores the pull; a refresh already running goes on
+     * @default true
+     */
     enabled?: boolean;
     onRefresh?: (e: PullToRefreshRefreshPayload) => void;
     ref?: Ref<PullToRefreshCommands>;

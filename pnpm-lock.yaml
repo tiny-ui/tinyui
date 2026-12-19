@@ -107,6 +107,12 @@ importers:
       tinyui-cli:
         specifier: workspace:*
         version: link:../packages/cli
+      tinyui-core:
+        specifier: workspace:*
+        version: link:../packages/core
+      tinyui-native:
+        specifier: workspace:*
+        version: link:../packages/native
 
 packages:
 

@@ -6,14 +6,20 @@
 
 ## 1. schema 是唯一真值
 
-组件的 prop / 事件 / 命令声明只写一处：顶层 `schema/` 目录，TS 写的声明式 DSL，一个组件一个文件，`schema/index.ts` 汇总。`pnpm schema`（即 `tinyui schema`）执行它，生成两份产物并提交进仓，CI 用 `pnpm schema:check` 保证没有手改：
+组件的 prop / 事件 / 命令声明只写一处：顶层 `schema/` 目录，TS 写的声明式 DSL，一个组件一个文件，`schema/index.ts` 汇总。`pnpm schema`（即 `tinyui schema`）执行它，生成四份产物并提交进仓，CI 用 `pnpm schema:check` 保证没有手改：
 
 | 产物 | 内容 | 谁用 |
 |---|---|---|
 | `packages/core/src/generated/components.ts` | `XxxProps`（JSX 属性类型）、`XxxYyyPayload`（事件 payload）、`XxxCommands`（命令参数表，配 `ref<XxxCommands>()`）、`IntrinsicElements`、组件名常量 | 业务的类型检查 |
 | `compose/.../components/generated/BuiltinSchemas.kt` | 每个组件一个 `ComponentSchema`，prop 的类型 / 默认值 / `required` / `initial`，事件与命令的字段表 | Kotlin 注册表：写入时转换、E5 校验、清单下发 |
+| `packages/core/docs/components.md` | 组件参考：每个组件一节，说明、prop 表（类型、默认值、说明）、事件、命令、示例；另有公共布局 prop 与主题 token | 写页面的人和编码 Agent。随 `tinyui-core` 发布，页面工程里是 `node_modules/tinyui-core/docs/components.md`，与装的版本一致 |
+| `packages/core/docs/components.json` | 同一份参考的数据形态：`layoutProps`、`colorTokens`、`textStyles`、`components`（schema 原样，加 `example`） | 要查询或校验组件契约的工具 |
 
-Kotlin 侧的 composable 仍手写，与 schema 一样一个组件一个文件。`compose/.../components/` 的包根是组件的公开契约（`ComponentSchema`、`ComponentRegistry`、`NodeScope`、`UINode`、`Theme`、`TinyUIDefaults`）和内置组件的入口 `Builtins.kt`：后者是注册表，一行一个 `register(BuiltinSchemas.Text) { scope -> TextComponent(scope) }`，不放实现。`NodeScope` 只有一个实现，在 `NodeRenderer.kt`：它只认注册表和两个出口（节点的事件、组件绕过去的页面错误），不认页面，所以组件测试直接用它渲染节点，和线上走同一套 props 默认值、布局 modifier 与子节点渲染。实现在子包 `components/impl/`，里面的声明全是 `internal`：`<组件名>.kt` 里是 `XxxComponent(scope)` 和只为它服务的辅助代码，几个组件共用的进独立文件（`RowColumn.kt`：`Row` / `Column` 的 `gap`、`weight`、`stretch`；`Payload.kt`：事件 payload）。宿主扩展组件（`acme.ProductCard`）用同一套 DSL（`import … from "tinyui-cli/schema"`）生成到宿主自己的包里，本仓不含。
+`XxxProps` 的注释带着类型表达不了的三样：`doc`、默认值（`@default`）、`initial`（「只在创建时读一次」），公共布局 prop 同样。编辑器悬停和类型报错处看到的就是它。
+
+**示例**在 `schema/examples/<组件名>.tsx`，一个组件一个文件，是完整的 TSX 模块（带 import），原样嵌进上面两份参考。它们是真代码而不是字符串：`schema/` 的 `tsc` 查类型，`tinyui schema` 按页面的 JSX 规则（[jsx-transform.md](./jsx-transform.md) §3）查写法，所以参考里的示例不会悄悄过期。给了 `--examples` 时每个组件都要有一个，多出来的文件（组件已删）同样报错。
+
+Kotlin 侧的 composable 仍手写，与 schema 一样一个组件一个文件。`compose/.../components/` 的包根是组件的公开契约（`ComponentSchema`、`ComponentRegistry`、`NodeScope`、`UINode`、`Theme`、`TinyUIDefaults`）和内置组件的入口 `Builtins.kt`：后者是注册表，一行一个 `register(BuiltinSchemas.Text) { scope -> TextComponent(scope) }`，不放实现。`NodeScope` 只有一个实现，在 `NodeRenderer.kt`：它只认注册表和两个出口（节点的事件、组件绕过去的页面错误），不认页面，所以组件测试直接用它渲染节点，和线上走同一套 props 默认值、布局 modifier 与子节点渲染。实现在子包 `components/impl/`，里面的声明全是 `internal`：`<组件名>.kt` 里是 `XxxComponent(scope)` 和只为它服务的辅助代码，几个组件共用的进独立文件（`RowColumn.kt`：`Row` / `Column` 的 `gap`、`weight`、`stretch`；`Payload.kt`：事件 payload）。宿主扩展组件（`acme.ProductCard`）用同一套 DSL（`import … from "tinyui-cli/schema"`）生成到宿主自己的包里，本仓不含；`--md` / `--json` / `--examples` 对它们同样可用，示例文件名即组件全名（`acme.ProductCard.tsx`）。
 
 DSL：
 

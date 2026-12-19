@@ -16,7 +16,8 @@ import { publish } from "./publish.ts";
 import { pull } from "./pull.ts";
 import { parseHostSnapshot } from "./snapshot.ts";
 import { generateKt, generateTs } from "./schema/generate.ts";
-import { loadSchema } from "./schema/load.ts";
+import { loadExamples, loadSchema } from "./schema/load.ts";
+import { generateJson, generateMd } from "./schema/reference.ts";
 
 const USAGE = `usage: tinyui build [--root <dir>] [--out <dir>] [--qjsc <path>] [--js-only] [--version <v>]
        tinyui embed --out <dir> [--root <dir>] [--dist <dir>] [--maps] [--qjsc <path>]
@@ -26,7 +27,7 @@ const USAGE = `usage: tinyui build [--root <dir>] [--out <dir>] [--qjsc <path>] 
        tinyui routes --ts <file> [--schema <file>] [--root <dir>] [--check]
        tinyui hosts download [--host-version <n>] [--out <file>] [--app <a>]
        tinyui keys generate [--out <pem>]
-       tinyui schema --entry <schema.ts> [--ts <file>] [--kt <file> --package <pkg> [--object <Name>]] [--check]
+       tinyui schema --entry <schema.ts> [--ts <file>] [--kt <file> --package <pkg> [--object <Name>]] [--md <file>] [--json <file>] [--examples <dir>] [--check]
        tinyui publish --channel <c> [--app <a>] [--dir <dir>] [--rollout <0-100>]
        tinyui pull --channel <c> --host-version <n> --out <dir> [--app <a>] [--pkg <p> --accept-key <k>]
        tinyui apps create <id> --name <n> [--org <o>]
@@ -91,6 +92,10 @@ schema
   --ts       write JSX prop types here
   --kt       write Kotlin schemas here (with --package, optional --object, default BuiltinSchemas)
   --node-import  where the generated TS imports Node / Ref from (default tinyui-core)
+  --md       write the component reference here, for people and agents to read
+  --json     write the same reference here as data
+  --examples directory holding one <Component>.tsx per component, shown in --md and --json; every component needs one,
+             and each must pass the checks tinyui build makes of a page's JSX
   --check    exit 1 if a target is not already up to date, write nothing
 
 publish    upload a bundle and move the channel pointer (docs/updates.md §6.1)
@@ -267,6 +272,9 @@ const COMMANDS: Record<string, { options: Options; run: (v: Values, positionals:
             package: { type: "string" },
             object: { type: "string", default: "BuiltinSchemas" },
             "node-import": { type: "string", default: "tinyui-core" },
+            md: { type: "string" },
+            json: { type: "string" },
+            examples: { type: "string" },
             check: { type: "boolean", default: false },
         },
         run: (v) => schema(v as Parameters<typeof schema>[0]),
@@ -536,14 +544,18 @@ async function main(argv: string[]): Promise<number> {
     return command.run(values, positionals);
 }
 
-async function schema(v: { entry?: string; ts?: string; kt?: string; package?: string; object: string; check: boolean; "node-import": string }): Promise<number> {
+async function schema(v: { entry?: string; ts?: string; kt?: string; package?: string; object: string; md?: string; json?: string; examples?: string; check: boolean; "node-import": string }): Promise<number> {
     if (!v.entry) throw new Error("schema: --entry is required");
-    if (!v.ts && !v.kt) throw new Error("schema: nothing to generate; pass --ts and/or --kt");
+    if (!v.ts && !v.kt && !v.md && !v.json) throw new Error("schema: nothing to generate; pass --ts, --kt, --md and/or --json");
     if (v.kt && !v.package) throw new Error("schema: --kt needs --package");
+    if (v.examples && !v.md && !v.json) throw new Error("schema: --examples goes into --md and --json; pass one of them");
     const components = await loadSchema(v.entry);
+    const examples = v.examples ? await loadExamples(v.examples, components) : undefined;
     const targets: { file: string; content: string }[] = [];
     if (v.ts) targets.push({ file: v.ts, content: generateTs(components, v["node-import"]) });
     if (v.kt) targets.push({ file: v.kt, content: generateKt(components, v.package!, v.object) });
+    if (v.md) targets.push({ file: v.md, content: generateMd(components, examples) });
+    if (v.json) targets.push({ file: v.json, content: generateJson(components, examples) });
     let stale = 0;
     for (const t of targets) {
         const current = await readFile(t.file, "utf8").catch(() => null);
