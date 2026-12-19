@@ -97,7 +97,7 @@ export default function Counter() {
 
 - There are no hooks and no rules of hooks: `signal`, `memo`, `resource` and the rest are called once in the body, which is exactly what runs once. Do not import anything from `react`.
 - An event handler (`onClick`, `onChange`…) is a plain function; reading state in it reads the current value.
-- `memo(fn)` is a derived value that caches; a plain arrow function as above is enough unless the computation is expensive.
+- A derived value is a function, as `doubled` above. Wrap it in `memo(fn)` only when it is expensive or read by many bindings: `memo` caches it and stops the bindings that read it from re-running when its result is unchanged.
 
 ## Props are live
 
@@ -209,7 +209,7 @@ export default function Orders() {
 | Need | Use |
 |---|---|
 | a value that changes | `const [value, setValue] = signal(initial)`; read `value()`, write `setValue(next)` or `setValue((prev) => …)` |
-| a value computed from others | an arrow function, or `memo(() => …)` to cache it |
+| a value computed from others | a function, `() => …`; `memo(() => …)` when it is expensive ([Components run once](#components-run-once)) |
 | an object or list edited in place | `observable({ … })`: read and assign its properties directly |
 | something to run when values change | `effect(() => …)`, cleaned up with `onCleanup` |
 | state shared by the components of one page | a `signal` or `observable` at the top level of a module: each page runs on its own, so module scope is page scope |
@@ -360,13 +360,15 @@ import { http, navigation, ui } from "tinyui-native";
 export default function Signup() {
     const [email, setEmail] = signal("");
     const [submit, submitting] = action(async () => {
-        if (!email().includes("@")) return void ui.toast("Enter a valid email");
+        // read once: after an await, email() is whatever the field holds by then
+        const address = email();
+        if (!address.includes("@")) return void ui.toast("Enter a valid email");
         try {
-            await http.post("/signup", { email: email() });
+            await http.post("/signup", { email: address });
         } catch {
             return void ui.toast("Sign up failed");
         }
-        navigation.replace("shop/welcome", { name: email() });
+        navigation.replace("shop/welcome", { name: address });
     });
     return (
         <Column width="fill" padding={16} gap={12}>
@@ -378,6 +380,8 @@ export default function Signup() {
 ```
 
 - `running()` (here `submitting()`) is true while it runs: use it to disable the button or show progress.
+- A signal read after an `await` gives its value at that moment. Read what the request is about once, before the first `await`, as `address` above.
+- When the page closes, its code stops with it: nothing after a pending `await` runs, so there is no stale navigation to guard against.
 - **Handle failures inside the action.** Handlers call it as `void submit()`, so an error it lets out reaches no one and is reported as an unhandled rejection.
 - `actionLock()` shares one lock between several actions that must not overlap: `action(fn, { lock })`.
 
@@ -397,6 +401,7 @@ export default function Resend() {
     };
     onCleanup(stop);
     function send() {
+        stop(); // a second tap before the button turns off must not start a second interval
         setLeft(30);
         timer = setInterval(() => {
             setLeft(left() - 1);
