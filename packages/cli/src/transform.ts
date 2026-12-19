@@ -40,7 +40,7 @@ export function transformJsx(file: string, source: string): TransformResult {
         if (FUNCTIONS.has(node.type)) {
             visitFunction(ctx, node);
         } else if (node.type === "MemberExpression" && isNamespaceThunk(ctx, node)) {
-            fail(ctx, node, THUNK_MESSAGE);
+            fail(ctx, node, THUNK_MESSAGE, "thunk");
         } else if (node.type === "JSXElement") {
             for (const attr of (node["openingElement"] as AnyNode)["attributes"] as AnyNode[]) visitAttribute(ctx, attr);
             visitChildren(ctx, node["children"] as AnyNode[]);
@@ -96,7 +96,7 @@ function coreImports(file: string, source: string, program: AnyNode): Pick<Ctx, 
             const name = (imported["name"] ?? imported["value"]) as string;
             if (name === "thunk" && statement["importKind"] !== "type" && specifier["importKind"] !== "type") {
                 const { line, column } = position(source, specifier.start);
-                throw new TransformError(file, line, column, THUNK_MESSAGE);
+                throw new TransformError(file, line, column, withGuide(THUNK_MESSAGE, "thunk"));
             }
             if (SLOT_EXPORTS.has(name)) slots.set(local, name);
         }
@@ -113,16 +113,16 @@ function visitFunction(ctx: Ctx, fn: AnyNode) {
     const { jsx, others } = returned(fn);
     if (jsx.length === 0) return;
     if (fn["async"] === true) {
-        fail(ctx, jsx[0]!, "an async function cannot return JSX: a component is built synchronously, and an async one hands back a Promise; load data with resource() and show it with <Show>");
+        fail(ctx, jsx[0]!, "an async function cannot return JSX: a component is built synchronously, and an async one hands back a Promise; load data with resource() and show it with <Show>", "async");
     }
     for (const node of jsx) {
         const slot = node.type === "JSXFragment" ? "Fragment" : slotName(ctx, (node["openingElement"] as AnyNode)["name"] as AnyNode);
         if (slot === undefined) continue;
         const what = node.type === "JSXFragment" ? "<>…</> is several nodes" : `<${slot}> places its content in the parent's children and is not a node itself`;
-        fail(ctx, node, `${what}; a component, a page and the render function of Show / For / Keyed / BottomSheet return exactly one node: wrap it in a container such as <Column>`);
+        fail(ctx, node, `${what}; a component, a page and the render function of Show / For / Keyed / BottomSheet return exactly one node: wrap it in a container such as <Column>`, "oneNode");
     }
     for (const { node, what } of others) {
-        fail(ctx, node, `this function returns JSX, but ${what} here; a component, a page and the render function of Show / For / Keyed / BottomSheet return exactly one node on every path: show or hide a part with <Show>, a list with <For>`);
+        fail(ctx, node, `this function returns JSX, but ${what} here; a component, a page and the render function of Show / For / Keyed / BottomSheet return exactly one node on every path: show or hide a part with <Show>, a list with <For>`, "oneNode");
     }
 }
 
@@ -219,7 +219,7 @@ function slotName(ctx: Ctx, name: AnyNode): string | undefined {
 
 function visitAttribute(ctx: Ctx, attr: AnyNode) {
     if (attr.type === "JSXSpreadAttribute") {
-        fail(ctx, attr, "spread attributes are not supported: spreading evaluates getters into a snapshot; list the props explicitly");
+        fail(ctx, attr, "spread attributes are not supported: spreading evaluates getters into a snapshot; list the props explicitly", "props");
     }
     const name = attributeName(attr);
     const value = attr["value"] as AnyNode | null;
@@ -237,13 +237,13 @@ function visitChildren(ctx: Ctx, children: AnyNode[]) {
     for (const child of children) {
         if (child.type === "JSXText") {
             if ((ctx.source.slice(child.start, child.end)).trim() !== "") {
-                fail(ctx, child, "text children are not supported; pass text through a prop such as text=\"…\"");
+                fail(ctx, child, "text children are not supported; pass text through a prop such as text=\"…\"", "children");
             }
         } else if (child.type === "JSXExpressionContainer") {
             const expr = child["expression"] as AnyNode;
             if (expr.type === "JSXEmptyExpression") continue;
             if (expr.type !== "ArrowFunctionExpression" && expr.type !== "FunctionExpression" && !isForwardedChildren(expr)) {
-                fail(ctx, child, "dynamic children are not supported; use <Show> for conditions, <For> for lists, and a text prop for text ({props.children} is the one expression allowed)");
+                fail(ctx, child, "dynamic children are not supported; use <Show> for conditions, <For> for lists, and a text prop for text ({props.children} is the one expression allowed)", "children");
             }
         }
     }
@@ -305,7 +305,24 @@ function isNode(v: unknown): v is AnyNode {
     return typeof v === "object" && v !== null && typeof (v as AnyNode).type === "string" && typeof (v as AnyNode).start === "number";
 }
 
-function fail(ctx: Ctx, node: AnyNode, message: string): never {
+/**
+ * The section of the page guide each error is explained in: it ships in tinyui-core, so the path is one a page
+ * project has, and the version matches the build that reported it. Kept in step with the headings by a test.
+ */
+export const GUIDE_SECTIONS = {
+    props: "props-are-live",
+    children: "children-never-change",
+    oneNode: "exactly-one-node",
+    async: "loading-data",
+    thunk: "coming-from-react-or-solid",
+} as const;
+
+function withGuide(message: string, section: keyof typeof GUIDE_SECTIONS): string {
+    return `${message} (see node_modules/tinyui-core/docs/guide.md#${GUIDE_SECTIONS[section]})`;
+}
+
+function fail(ctx: Ctx, node: AnyNode, message: string, section?: keyof typeof GUIDE_SECTIONS): never {
+    if (section) message = withGuide(message, section);
     const { line, column } = position(ctx.source, node.start);
     throw new TransformError(ctx.file, line, column, message);
 }
