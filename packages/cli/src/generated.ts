@@ -1,7 +1,7 @@
-// What `tinyui i18n` and `tinyui routes` write into a page project: computed here, so `tinyui dev` keeps the same
-// files current with the same content (docs/build-chain.md §8, §10).
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+// What `tinyui check` and `tinyui dev` keep current in a page project: computed here, so both write the same
+// files with the same content (docs/build-chain.md §8, §10).
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { discoverPages } from "./build.ts";
 import { CONFIG_FILE, HOST_SNAPSHOTS, loadConfig } from "./config.ts";
 import { contractsFile, pageContracts } from "./contracts.ts";
@@ -10,22 +10,28 @@ import { i18nTypes, loadI18n } from "./i18n.ts";
 import { routesTypes } from "./routes.ts";
 import { parseHostSnapshot } from "./snapshot.ts";
 
-/** A file a command generates: where it goes and what it holds. */
+/** Where the type augmentations go, relative to the project root: one place, so nothing has to say where. */
+export const GENERATED_DIR = "src/generated";
+export const I18N_TYPES = `${GENERATED_DIR}/i18n.ts`;
+export const ROUTES_TYPES = `${GENERATED_DIR}/routes.ts`;
+
+/** A generated file: where it goes and what it holds; null when it must not exist. */
 export interface GeneratedFile {
     file: string;
-    content: string;
+    content: string | null;
 }
 
-/** The `I18nKeys` augmentation for [ts]; null when the project has no strings. */
-export async function i18nFile(root: string, ts: string): Promise<GeneratedFile | null> {
-    const strings = await loadI18n(root, await loadConfig(root));
-    return strings ? { file: resolve(ts), content: i18nTypes(strings) } : null;
-}
-
-/** The `Routes` augmentation for [ts], then the contracts for [schema] when one is asked for. */
-export async function routesFiles(root: string, ts: string, schema?: string): Promise<GeneratedFile[]> {
-    const out = resolve(ts);
+/**
+ * Every file the project's sources generate: the `I18nKeys` augmentation when it has strings (and its absence when
+ * it has none: a file left over would keep keys that are gone type-checking), the `Routes` augmentation, and the
+ * contracts when `tinyui.config.json` names a `contracts` file. Read afresh each time: the config may have changed.
+ */
+export async function generatedFiles(root: string): Promise<GeneratedFile[]> {
     const config = await loadConfig(root);
+    const files: GeneratedFile[] = [];
+    const strings = await loadI18n(root, config);
+    files.push({ file: join(root, I18N_TYPES), content: strings ? i18nTypes(strings) : null });
+
     // the host the package is written for: its native routes are typed from the snapshot kept in the project
     let hostRoutes: ReturnType<typeof parseHostSnapshot>["routes"] | undefined;
     if (config.hostVersion !== undefined) {
@@ -41,17 +47,30 @@ export async function routesFiles(root: string, ts: string, schema?: string): Pr
     if (pages.size === 0) throw new Error(`routes: no pages found under ${join(root, config.pages)}`);
     const results = new Set<string>();
     for (const [name, file] of pages) if (pageDeclarations(file, await readFile(file, "utf8")).result) results.add(name);
-    const files = [{ file: out, content: routesTypes(config.name, pages, out, results, hostRoutes) }];
-    if (schema) files.push({ file: resolve(schema), content: contractsFile(await pageContracts(root, pages, results)) });
+    const routes = join(root, ROUTES_TYPES);
+    files.push({ file: routes, content: routesTypes(config.name, pages, routes, results, hostRoutes) });
+    if (config.contracts !== undefined) files.push({ file: join(root, config.contracts), content: contractsFile(await pageContracts(root, pages, results)) });
     return files;
 }
 
-/** Whether [file] already holds its content. */
+/** Whether [file] already holds its content, or is absent as it should be. */
 export async function upToDate(file: GeneratedFile): Promise<boolean> {
     return (await readFile(file.file, "utf8").catch(() => null)) === file.content;
 }
 
 export async function writeGenerated(file: GeneratedFile): Promise<void> {
+    if (file.content === null) return rm(file.file, { force: true });
     await mkdir(dirname(file.file), { recursive: true });
     await writeFile(file.file, file.content);
+}
+
+/** Writes (or removes) those of [files] that are out of date; the ones it changed. */
+export async function writeStale(files: GeneratedFile[]): Promise<GeneratedFile[]> {
+    const changed: GeneratedFile[] = [];
+    for (const file of files) {
+        if (await upToDate(file)) continue;
+        await writeGenerated(file);
+        changed.push(file);
+    }
+    return changed;
 }

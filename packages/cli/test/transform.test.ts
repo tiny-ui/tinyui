@@ -60,6 +60,50 @@ describe("rejected shapes", () => {
     });
 });
 
+describe("what a function returns", () => {
+    const CORE = `import { For, Fragment, Keyed, Show, Column, Text } from "tinyui-core";\n`;
+    const source = (body: string) => () => transformJsx("page.tsx", CORE + body);
+    const rejects = (body: string, re: RegExp) =>
+        assert.throws(source(body), (e: unknown) => e instanceof TransformError && re.test(e.message), body);
+    const SLOT = /places its content in the parent's children and is not a node itself; .* wrap it in a container such as <Column>/;
+
+    it("rejects a page, a component or a render function that gives back a slot", () => {
+        rejects(`export default () => <For each={a()} key={(x) => x}>{() => <Text />}</For>;`, /^page\.tsx:2:22: <For> places/);
+        rejects(`export default function Page() { if (a) return <Column />; return (<Show when={a()}>{() => <Text />}</Show>); }`, SLOT);
+        rejects(`export const Row = () => (a ? <Text /> : <Keyed by={b()}>{() => <Text />}</Keyed>);`, /<Keyed> places/);
+        rejects(`export default () => <Column><Show when={a()}>{(v) => <Show when={v()}>{() => <Text />}</Show>}</Show></Column>;`, SLOT);
+        rejects(`export default () => <Column><Show when={a()} fallback={() => <For each={b()} key={(x) => x}>{() => <Text />}</For>}>{() => <Text />}</Show></Column>;`, SLOT);
+        rejects(`export default () => <><Text /><Text /></>;`, /<>…<\/> is several nodes/);
+        rejects(`export default () => <Fragment><Text /></Fragment>;`, /<Fragment> places/);
+    });
+    it("follows the import: a renamed one, a namespace, and not a local of the same name", () => {
+        assert.throws(() => transformJsx("p.tsx", `import { Show as When } from "tinyui-core";\nexport default () => <When when={a()}>{() => <A />}</When>;`), /<Show> places/);
+        assert.throws(() => transformJsx("p.tsx", `import * as ui from "tinyui-core";\nexport default () => <ui.For each={a()} key={(x) => x}>{() => <A />}</ui.For>;`), /<For> places/);
+        assert.doesNotThrow(() => transformJsx("p.tsx", `import { Show } from "./show";\nexport default () => <Show />;`));
+    });
+    it("allows a slot inside a container, and a nested function judged on its own", () => {
+        assert.doesNotThrow(source(`export default () => <Column><Show when={a()}>{() => <Text />}</Show><For each={b()} key={(x) => x}>{() => <Column><Text /></Column>}</For></Column>;`));
+        assert.doesNotThrow(source(`export default () => <Column><Text /></Column>;\nconst helper = () => { const f = () => 1; return <Column />; };`));
+    });
+    it("rejects an async function that gives back JSX, not an async handler", () => {
+        rejects(`export default async function Page() { const d = await load(); return <Text text={d} />; }`, /^page\.tsx:2:\d+: an async function cannot return JSX: .* with resource\(\)/);
+        assert.doesNotThrow(source(`export default () => <Column><Text onClick={async () => { await save(); }} /></Column>;`));
+    });
+    it("rejects a path that gives back something that is certainly not one node", () => {
+        rejects(`export default () => (a() ? <Text /> : null);`, /^page\.tsx:2:\d+: this function returns JSX, but it returns null here/);
+        rejects(`export const Row = () => a() && <Text />;`, /`… && …` gives back the falsy left side/);
+        rejects(`export default function P() { if (!a()) return; return <Text />; }`, /a bare `return` gives back undefined/);
+        rejects(`export default () => [<Text />, <Text />];`, /it returns an array/);
+        rejects(`export default async function P() { return await (<Text />); }`, /an async function cannot return JSX/);
+        assert.doesNotThrow(source(`export default () => props.icon ?? <Text />;\nexport const A = () => null ?? <Text />;\nexport const B = () => (undefined || <Text />);\nconst label = () => (a() ? "x" : null);\nexport const Row = () => (a() ? <Text /> : fallback());`), "a value it cannot judge, and a function that returns no JSX");
+    });
+    it("rejects importing thunk: the build inserts it", () => {
+        assert.throws(() => transformJsx("p.tsx", `import { Column, thunk } from "tinyui-core";\nexport default () => <Column />;`), (e: unknown) => e instanceof TransformError && /^p\.tsx:1:18: thunk is inserted by the build/.test(e.message));
+        assert.throws(() => transformJsx("p.tsx", `import * as ui from "tinyui-core";\nexport default () => <ui.Text text={ui.thunk(() => a())} />;`), /^Error: p\.tsx:2:\d+: thunk is inserted by the build/);
+        assert.doesNotThrow(() => transformJsx("p.tsx", `import type { thunk } from "tinyui-core";\nimport { type thunk as T, Column } from "tinyui-core";\nexport default () => <Column />;`), "a type-only import does not wrap anything");
+    });
+});
+
 describe("source map", () => {
     it("maps back to the tsx file with content", () => {
         const { map } = transformJsx("pages/home.tsx", `export default () => <Text text={count()} />;`);

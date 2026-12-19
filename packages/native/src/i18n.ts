@@ -1,7 +1,7 @@
 // docs/native-api.md §8: the package's own strings; the framework loads them and follows the host's language.
 import { HostError, internal, signal } from "tinyui-core";
 
-/** Augmented by `tinyui i18n --ts`: each key and the names of its `{placeholders}` (never when it has none). */
+/** Augmented by `src/generated/i18n.ts`, which `tinyui check` writes: each key and the names of its `{placeholders}` (never when it has none). */
 export interface I18nKeys {}
 
 type Key = [keyof I18nKeys] extends [never] ? string : keyof I18nKeys & string;

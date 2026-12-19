@@ -179,11 +179,11 @@ async function finish(root: string, modules: BuiltModule[], qjsc: string | undef
 }
 
 /**
- * The contracts `tinyui routes --schema` wrote. The build does not read types itself (that takes the type checker);
- * it only refuses a file that is not about these pages. A page whose props changed since is `routes --check`'s to catch.
+ * The contracts `tinyui check` wrote. The build does not read types itself (that takes the type checker);
+ * it only refuses a file that is not about these pages. A page whose props changed since shows as a diff after `tinyui check`.
  */
 async function loadContracts(file: string, pages: string[]): Promise<Record<string, PageContract>> {
-    const hint = `run tinyui routes --schema ${file}`;
+    const hint = "run tinyui check";
     let contracts: Record<string, PageContract>;
     try {
         contracts = JSON.parse(await readFile(file, "utf8")) as Record<string, PageContract>;
@@ -199,7 +199,7 @@ async function loadContracts(file: string, pages: string[]): Promise<Record<stri
     for (const page of pages) {
         const { params, result } = contracts[page]!;
         const bad = (params === undefined ? "params: missing" : schemaProblem(params, "params")) ?? (result === undefined ? undefined : schemaProblem(result, "result"));
-        if (bad) throw new Error(`contracts: ${file} is not what tinyui routes --schema writes (${page} ${bad}); ${hint}`);
+        if (bad) throw new Error(`contracts: ${file} is not what tinyui check writes (${page} ${bad}); ${hint}`);
     }
     return Object.fromEntries(pages.map((p) => [p, contracts[p]!]));
 }

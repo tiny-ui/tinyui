@@ -3,18 +3,16 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { execFile } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import { discoverPages } from "../src/build.ts";
+import { generatedFiles, writeStale } from "../src/generated.ts";
 import { generateKeyPair } from "../src/keys.ts";
 import type { Schema } from "../src/contracts.ts";
 import { routesTypes, schemaType } from "../src/routes.ts";
 
-const bin = fileURLToPath(new URL("../src/bin.ts", import.meta.url));
-const tinyui = (...args: string[]) => promisify(execFile)(process.execPath, [bin, ...args]);
+/** What `tinyui check` and `tinyui dev` do first: the generated files it had to write, relative to [root]. */
+const generate = async (root: string) => (await writeStale(await generatedFiles(root))).map((f) => f.file.slice(root.length + 1));
 
-describe("tinyui routes", () => {
+describe("routes types", () => {
     let root: string;
     before(async () => {
         root = await mkdtemp(join(tmpdir(), "tinyui-routes-"));
@@ -63,49 +61,50 @@ describe("tinyui routes", () => {
         assert.equal(schemaType({ format: "date" } as unknown as Schema), "unknown", "a keyword from a newer host");
     });
 
-    it("types native routes from the snapshot of the config's hostVersion, and --check notices a host that changed", async () => {
+    it("types native routes from the snapshot of the config's hostVersion, and regenerates when the host changed", async () => {
         const project = await mkdtemp(join(tmpdir(), "tinyui-routes-host-"));
         try {
             const key = generateKeyPair().publicKey;
             await mkdir(join(project, "src/pages"), { recursive: true });
             await writeFile(join(project, "src/pages/home.ts"), `export default function Home() { return 0; }`);
             const out = join(project, "src/generated/routes.ts");
+            const routes = ["src/generated/routes.ts"];
             const body = (hostVersion: string, routes: string) => `hostVersion ${hostVersion}\ntinyui 0.14.0-alpha04\n\ncomponents\n\ncapabilities\n\nchannels\n\nroutes\n${routes}`;
 
             await writeFile(join(project, "tinyui.config.json"), JSON.stringify({ name: "shop", publicKey: key, hostVersion: "3" }));
-            await assert.rejects(tinyui("routes", "--root", project, "--ts", out), /hostVersion 3, but .*tinyui-host\/3\.txt does not exist; run tinyui hosts download/);
+            await assert.rejects(generate(project), /hostVersion 3, but .*tinyui-host\/3\.txt does not exist; run tinyui hosts download/);
 
             await mkdir(join(project, "tinyui-host"), { recursive: true });
             await writeFile(join(project, "tinyui-host/3.txt"), body("3", `  settings  {"type":"object","properties":{},"required":[]}\n`));
-            await tinyui("routes", "--root", project, "--ts", out);
+            assert.deepEqual(await generate(project), routes);
             assert.match(await readFile(out, "utf8"), /"settings": \{\};/);
-            await tinyui("routes", "--root", project, "--ts", out, "--check");
+            assert.deepEqual(await generate(project), [], "up to date: nothing written");
             await writeFile(join(project, "tinyui-host/3.txt"), body("3", `  settings  {"type":"object","properties":{"tab":{"type":"string"}},"required":[]}\n`));
-            await assert.rejects(tinyui("routes", "--root", project, "--ts", out, "--check"), /out of date; run tinyui routes /);
+            assert.deepEqual(await generate(project), routes);
 
             // following the host is the one number: the next snapshot is read, and one filed under the wrong number is refused
             await writeFile(join(project, "tinyui.config.json"), JSON.stringify({ name: "shop", publicKey: key, hostVersion: "4" }));
             await writeFile(join(project, "tinyui-host/4.txt"), body("3", ""));
-            await assert.rejects(tinyui("routes", "--root", project, "--ts", out), /4\.txt is the snapshot of host version 3/);
+            await assert.rejects(generate(project), /4\.txt is the snapshot of host version 3/);
             await writeFile(join(project, "tinyui-host/4.txt"), body("4", `  wallet  {"type":"object","properties":{},"required":[]}\n`));
-            await tinyui("routes", "--root", project, "--ts", out);
+            assert.deepEqual(await generate(project), routes);
             assert.match(await readFile(out, "utf8"), /"wallet": \{\};/);
         } finally {
             await rm(project, { recursive: true, force: true });
         }
     });
 
-    it("writes the file, and --check fails once a page was added", async () => {
+    it("writes src/generated/routes.ts, again once a page hands back a result or a page was added", async () => {
         const out = join(root, "src/generated/routes.ts");
-        await tinyui("routes", "--root", root, "--ts", out);
+        const routes = ["src/generated/routes.ts"];
+        assert.deepEqual(await generate(root), routes, "no strings: no i18n.ts");
         assert.match(await readFile(out, "utf8"), /"shop\/home"/);
-        await tinyui("routes", "--root", root, "--ts", out, "--check");
+        assert.deepEqual(await generate(root), []);
         assert.doesNotMatch(await readFile(out, "utf8"), /\.Result;/);
         await writeFile(join(root, "src/pages/checkout/pay.tsx"), "export type Result = { paid: boolean };\nexport default function Pay(props: { id: number }) { return props.id; }");
-        await assert.rejects(tinyui("routes", "--root", root, "--ts", out, "--check"), /out of date/, "a page that starts handing back a result changes the file");
-        await tinyui("routes", "--root", root, "--ts", out);
+        assert.deepEqual(await generate(root), routes, "a page that starts handing back a result changes the file");
         assert.match(await readFile(out, "utf8"), /"shop\/checkout\/pay": import\("\.\.\/pages\/checkout\/pay"\)\.Result;/);
         await writeFile(join(root, "src/pages/new.tsx"), "export default function New() { return 0; }");
-        await assert.rejects(tinyui("routes", "--root", root, "--ts", out, "--check"), /out of date; run tinyui routes/);
+        assert.deepEqual(await generate(root), routes);
     });
 });

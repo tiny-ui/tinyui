@@ -10,7 +10,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 
 /**
- * What one page takes and hands back, as `tinyui routes --schema` read it off the page's types and `tinyui build`
+ * What one page takes and hands back, as `tinyui check` read it off the page's types and `tinyui build`
  * put it into the manifest (docs/build-chain.md §10): the shape of its props and, when it declares one, of the
  * result it pops with.
  *

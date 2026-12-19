@@ -1,4 +1,4 @@
-// `tinyui routes --schema`: what each page takes and hands back, as data a host can check against (docs/build-chain.md §10).
+// The contracts `tinyui check` writes: what each page takes and hands back, as data a host can check against (docs/build-chain.md §10).
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -62,7 +62,7 @@ export async function pageContracts(root: string, pages: Map<string, string>, re
     const api = new ts.API({ cwd: root });
     try {
         const project = api.updateSnapshot({ openProject: config }).getProject(config);
-        if (!project) throw new ContractError(`routes --schema: ${config} did not open as a project`);
+        if (!project) throw new ContractError(`contracts: ${config} did not open as a project`);
         const convert = converter(ts, project);
         const contracts: Record<string, PageContract> = {};
         const failures: string[] = [];
@@ -87,7 +87,7 @@ export async function pageContracts(root: string, pages: Map<string, string>, re
     }
 }
 
-/** The file `tinyui routes --schema` writes: pages in the order given (sorted by name), one stable layout. */
+/** The contracts file `tinyui check` writes: pages in the order given (sorted by name), one stable layout. */
 export function contractsFile(contracts: Record<string, PageContract>): string {
     return JSON.stringify(contracts, null, 2) + "\n";
 }
@@ -97,7 +97,7 @@ async function loadTypeScript(root: string): Promise<TsModule> {
     try {
         path = createRequire(join(root, "package.json")).resolve("typescript/unstable/sync");
     } catch {
-        throw new ContractError(`routes --schema reads types with the project's own TypeScript and needs typescript 7 or newer installed in ${root} (it has no "typescript/unstable/sync")`);
+        throw new ContractError(`contracts: the contracts are read off the types with the project's own TypeScript and needs typescript 7 or newer installed in ${root} (it has no "typescript/unstable/sync")`);
     }
     return (await import(pathToFileURL(path).href)) as TsModule;
 }

@@ -4,16 +4,15 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { execFile } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { generatedFiles, writeStale } from "../src/generated.ts";
 import { generateKeyPair } from "../src/keys.ts";
 
 const run = promisify(execFile);
-const bin = fileURLToPath(new URL("../src/bin.ts", import.meta.url));
 const tsc = join(dirname(createRequire(import.meta.url).resolve("typescript/package.json")), "bin", "tsc");
 
 /**
- * What `tinyui routes` generates is a module augmentation: it only does anything if `tinyui-native` exports the
+ * What `tinyui check` generates is a module augmentation: it only does anything if `tinyui-native` exports the
  * interfaces it augments. So the generated file is type-checked here together with calls that must and must not
  * compile, against the package's sources.
  */
@@ -35,7 +34,7 @@ describe("the generated routes type-check navigation", () => {
         await writeFile(join(root, "src/pages/pay.ts"), `export type Result = { paid: boolean };\nexport default function Pay(props: { id: number }) { return props.id; }`);
         await mkdir(join(root, "tinyui-host"), { recursive: true });
         await writeFile(join(root, "tinyui-host/3.txt"), `hostVersion 3\ntinyui 0.14.0-alpha04\n\ncomponents\n\ncapabilities\n\nchannels\n\nroutes\n  account/choose  {"type":"object","properties":{"token":{"type":"string"},"user":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}},"required":["token","user"]}\n`);
-        await run(process.execPath, [bin, "routes", "--root", root, "--ts", join(root, "src/generated/routes.ts")]);
+        await writeStale(await generatedFiles(root));
     });
     after(() => rm(root, { recursive: true, force: true }));
 

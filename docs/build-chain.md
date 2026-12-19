@@ -1,6 +1,6 @@
 # 构建链：TSX → ESM 模块字节码
 
-- 状态：已完成（2026-09-16，PR #2；2026-09-17 加 §7 错误上报与 source map）；2026-11-12 加 §10 路由类型；2026-11-26 加 §12 图片；2026-11-22 `tinyui.config.json` 加 `app` / `hostVersion` / `updatesUrl`（§2.1），`routes --host` 去掉、改读 `tinyui-host/<hostVersion>.txt`（§10）；2026-09-19 修订模块名规则——加包名前缀、去 `pages/` 段，引入 `tinyui.config.json`（[ADR-006](./adr-006-hot-updates.md) §2.10），随热下发 M1 实施，sample 与 TrendingAI 的现有模块名一并改；2026-09-24 按 ADR-006 §2.11 修订：运行时模块改由库构建、随库发布，`tinyui build` 只编页面；2026-09-25 按 [ADR-007](./adr-007-host-boundary.md) 加包内 i18n 资源（§8）、SVG 图标（§9）与网络通道名的静态识别（§5.1）；2026-12-17 npm 依赖按 `module`、`main` 解析（§3）
+- 状态：已完成（2026-09-16，PR #2；2026-09-17 加 §7 错误上报与 source map）；2026-11-12 加 §10 路由类型；2026-11-26 加 §12 图片；2026-11-22 `tinyui.config.json` 加 `app` / `hostVersion` / `updatesUrl`（§2.1），`routes --host` 去掉、改读 `tinyui-host/<hostVersion>.txt`（§10）；2026-09-19 修订模块名规则——加包名前缀、去 `pages/` 段，引入 `tinyui.config.json`（[ADR-006](./adr-006-hot-updates.md) §2.10），随热下发 M1 实施，sample 与 TrendingAI 的现有模块名一并改；2026-09-24 按 ADR-006 §2.11 修订：运行时模块改由库构建、随库发布，`tinyui build` 只编页面；2026-09-25 按 [ADR-007](./adr-007-host-boundary.md) 加包内 i18n 资源（§8）、SVG 图标（§9）与网络通道名的静态识别（§5.1）；2026-12-17 npm 依赖按 `module`、`main` 解析（§3）；2026-12-19 加 §13 `tinyui check`，取代 `tinyui i18n` / `tinyui routes`，生成物位置固定为 `src/generated/`
 - 来源：[ADR-005](./adr-005-engine.md) §4 "语言目标 / 模块" 两行的展开；roadmap A 组"构建链打通"
 - 范围：`tinyui-cli` 的 `tinyui build`、`compose/` 的 K0 加载序列、sample 的接线与 CI。自动 thunk 已随 M1 做进 CLI（[jsx-transform.md](./jsx-transform.md)），`qjsc-kmp` 二进制分发已于 2026-09-23 随热下发 M5.2 做完（§5）；字节码行号回映射见 §7
 
@@ -36,10 +36,10 @@ tinyui-native 同上（对它而言 tinyui-core 是 external）
 | 字段 | 内容 | 谁读 |
 |---|---|---|
 | `app` | 宿主 App 在热下发服务上的 id | `--app` 的默认值，排在 `$TINYUI_APP` 之后 |
-| `hostVersion` | 这个包是按哪个宿主版本写的（[updates.md](./updates.md) §4.1），正整数的字符串如 `"3"` | `bundle`、`releases`、`hosts download` 的 `--host-version` 的默认值；`routes` 据此读 `tinyui-host/<hostVersion>.txt`（§10） |
+| `hostVersion` | 这个包是按哪个宿主版本写的（[updates.md](./updates.md) §4.1），正整数的字符串如 `"3"` | `bundle`、`releases`、`hosts download` 的 `--host-version` 的默认值；`check` 据此读 `tinyui-host/<hostVersion>.txt`（§10） |
 | `updatesUrl` | 热下发服务的地址，私有化部署时写 | `--url` 的默认值，排在 `$TINYUI_UPDATES_URL` 之后 |
 
-**宿主的 `hostVersion` 加 1 之后，页面工程跟进只改 `hostVersion` 这一个数**，再 `tinyui hosts download` 取来新快照、重新 `tinyui routes`。此前它散在 CI 变量、脚本里的快照路径与手工拷贝的快照文件几处，改漏一处要到发布被拒（或类型对不上）才发现。命令行参数仍在，用于偶尔要对别的宿主版本操作的时候（给旧宿主版本晋级、查它的 release）。
+**宿主的 `hostVersion` 加 1 之后，页面工程跟进只改 `hostVersion` 这一个数**，再 `tinyui hosts download` 取来新快照、重新 `tinyui check`。此前它散在 CI 变量、脚本里的快照路径与手工拷贝的快照文件几处，改漏一处要到发布被拒（或类型对不上）才发现。命令行参数仍在，用于偶尔要对别的宿主版本操作的时候（给旧宿主版本晋级、查它的 release）。
 
 ## 3. 页面即构建单元
 
@@ -150,7 +150,7 @@ rolldown 是真正的备选（Rollup 同形 API、oxc 转译）。CLI 只包一�
 - 默认语言：`tinyui.config.json` 的 `defaultLocale`，必须有对应文件；运行时回退链的终点
 - `tinyui build` 校验，失败即构建失败：每个语言的 key 集合与默认语言相同（缺的、多的都报）；同一 key 在各语言里的 `{name}` 占位符集合相同；值都是字符串
 - 产物：文件原样复制到输出目录的 `i18n/`，进 manifest 的 `i18n`（`{ "default": "en", "files": { "en": "i18n/en.json", … } }`）与 `hashes`，随包签名（updates.md §1.1）
-- 类型：`tinyui i18n --ts <file>` 生成对 `tinyui-native` 的模块扩充（每个 key 及其占位符名），`i18n.t` 的 key 与参数因此在编译期检查；与 `tinyui schema` 一样把生成物提交进仓
+- 类型：`tinyui check`（§13）把对 `tinyui-native` 的模块扩充（每个 key 及其占位符名）写到 `src/generated/i18n.ts`，`i18n.t` 的 key 与参数因此在编译期检查；与 `tinyui schema` 一样把生成物提交进仓
 - 页面没有用到 i18n 的包可以没有 `i18n/` 目录，此时不写 `defaultLocale`
 
 ## 9. SVG 图标
@@ -167,18 +167,17 @@ rolldown 是真正的备选（Rollup 同形 API、oxc 转译）。CLI 只包一�
 
 定于 2026-11-12（运行时契约见 native-api.md §3）。页面名就是文件路径（§2），页面的参数就是它默认导出的 props，这两样本来都在源码里，不该再手写一张表。
 
-- `tinyui routes --ts <file>` 扫描页面目录，生成对 `tinyui-native` 的模块扩充：`RoutePackage`（包名）与 `Routes`（每个页面名 → 它的 props）。props 不靠解析源码，写成 `PageProps<typeof import("<页面文件>")>`，由类型检查器从默认导出上读，页面用 `interface` 还是 `type` 声明都行
+- `tinyui check`（§13）扫描页面目录，把对 `tinyui-native` 的模块扩充写到 `src/generated/routes.ts`：`RoutePackage`（包名）与 `Routes`（每个页面名 → 它的 props）。props 不靠解析源码，写成 `PageProps<typeof import("<页面文件>")>`，由类型检查器从默认导出上读，页面用 `interface` 还是 `type` 声明都行
 - 页面导出了名为 `Result` 的类型时（它 `pop` 带回的东西，§11），再生成一张 `RouteResults`（页面名 → `import("<页面文件>").Result`），`navigation.onResult("<页面名>", fn)` 的 `result` 据此有类型。有没有这个导出是用 `oxc-parser` 从源文件看的：类型导出不存在时，类型层面没有办法探测而不报错
-- `--schema <file>`（2026-11-21 加）再导出一份 JSON：每个页面的 props 形状（`params`），导出了 `Result` 的再加 `result`。它是给**页面工程之外**的一方用的——宿主的原生代码打开页面、收它的结果，两边不在一次编译里，TS 类型帮不上。`tinyui.config.json` 的 `contracts` 指向这个文件后，`tinyui build` 把它原样并进 manifest 的 `contracts`（[updates.md](./updates.md) §1.1），页面挂载时框架据此校验 props（native-api.md §3）
+- 契约（2026-11-21 加）：`tinyui.config.json` 写了 `contracts`（如 `"src/generated/routes.json"`）时，`check` 再往这个文件导出一份 JSON：每个页面的 props 形状（`params`），导出了 `Result` 的再加 `result`。它是给**页面工程之外**的一方用的——宿主的原生代码打开页面、收它的结果，两边不在一次编译里，TS 类型帮不上。`tinyui build` 把它原样并进 manifest 的 `contracts`（[updates.md](./updates.md) §1.1），页面挂载时框架据此校验 props（native-api.md §3）
     - 形状是 JSON Schema 的一个小子集：`{type: "string" | "number" | "boolean" | "null"}`、`{const}`、`{enum}`（全是字面量的联合）、`{type: "array", items}`、`{type: "object", properties, required}`、`{type: "object", additionalProperties}`（`Record<string, T>`）、`{anyOf}`。既有具名字段又有索引签名的对象两样都写。没有索引签名的对象，没列出的字段一律放行，调用方可以比页面新；可选字段与可能是 `undefined` 的字段都不进 `required`
     - JSON 带不过去、或宿主没法校验的类型直接报错，指出页面和字段：函数、`unknown` / `any`、元组、`bigint`、引用自己的递归类型。props 里有这些的页面先把类型收紧
-    - 读类型要类型检查器，用的是**页面工程自己装的 TypeScript**（7 及以上，它的 `typescript/unstable/sync`）和工程自己的 `tsconfig.json`，所以一个类型在这里的含义和 `tsc` 看到的一致。`typescript` 是 `tinyui-cli` 的可选 peer 依赖，只有 `--schema` 用到；`tinyui build` 仍然只用 esbuild，不碰类型，它只核对这份文件说的是不是当前这些页面，props 改了没重新生成由 `routes --check` 拦。这个 API 上游标的是 unstable：升 TypeScript 后 `--schema` 报错，先看这里
-    - 联合类型的成员按文本排序后写出，检查器给的顺序不稳定，否则 `--check` 会无故失败
-- 宿主的原生路由（2026-11-21 加，2026-11-22 改为从配置定位快照，原 `--host <快照文件>` 去掉）：`tinyui.config.json` 写了 `hostVersion` 时，`routes` 读工程里的 `tinyui-host/<hostVersion>.txt`，把目标宿主的原生路由生成进 `HostRoutes`（名字 → 参数类型，由快照 `routes` 段里的形状转成 TS 类型），去原生页的 `push` / `replace` 也有编译期检查（native-api.md §3）。快照文件入库：类型从它生成，`--check` 才是确定的；它由 `tinyui hosts download` 取来（默认就写到这个位置），或从宿主仓拷。写了 `hostVersion` 而文件不存在、或文件首行不是这个版本，`routes` 报错：悄悄不生成的话，去原生页的调用会被当成去别的包的页面而放行。旧写法 `tinyui routes … --host tinyui-host/3.txt` 改为配置里写 `"hostVersion": "3"`，命令去掉 `--host`
+    - 读类型要类型检查器，用的是**页面工程自己装的 TypeScript**（7 及以上，它的 `typescript/unstable/sync`）和工程自己的 `tsconfig.json`，所以一个类型在这里的含义和 `tsc` 看到的一致。`typescript` 是 `tinyui-cli` 的可选 peer 依赖，只有契约与 `check` 的类型检查用到；`tinyui build` 仍然只用 esbuild，不碰类型，它只核对这份文件说的是不是当前这些页面，props 改了没重新生成由 CI 里 `check` 之后的 diff 拦（§13）。这个 API 上游标的是 unstable：升 TypeScript 后生成契约报错，先看这里
+    - 联合类型的成员按文本排序后写出，检查器给的顺序不稳定，否则每次 `check` 都会无故改写文件
+- 宿主的原生路由（2026-11-21 加，2026-11-22 改为从配置定位快照，原 `--host <快照文件>` 去掉）：`tinyui.config.json` 写了 `hostVersion` 时，`check` 读工程里的 `tinyui-host/<hostVersion>.txt`，把目标宿主的原生路由生成进 `HostRoutes`（名字 → 参数类型，由快照 `routes` 段里的形状转成 TS 类型），去原生页的 `push` / `replace` 也有编译期检查（native-api.md §3）。快照文件入库：类型从它生成，CI 里的 diff 才是确定的；它由 `tinyui hosts download` 取来（默认就写到这个位置），或从宿主仓拷。写了 `hostVersion` 而文件不存在、或文件首行不是这个版本，`check` 报错：悄悄不生成的话，去原生页的调用会被当成去别的包的页面而放行。旧写法 `tinyui routes … --host tinyui-host/3.txt` 改为配置里写 `"hostVersion": "3"`，命令去掉 `--host`
 - 生成之后 `navigation.push` / `replace` 在编译期检查：本包的页面名必须在表里（拼错即报，编辑器有补全），参数必须是那一页的 props，页面不收 props 时可省略；`since` 只收本包的页面名。没生成这张表时不检查，与 `i18n.t` 没生成 key 类型时一样
 - 既不是本包页面、也不在 `HostRoutes` 里的名字（别的包的页面）照原样放行，参数是任意 JSON 对象 `Params`。跨包的参数是两个团队之间的接口（[app-model.md](./app-model.md) §7），它的类型怎么交付等第二个真实的跨包跳转出现再定
-- `--check` 在生成物与页面目录对不上时失败（增删、改名了页面却没重新生成；带 `--schema` 时还包括任何一页的 props 或 `Result` 变了），放进页面工程的 CI，用法同 `tinyui i18n --check`
-- 与 `tinyui i18n`、`tinyui schema` 一样把生成物提交进仓。两条命令并列而不合成一条：合并要改掉所有页面工程的脚本与 CI，等出现第三种要生成的类型再合
+- 与 i18n 类型、`tinyui schema` 一样把生成物提交进仓。增删、改名了页面，或某一页的 props、`Result` 变了而没重新生成，由 CI 里 `check` 之后的 diff 拦（§13）
 - 业界同类：Expo Router、TanStack Router、Next.js typed routes 按文件路径生成路由类型；React Navigation 是手写一份 `ParamList` 再全局声明合并，这里省掉手写的那一份
 
 ## 11. 页面声明
@@ -188,7 +187,7 @@ rolldown 是真正的备选（Rollup 同形 API、oxc 转译）。CLI 只包一�
 | 导出 | 写法 | 去向 |
 |---|---|---|
 | `presentation` | `export const presentation = "sheet";` | manifest `presentation`：宿主怎么呈现这一页（native-api.md §3） |
-| `Result` | `export type Result = …;`（或 `interface`、`export type { Result }`） | `tinyui routes` 的 `RouteResults`：这一页 `pop` 带回什么（§10） |
+| `Result` | `export type Result = …;`（或 `interface`、`export type { Result }`） | 生成的 `RouteResults`：这一页 `pop` 带回什么（§10） |
 
 - `presentation` 必须是页面文件里的 `const` 字符串字面量（可以带类型标注、`as const`、`satisfies`）：变量、模板字符串、从别处再导出的、解构出来的、同名的函数或类，构建时报错并指出文件，不猜。唯一跟不到的是 `export * from`：它导出了什么要解析别的模块才知道，所以不要这样导出 `presentation`
 - 这些声明在清掉上一次的输出之前读：声明或契约文件被拒绝时，输出目录保持原样
@@ -204,3 +203,17 @@ rolldown 是真正的备选（Rollup 同形 API、oxc 转译）。CLI 只包一�
 - manifest 写 `assets`（包内路径列表，排序），每个路径进 `hashes`；包的文件就是 `hashes` 的键，所以图片和页面字节码一样被各端搬运、校验，受签名保护（[updates.md](./updates.md) §1、§1.1、§7）
 - 单张超过 200 KB 照样构建，打一条警告：图片随包，每次热下发都要重新下载
 - 构建前清掉上一次的 `assets/`，不留已经不用的图
+
+## 13. 检查：`tinyui check`
+
+定于 2026-12-19（取代 `tinyui i18n`、`tinyui routes` 两条命令）。改了页面之后只跑这一条，不用记先生成什么再查什么；编码 Agent 写页面时也只需要知道它（评测见 `evals/`）。
+
+1. 把生成物写到最新：`src/generated/i18n.ts`（有文案时，§8；文案删光了就删掉它，否则已经不存在的 key 仍能通过类型检查）、`src/generated/routes.ts`（§10）、`contracts` 指向的契约文件（配置了时，§10）。位置固定，命令不带参数，`tinyui dev` 也按同样的内容维护这几个文件。生成失败（例如 `hostVersion` 对应的快照不在）就报这一条，后面两步不跑
+2. 两件事同时跑，都跑完再报：
+    - 构建：同 `tinyui build --js-only`，输出到临时目录、跑完删掉，不碰 `dist/`。JSX 规则（[jsx-transform.md](./jsx-transform.md) §3）、文案、图标、页面声明的校验都在这一步
+    - 类型：工程自己的 TypeScript 跑 `tsc --noEmit -p tsconfig.json`，与编辑器看到的一致；工程没装 `typescript` 时报错
+3. 写了哪些生成物逐行打 `wrote <文件>`，删了的打 `removed <文件>`；每个失败的步骤打 `<步骤> failed:` 加原始输出；全部通过打 `ok`。退出码 0 表示通过
+
+CI 里写 `tinyui check && git diff --exit-code`：生成物改了而没提交，diff 非空即失败，取代原来的 `--check`。`check` 不提供只读模式：本地总是要写，CI 看 diff 就够，同一件事只留一种写法。
+
+旧写法的改法：`package.json` 里的 `tinyui i18n --ts src/generated/i18n.ts`、`tinyui routes --ts src/generated/routes.ts --schema src/generated/routes.json` 与它们的 `--check` 都换成 `tinyui check`（类型检查已包含在内，原来串在后面的 `tsc --noEmit` 可以去掉）；生成物原本不在 `src/generated/` 的，挪过去并改 `contracts`；`tinyui dev` 去掉 `--i18n-ts` / `--routes-ts`。写了 `hostVersion` 却从没跑过 `routes` 的工程，要先 `tinyui hosts download` 取来快照。

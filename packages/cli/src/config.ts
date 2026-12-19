@@ -16,7 +16,7 @@ export interface TinyUIConfig {
     i18n: string;
     /** The language the others are checked against and fall back to; required once there are strings. */
     defaultLocale?: string;
-    /** The file `tinyui routes --schema` writes, relative to the root; `tinyui build` puts it into the manifest (docs/build-chain.md §10). Unset, the package has no contracts. */
+    /** The contracts file `tinyui check` writes, relative to the root; `tinyui build` puts it into the manifest (docs/build-chain.md §10). Unset, the package has no contracts. */
     contracts?: string;
     /** The host App this package is published to, as the updates instance knows it; the default for `--app` (docs/updates.md §6). */
     app?: string;

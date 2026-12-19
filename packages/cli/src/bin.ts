@@ -4,12 +4,12 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { createApp, createAppToken, createPackage, createToken, listReleases, movePointer, readHostSnapshot, revokeAppToken, revokeToken, rotatePublicKey, uploadHostSnapshot } from "./admin.ts";
 import { build } from "./build.ts";
+import { check } from "./check.ts";
 import { DEFAULT_DEV_PORT, dev } from "./dev.ts";
 import { embed } from "./embed.ts";
 import { bundle, isHostVersion, isPathSegment } from "./bundle.ts";
 import { ADMIN_TOKEN_ENV, DEFAULT_URL, resolveUrl, requireToken, TOKEN_ENV, UpdatesClient, URL_ENV } from "./client.ts";
 import { CONFIG_FILE, HOST_SNAPSHOTS, loadConfig, requireName, type TinyUIConfig } from "./config.ts";
-import { i18nFile, routesFiles, upToDate, writeGenerated } from "./generated.ts";
 import { generateKeyPair } from "./keys.ts";
 import { useEnvProxy } from "./proxy.ts";
 import { publish } from "./publish.ts";
@@ -21,10 +21,9 @@ import { generateJson, generateMd } from "./schema/reference.ts";
 
 const USAGE = `usage: tinyui build [--root <dir>] [--out <dir>] [--qjsc <path>] [--js-only] [--version <v>]
        tinyui embed --out <dir> [--root <dir>] [--dist <dir>] [--maps] [--qjsc <path>]
-       tinyui dev [--root <dir>] [--port <n>] [--host <address>] [--i18n-ts <file>] [--routes-ts <file>] [--qjsc <path>]
+       tinyui check [--root <dir>]
+       tinyui dev [--root <dir>] [--port <n>] [--host <address>] [--qjsc <path>]
        tinyui bundle --signing-key <pem> [--host-version <hostVersion>] [--dist <dir>] [--rollout <0-100>] [--out <dir>]
-       tinyui i18n --ts <file> [--root <dir>] [--check]
-       tinyui routes --ts <file> [--schema <file>] [--root <dir>] [--check]
        tinyui hosts download [--host-version <n>] [--out <file>] [--app <a>]
        tinyui keys generate [--out <pem>]
        tinyui schema --entry <schema.ts> [--ts <file>] [--kt <file> --package <pkg> [--object <Name>]] [--md <file>] [--json <file>] [--examples <dir>] [--check]
@@ -50,6 +49,15 @@ build      compile the pages of the package described by <root>/tinyui.config.js
   --version  package version to record (default: <createdAt>-<git sha>)
   pages import icons as .svg files: single-colour shapes become the string Icon takes (docs/components.md §3)
 
+check      bring the generated files up to date, then build the pages (JS only, nothing kept) and run the project's
+           tsc --noEmit; exit 1 with what failed. The one command to run after changing pages
+  --root     project root (default: cwd)
+  generated: src/generated/i18n.ts types i18n.t from the strings (docs/build-chain.md §8), src/generated/routes.ts
+             types navigation.push / replace from the pages (§10), and "contracts" of tinyui.config.json, when set,
+             gets what each page takes and hands back, which the build puts into the manifest. With "hostVersion" set,
+             navigation to the host's native routes is typed from tinyui-host/<hostVersion>.txt (tinyui hosts download).
+             Commit them; in CI, tinyui check && git diff --exit-code finds a change that did not regenerate them
+
 embed      build, then make <out> hold the package as a host embeds it: manifest.json, bytecode and strings.
            For running a change in the host before publishing; tinyui pull fills the same directory from a channel
   --out      the host's embedded package directory for this package, replaced as a whole
@@ -63,10 +71,8 @@ dev        rebuild the package on every change and serve it to a host's debug bu
   --root       project root (default: cwd)
   --port       default ${DEFAULT_DEV_PORT}; the host's local.properties names it: tinyui.<package>.dev=http://127.0.0.1:<port>
   --host       address to listen on (default 127.0.0.1); the server hands out source maps, so anything wider is said here
-  --i18n-ts    keep this file current, as tinyui i18n --ts writes it
-  --routes-ts  keep this file current, as tinyui routes --ts writes it, and "contracts" of tinyui.config.json with it
   --qjsc       as for build
-  types are not checked: that stays with the editor and tsc
+  keeps the files tinyui check generates current; types are not checked: that stays with the editor and tinyui check
 
 bundle     turn a build into the signed upload directory <out>/<pkg>/<hostVersion>/ (docs/updates.md)
   --host-version     the positive integer the host declares for what it provides to pages (docs/updates.md §4.1); default: "hostVersion" in tinyui.config.json
@@ -74,15 +80,6 @@ bundle     turn a build into the signed upload directory <out>/<pkg>/<hostVersio
   --dist             tinyui build output (default: ./dist)
   --rollout          percentage written to current.json (default: 100)
   --out              output root (default: <dist>/ota)
-
-i18n       type i18n.t from the package's strings (docs/build-chain.md §8); build checks them either way
-routes     type navigation.push / replace from the package's pages (docs/build-chain.md §10)
-  --root     project root (default: cwd)
-  --ts       write the tinyui-native type augmentation here (I18nKeys for i18n, Routes for routes)
-  --schema   routes only: also write what each page takes and hands back, as JSON (set "contracts" in tinyui.config.json to it and the build puts it into the manifest); reads types with the project's typescript
-             routes only: with "hostVersion" in tinyui.config.json, navigation to the host's native routes is typed by
-             name and params from tinyui-host/<hostVersion>.txt (tinyui hosts download, or the file in the host's repository)
-  --check    exit 1 if --ts (and --schema) is not already up to date, write nothing
 
 keys generate
   --out      where to write the private key (default: ./tinyui-signing-key.pem); the public key is printed
@@ -159,7 +156,7 @@ const COMMANDS: Record<string, { options: Options; run: (v: Values, positionals:
         },
     },
     dev: {
-        options: { root: { type: "string" }, port: { type: "string" }, host: { type: "string" }, "i18n-ts": { type: "string" }, "routes-ts": { type: "string" }, qjsc: { type: "string" } },
+        options: { root: { type: "string" }, port: { type: "string" }, host: { type: "string" }, qjsc: { type: "string" } },
         run: async (v) => {
             const port = v["port"] === undefined ? DEFAULT_DEV_PORT : Number(v["port"]);
             if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`dev: --port must be a port number, got "${v["port"] as string}"`);
@@ -168,13 +165,11 @@ const COMMANDS: Record<string, { options: Options; run: (v: Values, positionals:
                 root: (v["root"] as string | undefined) ?? process.cwd(),
                 port,
                 ...(v["host"] !== undefined && { host: v["host"] as string }),
-                ...(v["i18n-ts"] !== undefined && { i18nTs: v["i18n-ts"] as string }),
-                ...(v["routes-ts"] !== undefined && { routesTs: v["routes-ts"] as string }),
                 ...(v["qjsc"] !== undefined && { qjsc: v["qjsc"] as string }),
                 onEvent: (event) => {
                     if (event.kind === "built") process.stdout.write(`${time()} built ${event.build} (${event.pages} pages, ${event.ms} ms)\n`);
                     else if (event.kind === "unchanged") process.stdout.write(`${time()} unchanged (${event.ms} ms)\n`);
-                    else if (event.kind === "generated") process.stdout.write(`${time()} wrote ${event.file}\n`);
+                    else if (event.kind === "generated") process.stdout.write(`${time()} ${event.removed ? "removed" : "wrote"} ${event.file}\n`);
                     else process.stderr.write(`${time()} build failed, still serving the last build\n${event.message}\n`);
                 },
             });
@@ -211,43 +206,15 @@ const COMMANDS: Record<string, { options: Options; run: (v: Values, positionals:
             return 0;
         },
     },
-    routes: {
-        options: { root: { type: "string" }, ts: { type: "string" }, schema: { type: "string" }, check: { type: "boolean", default: false } },
+    check: {
+        options: { root: { type: "string" } },
         run: async (v) => {
-            const root = resolve((v["root"] as string | undefined) ?? process.cwd());
-            const ts = v["ts"] as string | undefined;
-            const schema = v["schema"] as string | undefined;
-            if (!ts) throw new Error("routes: --ts is required");
-            const files = await routesFiles(root, ts, schema);
-            if (v["check"]) {
-                const named = [ts, schema];
-                for (const [i, file] of files.entries()) {
-                    if (!(await upToDate(file))) throw new Error(`${named[i]} is out of date; run tinyui routes --ts ${ts}${schema ? ` --schema ${schema}` : ""}`);
-                }
-                return 0;
-            }
-            for (const [i, file] of files.entries()) {
-                await writeGenerated(file);
-                process.stdout.write(`${[ts, schema][i]}\n`);
-            }
-            return 0;
-        },
-    },
-    i18n: {
-        options: { root: { type: "string" }, ts: { type: "string" }, check: { type: "boolean", default: false } },
-        run: async (v) => {
-            const root = (v["root"] as string | undefined) ?? process.cwd();
-            const out = v["ts"] as string | undefined;
-            if (!out) throw new Error("i18n: --ts is required");
-            const file = await i18nFile(root, out);
-            if (!file) throw new Error(`i18n: ${root} has no strings (tinyui.config.json "i18n" directory)`);
-            if (v["check"]) {
-                if (!(await upToDate(file))) throw new Error(`${out} is out of date; run tinyui i18n --ts ${out}`);
-                return 0;
-            }
-            await writeGenerated(file);
-            process.stdout.write(`${out}\n`);
-            return 0;
+            const result = await check({ root: (v["root"] as string | undefined) ?? process.cwd() });
+            for (const file of result.written) process.stdout.write(`wrote ${file}\n`);
+            for (const file of result.removed) process.stdout.write(`removed ${file}\n`);
+            for (const problem of result.problems) process.stderr.write(`${problem.step} failed:\n${problem.message}\n`);
+            if (result.problems.length === 0) process.stdout.write("ok\n");
+            return result.problems.length === 0 ? 0 : 1;
         },
     },
     keys: {
@@ -376,7 +343,7 @@ const COMMANDS: Record<string, { options: Options; run: (v: Values, positionals:
         run: async (v, positionals) => {
             if (positionals[1] === "download") {
                 const hostVersion = hostVersionOf(v, "hosts download");
-                // in a page project the snapshot goes where `routes` reads it
+                // in a page project the snapshot goes where `check` reads it
                 const out = resolve((v["out"] as string | undefined) ?? (projectConfig() ? join(HOST_SNAPSHOTS, `${hostVersion}.txt`) : required(undefined, "hosts download: --out is required")));
                 // any credential that may publish to the app may read what its hosts provide
                 const client = process.env[ADMIN_TOKEN_ENV] ? adminClient(v) : publishClient(v);
