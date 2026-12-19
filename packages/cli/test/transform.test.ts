@@ -89,8 +89,18 @@ describe("what a function returns", () => {
         rejects(`export default async function Page() { const d = await load(); return <Text text={d} />; }`, /^page\.tsx:2:\d+: an async function cannot return JSX: .* with resource\(\)/);
         assert.doesNotThrow(source(`export default () => <Column><Text onClick={async () => { await save(); }} /></Column>;`));
     });
+    it("rejects a path that gives back something that is certainly not one node", () => {
+        rejects(`export default () => (a() ? <Text /> : null);`, /^page\.tsx:2:\d+: this function returns JSX, but it returns null here/);
+        rejects(`export const Row = () => a() && <Text />;`, /`… && …` gives back the falsy left side/);
+        rejects(`export default function P() { if (!a()) return; return <Text />; }`, /a bare `return` gives back undefined/);
+        rejects(`export default () => [<Text />, <Text />];`, /it returns an array/);
+        rejects(`export default async function P() { return await (<Text />); }`, /an async function cannot return JSX/);
+        assert.doesNotThrow(source(`export default () => props.icon ?? <Text />;\nconst label = () => (a() ? "x" : null);\nexport const Row = () => (a() ? <Text /> : fallback());`), "a value it cannot judge, and a function that returns no JSX");
+    });
     it("rejects importing thunk: the build inserts it", () => {
         assert.throws(() => transformJsx("p.tsx", `import { Column, thunk } from "tinyui-core";\nexport default () => <Column />;`), (e: unknown) => e instanceof TransformError && /^p\.tsx:1:18: thunk is inserted by the build/.test(e.message));
+        assert.throws(() => transformJsx("p.tsx", `import * as ui from "tinyui-core";\nexport default () => <ui.Text text={ui.thunk(() => a())} />;`), /^Error: p\.tsx:2:\d+: thunk is inserted by the build/);
+        assert.doesNotThrow(() => transformJsx("p.tsx", `import type { thunk } from "tinyui-core";\nimport { type thunk as T, Column } from "tinyui-core";\nexport default () => <Column />;`), "a type-only import does not wrap anything");
     });
 });
 

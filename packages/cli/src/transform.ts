@@ -39,6 +39,8 @@ export function transformJsx(file: string, source: string): TransformResult {
     walk(program as unknown as AnyNode, (node) => {
         if (FUNCTIONS.has(node.type)) {
             visitFunction(ctx, node);
+        } else if (node.type === "MemberExpression" && isNamespaceThunk(ctx, node)) {
+            fail(ctx, node, THUNK_MESSAGE);
         } else if (node.type === "JSXElement") {
             for (const attr of (node["openingElement"] as AnyNode)["attributes"] as AnyNode[]) visitAttribute(ctx, attr);
             visitChildren(ctx, node["children"] as AnyNode[]);
@@ -68,6 +70,15 @@ const SLOT_EXPORTS = new Set(["For", "Show", "Keyed", "Fragment"]);
 
 const FUNCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"]);
 
+const THUNK_MESSAGE = "thunk is inserted by the build around every dynamic prop; write the expression itself, as in text={count()}, and drop the import";
+
+/** `ui.thunk` with `import * as ui from "tinyui-core"`: the same double wrap as importing it by name. */
+function isNamespaceThunk(ctx: Ctx, node: AnyNode): boolean {
+    const object = node["object"] as AnyNode;
+    const property = node["property"] as AnyNode;
+    return node["computed"] !== true && object.type === "Identifier" && ctx.namespaces.has(object["name"] as string) && property["name"] === "thunk";
+}
+
 /** Reads the file's imports of `tinyui-core`, rejecting `thunk`: the build inserts it, a hand-written one wraps twice. */
 function coreImports(file: string, source: string, program: AnyNode): Pick<Ctx, "slots" | "namespaces"> {
     const slots = new Map<string, string>();
@@ -83,9 +94,9 @@ function coreImports(file: string, source: string, program: AnyNode): Pick<Ctx, 
             if (specifier.type !== "ImportSpecifier") continue;
             const imported = specifier["imported"] as AnyNode;
             const name = (imported["name"] ?? imported["value"]) as string;
-            if (name === "thunk") {
+            if (name === "thunk" && statement["importKind"] !== "type" && specifier["importKind"] !== "type") {
                 const { line, column } = position(source, specifier.start);
-                throw new TransformError(file, line, column, "thunk is inserted by the build around every dynamic prop; write the expression itself, as in text={count()}, and drop the import");
+                throw new TransformError(file, line, column, THUNK_MESSAGE);
             }
             if (SLOT_EXPORTS.has(name)) slots.set(local, name);
         }
@@ -99,53 +110,77 @@ function coreImports(file: string, source: string, program: AnyNode): Pick<Ctx, 
  * is accepted nowhere else a function's result could go (§3, children positions).
  */
 function visitFunction(ctx: Ctx, fn: AnyNode) {
-    const returned = returnedJsx(fn);
-    if (returned.length === 0) return;
+    const { jsx, others } = returned(fn);
+    if (jsx.length === 0) return;
     if (fn["async"] === true) {
-        fail(ctx, returned[0]!, "an async function cannot return JSX: a component is built synchronously, and an async one hands back a Promise; load data with resource() and show it with <Show>");
+        fail(ctx, jsx[0]!, "an async function cannot return JSX: a component is built synchronously, and an async one hands back a Promise; load data with resource() and show it with <Show>");
     }
-    for (const node of returned) {
+    for (const node of jsx) {
         const slot = node.type === "JSXFragment" ? "Fragment" : slotName(ctx, (node["openingElement"] as AnyNode)["name"] as AnyNode);
         if (slot === undefined) continue;
         const what = node.type === "JSXFragment" ? "<>…</> is several nodes" : `<${slot}> places its content in the parent's children and is not a node itself`;
         fail(ctx, node, `${what}; a component, a page and the render function of Show / For / Keyed / BottomSheet return exactly one node: wrap it in a container such as <Column>`);
     }
+    for (const { node, what } of others) {
+        fail(ctx, node, `this function returns JSX, but ${what} here; a component, a page and the render function of Show / For / Keyed / BottomSheet return exactly one node on every path: show or hide a part with <Show>, a list with <For>`);
+    }
 }
 
-/** The JSX a function gives back, through conditionals and casts; nested functions are visited on their own. */
-function returnedJsx(fn: AnyNode): AnyNode[] {
-    const out: AnyNode[] = [];
-    const collect = (expr: AnyNode | null | undefined) => {
-        if (!expr) return;
+/**
+ * What a function gives back, through conditionals, casts and `await`: the JSX, and what is certainly not one node
+ * (a literal, an array, a bare `return`, the falsy side of `&&`). Anything else, such as a variable or a call, is not
+ * followed. Nested functions are visited on their own.
+ */
+function returned(fn: AnyNode): { jsx: AnyNode[]; others: { node: AnyNode; what: string }[] } {
+    const jsx: AnyNode[] = [];
+    const others: { node: AnyNode; what: string }[] = [];
+    const collect = (expr: AnyNode) => {
         switch (expr.type) {
             case "JSXElement":
             case "JSXFragment":
-                out.push(expr);
+                jsx.push(expr);
                 return;
             case "ParenthesizedExpression":
             case "TSAsExpression":
             case "TSSatisfiesExpression":
             case "TSNonNullExpression":
                 return collect(expr["expression"] as AnyNode);
+            case "AwaitExpression":
+                return collect(expr["argument"] as AnyNode);
             case "ConditionalExpression":
                 collect(expr["consequent"] as AnyNode);
                 return collect(expr["alternate"] as AnyNode);
             case "LogicalExpression":
-                collect(expr["left"] as AnyNode);
+                if (expr["operator"] === "&&") others.push({ node: expr, what: "`… && …` gives back the falsy left side when it is false" });
+                else collect(expr["left"] as AnyNode);
                 return collect(expr["right"] as AnyNode);
             case "SequenceExpression":
-                return collect((expr["expressions"] as AnyNode[]).at(-1));
+                return collect((expr["expressions"] as AnyNode[]).at(-1)!);
+            case "Literal":
+                return void others.push({ node: expr, what: `it returns ${ctxText(expr)}` });
+            case "TemplateLiteral":
+                return void others.push({ node: expr, what: "it returns a string" });
+            case "ArrayExpression":
+                // an array of JSX is a function returning JSX too, the usual way several roots are attempted
+                for (const element of expr["elements"] as (AnyNode | null)[]) if (element?.type === "JSXElement" || element?.type === "JSXFragment") jsx.push(element);
+                return void others.push({ node: expr, what: "it returns an array (wrap the nodes in one container)" });
+            case "Identifier":
+                if (expr["name"] === "undefined") others.push({ node: expr, what: "it returns undefined" });
+                return;
         }
     };
     const body = fn["body"] as AnyNode | null;
-    if (!body) return out;
+    if (!body) return { jsx, others };
     if (fn["expression"] === true || body.type !== "BlockStatement") {
         collect(body);
-        return out;
+        return { jsx, others };
     }
     const statements = (node: AnyNode) => {
         if (FUNCTIONS.has(node.type) || node.type === "ClassDeclaration" || node.type === "ClassExpression") return;
-        if (node.type === "ReturnStatement") return collect(node["argument"] as AnyNode | null);
+        if (node.type === "ReturnStatement") {
+            const argument = node["argument"] as AnyNode | null;
+            return argument ? collect(argument) : void others.push({ node, what: "a bare `return` gives back undefined" });
+        }
         for (const value of Object.values(node)) {
             if (Array.isArray(value)) {
                 for (const item of value) if (isNode(item)) statements(item);
@@ -155,7 +190,14 @@ function returnedJsx(fn: AnyNode): AnyNode[] {
         }
     };
     for (const statement of body["body"] as AnyNode[]) statements(statement);
-    return out;
+    return { jsx, others };
+}
+
+/** A literal as the source writes it, shortened. */
+function ctxText(literal: AnyNode): string {
+    const raw = literal["raw"];
+    if (typeof raw === "string") return raw.length > 20 ? `${raw.slice(0, 20)}…` : raw;
+    return String(literal["value"]);
 }
 
 /** `Show`, or `ui.Show` with `import * as ui from "tinyui-core"`, under whatever local name it was imported as. */

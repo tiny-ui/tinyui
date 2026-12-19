@@ -46,7 +46,8 @@ export type DevEvent =
     /** The sources changed, what they build into did not. */
     | { kind: "unchanged"; build: string; ms: number }
     | { kind: "failed"; message: string }
-    | { kind: "generated"; file: string };
+    /** A file `tinyui check` would write was written, or [removed] because it no longer has a source. */
+    | { kind: "generated"; file: string; removed: boolean };
 
 /** `GET /current`. */
 export interface DevCurrent {
@@ -94,7 +95,7 @@ export async function dev(options: DevOptions): Promise<DevServer> {
         const staging = join(dist, `incoming-${++attempts}`);
         try {
             // the files `tinyui check` writes, so the editor's types follow the pages while the server runs
-            for (const file of await writeStale(await generatedFiles(root))) emit({ kind: "generated", file: file.file });
+            for (const file of await writeStale(await generatedFiles(root))) emit({ kind: "generated", file: file.file, removed: file.content === null });
             const result = await build({ root, out: staging, version: "dev", ...(options.qjsc !== undefined && { qjsc: options.qjsc }) });
             const manifest = JSON.parse(await readFile(result.manifest, "utf8")) as Manifest;
             const id = buildId(manifest, await Promise.all(manifest.pages.map((page) => readFile(join(staging, `${manifest.files[page]}.js.map`)))));

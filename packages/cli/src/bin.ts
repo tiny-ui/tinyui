@@ -169,7 +169,7 @@ const COMMANDS: Record<string, { options: Options; run: (v: Values, positionals:
                 onEvent: (event) => {
                     if (event.kind === "built") process.stdout.write(`${time()} built ${event.build} (${event.pages} pages, ${event.ms} ms)\n`);
                     else if (event.kind === "unchanged") process.stdout.write(`${time()} unchanged (${event.ms} ms)\n`);
-                    else if (event.kind === "generated") process.stdout.write(`${time()} wrote ${event.file}\n`);
+                    else if (event.kind === "generated") process.stdout.write(`${time()} ${event.removed ? "removed" : "wrote"} ${event.file}\n`);
                     else process.stderr.write(`${time()} build failed, still serving the last build\n${event.message}\n`);
                 },
             });
