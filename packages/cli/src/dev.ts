@@ -7,6 +7,7 @@ import { networkInterfaces } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { build, type Manifest } from "./build.ts";
 import { loadConfig } from "./config.ts";
+import { AGENTS_FILE } from "./agents.ts";
 import { generatedFiles, I18N_TYPES, ROUTES_TYPES, writeStale } from "./generated.ts";
 import { payload } from "./payload.ts";
 
@@ -190,8 +191,8 @@ export async function dev(options: DevOptions): Promise<DevServer> {
     await rm(dist, { recursive: true, force: true });
     await mkdir(dist, { recursive: true });
     await rebuild();
-    // what a build writes itself does not start the next one
-    const ignored = new Set([I18N_TYPES, ROUTES_TYPES, ...(config.contracts === undefined ? [] : [config.contracts])].map((f) => join(root, f)));
+    // what a build writes itself does not start the next one, and AGENTS.md is in no build
+    const ignored = new Set([I18N_TYPES, ROUTES_TYPES, AGENTS_FILE, ...(config.contracts === undefined ? [] : [config.contracts])].map((f) => join(root, f)));
     const watching = options.watch === false ? null : await watchSources(root, dist, ignored, () => void rebuild());
     if (watching) {
         // an edit made after that build read the sources and before the watchers were in place raised no event: look once more.

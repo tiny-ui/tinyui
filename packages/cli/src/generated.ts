@@ -2,6 +2,7 @@
 // files with the same content (docs/build-chain.md §8, §10).
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { AGENTS_FILE, agentRules, withAgentRules } from "./agents.ts";
 import { discoverPages } from "./build.ts";
 import { CONFIG_FILE, HOST_SNAPSHOTS, loadConfig } from "./config.ts";
 import { contractsFile, pageContracts } from "./contracts.ts";
@@ -24,7 +25,8 @@ export interface GeneratedFile {
 /**
  * Every file the project's sources generate: the `I18nKeys` augmentation when it has strings (and its absence when
  * it has none: a file left over would keep keys that are gone type-checking), the `Routes` augmentation, and the
- * contracts when `tinyui.config.json` names a `contracts` file. Read afresh each time: the config may have changed.
+ * contracts when `tinyui.config.json` names a `contracts` file, and the TinyUI block of `AGENTS.md` (agents.ts). Read
+ * afresh each time: the config may have changed.
  */
 export async function generatedFiles(root: string): Promise<GeneratedFile[]> {
     const config = await loadConfig(root);
@@ -50,6 +52,8 @@ export async function generatedFiles(root: string): Promise<GeneratedFile[]> {
     const routes = join(root, ROUTES_TYPES);
     files.push({ file: routes, content: routesTypes(config.name, pages, routes, results, hostRoutes) });
     if (config.contracts !== undefined) files.push({ file: join(root, config.contracts), content: contractsFile(await pageContracts(root, pages, results)) });
+    const agents = join(root, AGENTS_FILE);
+    files.push({ file: agents, content: withAgentRules(await readFile(agents, "utf8").catch(() => null), await agentRules(root)) });
     return files;
 }
 

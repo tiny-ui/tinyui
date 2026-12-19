@@ -1,6 +1,6 @@
 # 构建链：TSX → ESM 模块字节码
 
-- 状态：已完成（2026-09-16，PR #2；2026-09-17 加 §7 错误上报与 source map）；2026-11-12 加 §10 路由类型；2026-11-26 加 §12 图片；2026-11-22 `tinyui.config.json` 加 `app` / `hostVersion` / `updatesUrl`（§2.1），`routes --host` 去掉、改读 `tinyui-host/<hostVersion>.txt`（§10）；2026-09-19 修订模块名规则——加包名前缀、去 `pages/` 段，引入 `tinyui.config.json`（[ADR-006](./adr-006-hot-updates.md) §2.10），随热下发 M1 实施，sample 与 TrendingAI 的现有模块名一并改；2026-09-24 按 ADR-006 §2.11 修订：运行时模块改由库构建、随库发布，`tinyui build` 只编页面；2026-09-25 按 [ADR-007](./adr-007-host-boundary.md) 加包内 i18n 资源（§8）、SVG 图标（§9）与网络通道名的静态识别（§5.1）；2026-12-17 npm 依赖按 `module`、`main` 解析（§3）；2026-12-19 加 §13 `tinyui check`，取代 `tinyui i18n` / `tinyui routes`，生成物位置固定为 `src/generated/`
+- 状态：已完成（2026-09-16，PR #2；2026-09-17 加 §7 错误上报与 source map）；2026-11-12 加 §10 路由类型；2026-11-26 加 §12 图片；2026-11-22 `tinyui.config.json` 加 `app` / `hostVersion` / `updatesUrl`（§2.1），`routes --host` 去掉、改读 `tinyui-host/<hostVersion>.txt`（§10）；2026-09-19 修订模块名规则——加包名前缀、去 `pages/` 段，引入 `tinyui.config.json`（[ADR-006](./adr-006-hot-updates.md) §2.10），随热下发 M1 实施，sample 与 TrendingAI 的现有模块名一并改；2026-09-24 按 ADR-006 §2.11 修订：运行时模块改由库构建、随库发布，`tinyui build` 只编页面；2026-09-25 按 [ADR-007](./adr-007-host-boundary.md) 加包内 i18n 资源（§8）、SVG 图标（§9）与网络通道名的静态识别（§5.1）；2026-12-17 npm 依赖按 `module`、`main` 解析（§3）；2026-12-19 加 §13 `tinyui check`，取代 `tinyui i18n` / `tinyui routes`，生成物位置固定为 `src/generated/`；同日加 §13.1 `AGENTS.md` 的 TinyUI 块
 - 来源：[ADR-005](./adr-005-engine.md) §4 "语言目标 / 模块" 两行的展开；roadmap A 组"构建链打通"
 - 范围：`tinyui-cli` 的 `tinyui build`、`compose/` 的 K0 加载序列、sample 的接线与 CI。自动 thunk 已随 M1 做进 CLI（[jsx-transform.md](./jsx-transform.md)），`qjsc-kmp` 二进制分发已于 2026-09-23 随热下发 M5.2 做完（§5）；字节码行号回映射见 §7
 
@@ -208,7 +208,7 @@ rolldown 是真正的备选（Rollup 同形 API、oxc 转译）。CLI 只包一�
 
 定于 2026-12-19（取代 `tinyui i18n`、`tinyui routes` 两条命令）。改了页面之后只跑这一条，不用记先生成什么再查什么；编码 Agent 写页面时也只需要知道它（评测见 `evals/`）。
 
-1. 把生成物写到最新：`src/generated/i18n.ts`（有文案时，§8；文案删光了就删掉它，否则已经不存在的 key 仍能通过类型检查）、`src/generated/routes.ts`（§10）、`contracts` 指向的契约文件（配置了时，§10）。位置固定，命令不带参数，`tinyui dev` 也按同样的内容维护这几个文件。生成失败（例如 `hostVersion` 对应的快照不在）就报这一条，后面两步不跑
+1. 把生成物写到最新：`src/generated/i18n.ts`（有文案时，§8；文案删光了就删掉它，否则已经不存在的 key 仍能通过类型检查）、`src/generated/routes.ts`（§10）、`contracts` 指向的契约文件（配置了时，§10），以及工程根的 `AGENTS.md` 里的 TinyUI 块（§13.1）。位置固定，命令不带参数，`tinyui dev` 也按同样的内容维护这几个文件。生成失败（例如 `hostVersion` 对应的快照不在）就报这一条，后面两步不跑
 2. 两件事同时跑，都跑完再报：
     - 构建：同 `tinyui build --js-only`，输出到临时目录、跑完删掉，不碰 `dist/`。JSX 规则（[jsx-transform.md](./jsx-transform.md) §3）、文案、图标、页面声明的校验都在这一步
     - 类型：工程自己的 TypeScript 跑 `tsc --noEmit -p tsconfig.json`，与编辑器看到的一致；工程没装 `typescript` 时报错
@@ -217,3 +217,13 @@ rolldown 是真正的备选（Rollup 同形 API、oxc 转译）。CLI 只包一�
 CI 里写 `tinyui check && git diff --exit-code`：生成物改了而没提交，diff 非空即失败，取代原来的 `--check`。`check` 不提供只读模式：本地总是要写，CI 看 diff 就够，同一件事只留一种写法。
 
 旧写法的改法：`package.json` 里的 `tinyui i18n --ts src/generated/i18n.ts`、`tinyui routes --ts src/generated/routes.ts --schema src/generated/routes.json` 与它们的 `--check` 都换成 `tinyui check`（类型检查已包含在内，原来串在后面的 `tsc --noEmit` 可以去掉）；生成物原本不在 `src/generated/` 的，挪过去并改 `contracts`；`tinyui dev` 去掉 `--i18n-ts` / `--routes-ts`。写了 `hostVersion` 却从没跑过 `routes` 的工程，要先 `tinyui hosts download` 取来快照。
+
+### 13.1 `AGENTS.md` 的 TinyUI 块
+
+编码 Agent 开工前会读工程根的 `AGENTS.md`，而 TinyUI 不在模型的训练数据里：Agent 按 React / Solid 的先验写，类型检查常常放行、页面却不对。评测里约四分之一的运行没读到 `tinyui-core` 的 README，随包的指南（`docs/guide.md`）要有一个每次都会被读到的入口。
+
+- 块的正文是随 `tinyui-core` 发布的 `docs/agents.md`，约 1.6 KB：一句「别信 React / Solid 的先验，先读指南」，七条最常错的规则（每条一个正例，并链到指南的对应章节），一句「改完跑 `tinyui check`」，再加组件参考与宿主 API 的位置。从工程装的 `tinyui-core` 读，块因此与装的版本一致；升级 tinyui 后 `check` 改写它，由 CI 的 diff 提醒提交
+- 写在 `<!-- BEGIN:tinyui-agent-rules -->` 与 `<!-- END:tinyui-agent-rules -->` 之间，标记外归工程自己；没有这个文件就新建，有文件没有标记就追加在末尾。标记不成对（只有一个、顺序反了、出现两次）报错，不猜该替换哪一段
+- 不写项目概述，也不放 React 对照表和错误示例：常驻的上下文每次会话都付成本，相似而错误的写法放在里面可能反把模型带偏；这些在指南里
+- 不碰 `CLAUDE.md`，也不提供关掉它的配置：需要时再加
+- 链接与指南的章节由 cli 的测试核对；`tinyui dev` 写它不触发重编（它不进任何构建）

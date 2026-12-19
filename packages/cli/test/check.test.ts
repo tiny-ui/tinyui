@@ -29,7 +29,7 @@ describe("tinyui check", () => {
     after(() => rm(root, { recursive: true, force: true }));
 
     it("writes the generated files, then passes; a second run writes nothing", async () => {
-        assert.deepEqual(await check({ root }), { written: ["src/generated/i18n.ts", "src/generated/routes.ts"], removed: [], problems: [] });
+        assert.deepEqual(await check({ root }), { written: ["src/generated/i18n.ts", "src/generated/routes.ts", "AGENTS.md"], removed: [], problems: [] });
         assert.match(await readFile(join(root, "src/generated/i18n.ts"), "utf8"), /"home\.title": never;/);
         assert.match(await readFile(join(root, "src/generated/routes.ts"), "utf8"), /"shop\/home": PageProps/);
         assert.deepEqual(await check({ root }), { written: [], removed: [], problems: [] });
