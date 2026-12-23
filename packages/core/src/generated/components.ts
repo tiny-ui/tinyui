@@ -217,14 +217,29 @@ export interface TextFieldProps extends LayoutProps {
     placeholder?: string;
     /** @default true */
     singleLine?: boolean;
+    /**
+     * plain is the text alone: no outline, no fill, no padding, one line of text tall, for an input the page frames itself (a large amount in a card); error colours its text, since there is no outline to colour
+     * @default "outlined"
+     */
+    variant?: "outlined" | "plain";
+    /** Material 3 text style of the input and the placeholder, the same names as Text's style; unset, the theme's body text */
+    style?: "displayLarge" | "displayMedium" | "displaySmall" | "headlineLarge" | "headlineMedium" | "headlineSmall" | "titleLarge" | "titleMedium" | "titleSmall" | "bodyLarge" | "bodyMedium" | "bodySmall" | "labelLarge" | "labelMedium" | "labelSmall";
     /** the host's smaller field (TinyUIDefaults.smallTextField: a search field shorter than the form fields); unset, the host's field (TinyUIDefaults.textField). Height and padding go together, the page writes no number */
     size?: "small";
-    /** @default "text" */
-    keyboard?: "text" | "number" | "email" | "phone" | "password";
+    /**
+     * number is digits only (iOS shows no decimal separator); decimal adds the separator, and the text always has it as a dot, also where the region's keyboard types a comma; separators in a pasted 1,234.5 are read the same way
+     * @default "text"
+     */
+    keyboard?: "text" | "number" | "decimal" | "email" | "phone" | "password";
+    /**
+     * shows a comma between thousands in the integer part, for amounts; only shown, the text in onChange and setText has none
+     * @default false
+     */
+    grouping?: boolean;
     /** masks the text; unset follows keyboard="password", so a visibility toggle just flips it */
     secure?: boolean;
     /**
-     * error colours on the outline, label and supportingText
+     * error colours on the outline, label and supportingText (on the text itself with variant="plain")
      * @default false
      */
     error?: boolean;

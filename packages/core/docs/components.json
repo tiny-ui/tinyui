@@ -418,6 +418,36 @@
                     "kind": "boolean",
                     "default": true
                 },
+                "variant": {
+                    "kind": "enum",
+                    "default": "outlined",
+                    "doc": "plain is the text alone: no outline, no fill, no padding, one line of text tall, for an input the page frames itself (a large amount in a card); error colours its text, since there is no outline to colour",
+                    "values": [
+                        "outlined",
+                        "plain"
+                    ]
+                },
+                "style": {
+                    "kind": "enum",
+                    "doc": "Material 3 text style of the input and the placeholder, the same names as Text's style; unset, the theme's body text",
+                    "values": [
+                        "displayLarge",
+                        "displayMedium",
+                        "displaySmall",
+                        "headlineLarge",
+                        "headlineMedium",
+                        "headlineSmall",
+                        "titleLarge",
+                        "titleMedium",
+                        "titleSmall",
+                        "bodyLarge",
+                        "bodyMedium",
+                        "bodySmall",
+                        "labelLarge",
+                        "labelMedium",
+                        "labelSmall"
+                    ]
+                },
                 "size": {
                     "kind": "enum",
                     "doc": "the host's smaller field (TinyUIDefaults.smallTextField: a search field shorter than the form fields); unset, the host's field (TinyUIDefaults.textField). Height and padding go together, the page writes no number",
@@ -428,13 +458,20 @@
                 "keyboard": {
                     "kind": "enum",
                     "default": "text",
+                    "doc": "number is digits only (iOS shows no decimal separator); decimal adds the separator, and the text always has it as a dot, also where the region's keyboard types a comma; separators in a pasted 1,234.5 are read the same way",
                     "values": [
                         "text",
                         "number",
+                        "decimal",
                         "email",
                         "phone",
                         "password"
                     ]
+                },
+                "grouping": {
+                    "kind": "boolean",
+                    "default": false,
+                    "doc": "shows a comma between thousands in the integer part, for amounts; only shown, the text in onChange and setText has none"
                 },
                 "secure": {
                     "kind": "boolean",
@@ -443,7 +480,7 @@
                 "error": {
                     "kind": "boolean",
                     "default": false,
-                    "doc": "error colours on the outline, label and supportingText"
+                    "doc": "error colours on the outline, label and supportingText (on the text itself with variant=\"plain\")"
                 },
                 "supportingText": {
                     "kind": "string",

@@ -308,7 +308,8 @@ export default function NewTask() {
 ```
 
 - `onCommit` fires on the keyboard's action key or when the field loses focus; `imeAction="next"` moves to the next field instead.
-- `keyboard` picks `"email"`, `"number"`, `"phone"` or `"password"`; `error` and `supportingText` show a message under the field.
+- `keyboard` picks `"email"`, `"number"` (digits only), `"decimal"`, `"phone"` or `"password"`; `error` and `supportingText` show a message under the field.
+- For an amount, `keyboard="decimal"` always reports the separator as a dot, and `grouping` shows `20,000` while `onChange` still says `20000`. `variant="plain"` drops the outline and the padding, and `style` sets the text style, for a large amount in a card the page draws.
 
 ## Loading data
 
