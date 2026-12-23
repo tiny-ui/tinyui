@@ -17,9 +17,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlin.math.floor
 
 /**
@@ -203,6 +205,24 @@ internal fun textFieldStyle(size: String? = null): ResolvedTextFieldStyle {
         colors = small?.colors ?: style?.colors ?: OutlinedTextFieldDefaults.colors(),
         contentPadding = small?.contentPadding ?: style?.contentPadding ?: OutlinedTextFieldDefaults.contentPaddingWithoutLabel(),
         minHeight = small?.minHeight ?: style?.minHeight ?: OutlinedTextFieldDefaults.MinHeight,
+    )
+}
+
+/**
+ * This look for `variant="plain"`: the host's colours without an outline or a fill, no padding, and one line of
+ * [textStyle] as the least height (M3's own 56dp would apply otherwise). With no outline to colour, an error colours the text.
+ */
+@Composable
+internal fun ResolvedTextFieldStyle.plain(textStyle: TextStyle): ResolvedTextFieldStyle {
+    val none = Color.Transparent
+    return ResolvedTextFieldStyle(
+        colors = colors.copy(
+            errorTextColor = colors.errorIndicatorColor,
+            focusedContainerColor = none, unfocusedContainerColor = none, disabledContainerColor = none, errorContainerColor = none,
+            focusedIndicatorColor = none, unfocusedIndicatorColor = none, disabledIndicatorColor = none, errorIndicatorColor = none,
+        ),
+        contentPadding = PaddingValues(0.dp),
+        minHeight = if (textStyle.lineHeight.isSp) with(LocalDensity.current) { textStyle.lineHeight.toDp() } else 1.dp,
     )
 }
 

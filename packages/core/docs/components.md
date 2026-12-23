@@ -249,10 +249,13 @@ Takes no children. Takes the [layout props](#layout-props).
 | `autoFocus` | `boolean` | `false` | *initial* takes focus once, when the field first appears, and brings the keyboard up; later focus changes go through the focus command |
 | `placeholder` | `string` | `""` |  |
 | `singleLine` | `boolean` | `true` |  |
+| `variant` | `"outlined" \| "plain"` | `"outlined"` | plain is the text alone: no outline, no fill, no padding, one line of text tall, for an input the page frames itself (a large amount in a card); error colours its text, since there is no outline to colour |
+| `style` | `"displayLarge" \| "displayMedium" \| "displaySmall" \| "headlineLarge" \| "headlineMedium" \| "headlineSmall" \| "titleLarge" \| "titleMedium" \| "titleSmall" \| "bodyLarge" \| "bodyMedium" \| "bodySmall" \| "labelLarge" \| "labelMedium" \| "labelSmall"` |  | Material 3 text style of the input and the placeholder, the same names as Text's style; unset, the theme's body text |
 | `size` | `"small"` |  | the host's smaller field (TinyUIDefaults.smallTextField: a search field shorter than the form fields); unset, the host's field (TinyUIDefaults.textField). Height and padding go together, the page writes no number |
-| `keyboard` | `"text" \| "number" \| "email" \| "phone" \| "password"` | `"text"` |  |
+| `keyboard` | `"text" \| "number" \| "decimal" \| "email" \| "phone" \| "password"` | `"text"` | number is digits only (iOS shows no decimal separator); decimal adds the separator, and the text always has it as a dot, also where the region's keyboard types a comma; separators in a pasted 1,234.5 are read the same way |
+| `grouping` | `boolean` | `false` | shows a comma between thousands in the integer part, for amounts; only shown, the text in onChange and setText has none |
 | `secure` | `boolean` |  | masks the text; unset follows keyboard="password", so a visibility toggle just flips it |
-| `error` | `boolean` | `false` | error colours on the outline, label and supportingText |
+| `error` | `boolean` | `false` | error colours on the outline, label and supportingText (on the text itself with variant="plain") |
 | `supportingText` | `string` |  | one line under the field: a hint, or the error message while error is true |
 | `prefixText` | `string` |  | fixed text before the input, such as a calling code |
 | `prefixIcon` | `string` icon |  | icon after prefixText, such as a dropdown arrow; tinted like the prefix text |

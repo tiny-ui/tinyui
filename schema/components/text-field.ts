@@ -1,4 +1,4 @@
-import { boolean, color, defineComponent, dp, enumOf, field, icon, number, string } from "tinyui-cli/schema";
+import { boolean, color, defineComponent, dp, enumOf, field, icon, number, string, TEXT_STYLES } from "tinyui-cli/schema";
 
 export default defineComponent("TextField", {
     doc: "Text and cursor live on the Kotlin side; JS gets notified and issues commands (docs/adr-004 §3.3).",
@@ -7,10 +7,13 @@ export default defineComponent("TextField", {
         autoFocus: boolean({ initial: true, default: false, doc: "takes focus once, when the field first appears, and brings the keyboard up; later focus changes go through the focus command" }),
         placeholder: string({ default: "" }),
         singleLine: boolean({ default: true }),
+        variant: enumOf(["outlined", "plain"], { default: "outlined", doc: "plain is the text alone: no outline, no fill, no padding, one line of text tall, for an input the page frames itself (a large amount in a card); error colours its text, since there is no outline to colour" }),
+        style: enumOf(TEXT_STYLES, { doc: "Material 3 text style of the input and the placeholder, the same names as Text's style; unset, the theme's body text" }),
         size: enumOf(["small"], { doc: "the host's smaller field (TinyUIDefaults.smallTextField: a search field shorter than the form fields); unset, the host's field (TinyUIDefaults.textField). Height and padding go together, the page writes no number" }),
-        keyboard: enumOf(["text", "number", "email", "phone", "password"], { default: "text" }),
+        keyboard: enumOf(["text", "number", "decimal", "email", "phone", "password"], { default: "text", doc: "number is digits only (iOS shows no decimal separator); decimal adds the separator, and the text always has it as a dot, also where the region's keyboard types a comma; separators in a pasted 1,234.5 are read the same way" }),
+        grouping: boolean({ default: false, doc: "shows a comma between thousands in the integer part, for amounts; only shown, the text in onChange and setText has none" }),
         secure: boolean({ doc: "masks the text; unset follows keyboard=\"password\", so a visibility toggle just flips it" }),
-        error: boolean({ default: false, doc: "error colours on the outline, label and supportingText" }),
+        error: boolean({ default: false, doc: "error colours on the outline, label and supportingText (on the text itself with variant=\"plain\")" }),
         supportingText: string({ doc: "one line under the field: a hint, or the error message while error is true" }),
         prefixText: string({ doc: "fixed text before the input, such as a calling code" }),
         prefixIcon: icon({ doc: "icon after prefixText, such as a dropdown arrow; tinted like the prefix text" }),

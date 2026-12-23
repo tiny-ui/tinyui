@@ -1,5 +1,6 @@
 package app.tinyui.components.impl
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,11 +16,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.insert
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.then
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +31,7 @@ import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +64,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Constraints
@@ -70,6 +76,8 @@ import app.tinyui.components.Commands
 import app.tinyui.components.IconValue
 import app.tinyui.components.NodeScope
 import app.tinyui.components.ResolvedTextFieldStyle
+import app.tinyui.components.Theme
+import app.tinyui.components.plain
 import app.tinyui.components.textFieldStyle
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -87,12 +95,37 @@ private class ClipTransformation(private val max: () -> Int?) : InputTransformat
 }
 
 /**
+ * `keyboard="decimal"`: the decimal separator is a dot in the text whatever the keyboard types ([decimalInsert]). A
+ * region that writes 1,5 gets a comma key from the system, and a page reading that comma as grouping would see 15.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private object DecimalTransformation : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        for (i in changes.changeCount - 1 downTo 0) {
+            val range = changes.getRange(i)
+            val inserted = asCharSequence().substring(range.min, range.max)
+            val read = decimalInsert(inserted)
+            if (read != inserted) replace(range.min, range.max, read)
+        }
+    }
+}
+
+/** `grouping`: commas between thousands, in what is shown only; the cursor and the edits stay on the plain text. */
+@OptIn(ExperimentalFoundationApi::class)
+private object GroupingTransformation : OutputTransformation {
+    override fun TextFieldBuffer.transformOutput() {
+        for (at in groupingOffsets(asCharSequence()).asReversed()) insert(at, ",")
+    }
+}
+
+/**
  * Text and cursor stay here; JS gets `onChange` / `onCommit` / `onFocusChange` and sends `setText` / `focus` / `blur`
  * (docs/adr-004 §3.3). Error, supporting text, prefix and trailing icon are looks the page drives through props.
  *
  * M3's `OutlinedTextField` on a `TextFieldState`: the state owns text, cursor and composition, so a page reloading or
  * a sheet recomposing never resets the cursor. The host's density (`TinyUIDefaults.textField`) goes in through M3's own
  * `contentPadding`, and `heightIn` stands in for the 56dp minimum M3 would otherwise apply — nothing is drawn by hand.
+ * `variant="plain"` is the same field with nothing around the text ([plain]).
  * A field that can be masked (`secure` set, or `keyboard="password"`) is M3's secure field; flipping `secure` only changes
  * how it obscures, so focus and the keyboard stay.
  */
@@ -131,7 +164,7 @@ internal fun TextFieldComponent(scope: NodeScope) {
         }
     }
     val keyboard = when (scope.get<String>("keyboard")) {
-        "number" -> KeyboardType.Number; "email" -> KeyboardType.Email; "phone" -> KeyboardType.Phone; "password" -> KeyboardType.Password
+        "number" -> KeyboardType.Number; "decimal" -> KeyboardType.Decimal; "email" -> KeyboardType.Email; "phone" -> KeyboardType.Phone; "password" -> KeyboardType.Password
         else -> KeyboardType.Text
     }
     val secure = scope.get<Boolean>("secure")
@@ -141,10 +174,12 @@ internal fun TextFieldComponent(scope: NodeScope) {
     val prefix = scope.get<String>("prefixText")?.takeIf { it.isNotEmpty() }
     val trailing = scope.get<IconValue>("trailingIcon")
     val size = scope.get<String>("size")
-    val style = textFieldStyle(size)
+    val plain = scope.get<String>("variant") == "plain"
+    val textStyle = scope.get<String>("style")?.let { Theme.textStyle(MaterialTheme.typography, it) } ?: LocalTextStyle.current
+    val style = textFieldStyle(size).let { if (plain) it.plain(textStyle) else it }
     val colors = style.colors
     val error = scope.get<Boolean>("error") == true
-    val placeholder: (@Composable () -> Unit)? = scope.get<String>("placeholder")?.takeIf { it.isNotEmpty() }?.let { { Text(it) } }
+    val placeholder: (@Composable () -> Unit)? = scope.get<String>("placeholder")?.takeIf { it.isNotEmpty() }?.let { { Text(it, style = textStyle) } }
     // the leading slot rather than M3 `prefix`: that one hides while the field is empty and unfocused, and cannot take a tap
     val shape = scope.fieldShape()
     val leadingIcon: (@Composable () -> Unit)? = prefix?.let { p -> { Prefix(scope, p, colors.prefixColor(enabled = true, isError = error, focused = focused), style.minHeight, shape) } }
@@ -164,13 +199,15 @@ internal fun TextFieldComponent(scope: NodeScope) {
     )
     // moving focus away commits through onFocusChanged; commit here only when there was nowhere to go
     val onKeyboardAction = KeyboardActionHandler { if (next) { if (!focusManager.moveFocus(FocusDirection.Next)) commit() } else commit() }
-    val inputTransformation = remember { ClipTransformation { limit() } }
+    val clipping = remember { ClipTransformation { limit() } }
+    val inputTransformation = if (keyboard == KeyboardType.Decimal) remember(clipping) { DecimalTransformation.then(clipping) } else clipping
+    val outputTransformation = if (scope.get<Boolean>("grouping") == true) GroupingTransformation else null
     val masked = secure != null || keyboard == KeyboardType.Password
     val singleLine = masked || (scope.get<Boolean>("singleLine") ?: true)
     // with supporting text the component is the box and the line under it: neither one line and its padding (the
     // intrinsic correction) nor something to cap
     val oneLineBox = singleLine && supportingText == null
-    val modifier = scope.modifier(clickable = false, clip = false).fieldMinHeight(style, oneLineBox).smallFieldCap(style, size, oneLineBox).focusRequester(focusRequester)
+    val modifier = scope.modifier(clickable = false, clip = false).fieldMinHeight(style, oneLineBox, textStyle).smallFieldCap(style, size, oneLineBox, textStyle).focusRequester(focusRequester)
         .then(if (oneTimeCode) Modifier.semantics { contentType = ContentType.SmsOtpCode } else Modifier)
         .onFocusChanged {
             // the first callback reports the initial unfocused state: not a change, not a focus loss
@@ -184,6 +221,7 @@ internal fun TextFieldComponent(scope: NodeScope) {
         OutlinedSecureTextField(
             state = state,
             modifier = modifier,
+            textStyle = textStyle,
             placeholder = placeholder,
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,
@@ -202,12 +240,14 @@ internal fun TextFieldComponent(scope: NodeScope) {
         OutlinedTextField(
             state = state,
             modifier = modifier,
+            textStyle = textStyle,
             placeholder = placeholder,
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,
             supportingText = supportingText,
             isError = error,
             inputTransformation = inputTransformation,
+            outputTransformation = outputTransformation,
             keyboardOptions = keyboardOptions,
             onKeyboardAction = onKeyboardAction,
             lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.Default,
@@ -229,9 +269,9 @@ internal fun TextFieldComponent(scope: NodeScope) {
  * the component would squeeze it out; such a field with an icon is M3's 48dp.
  */
 @Composable
-internal fun Modifier.smallFieldCap(style: ResolvedTextFieldStyle, size: String?, singleLine: Boolean): Modifier {
+internal fun Modifier.smallFieldCap(style: ResolvedTextFieldStyle, size: String?, singleLine: Boolean, textStyle: TextStyle = LocalTextStyle.current): Modifier {
     if (size != "small" || !singleLine) return this
-    val lineHeight = LocalTextStyle.current.lineHeight
+    val lineHeight = textStyle.lineHeight
     if (!lineHeight.isSp) return this
     val line = with(LocalDensity.current) { lineHeight.toDp() }
     val box = line + style.contentPadding.calculateTopPadding() + style.contentPadding.calculateBottomPadding()
@@ -251,9 +291,9 @@ internal fun Modifier.smallFieldCap(style: ResolvedTextFieldStyle, size: String?
  * left alone.
  */
 @Composable
-internal fun Modifier.fieldMinHeight(style: ResolvedTextFieldStyle, singleLine: Boolean): Modifier {
+internal fun Modifier.fieldMinHeight(style: ResolvedTextFieldStyle, singleLine: Boolean, textStyle: TextStyle = LocalTextStyle.current): Modifier {
     val m3 = OutlinedTextFieldDefaults.MinHeight
-    val lineHeight = LocalTextStyle.current.lineHeight
+    val lineHeight = textStyle.lineHeight
     if (!singleLine || style.minHeight >= m3 || !lineHeight.isSp) return heightIn(min = style.minHeight)
     val line = with(LocalDensity.current) { lineHeight.toDp() }
     val box = maxOf(style.minHeight, line + style.contentPadding.calculateTopPadding() + style.contentPadding.calculateBottomPadding())
@@ -332,6 +372,29 @@ internal class ConcentricInsetShape(private val outer: CornerBasedShape, private
         return outer.copy(inner(outer.topStart), inner(outer.topEnd), inner(outer.bottomEnd), inner(outer.bottomStart))
             .createOutline(size, layoutDirection, density)
     }
+}
+
+/**
+ * [inserted], one edit's new text, with a dot as its decimal separator and no grouping. With both separators the later
+ * one is the decimal; one that repeats is grouping; a lone comma is grouping only in the shape of thousands (`20,000`),
+ * so a typed comma, or `1,5`, is the decimal.
+ */
+internal fun decimalInsert(inserted: String): String {
+    val comma = inserted.lastIndexOf(',')
+    val dot = inserted.lastIndexOf('.')
+    if (comma < 0) return if (inserted.count { it == '.' } > 1) inserted.replace(".", "") else inserted
+    if (dot >= 0) return if (dot > comma) inserted.replace(",", "") else inserted.replace(".", "").replace(',', '.')
+    val grouped = inserted.count { it == ',' } > 1 || THOUSANDS.matches(inserted.trim())
+    return if (grouped) inserted.replace(",", "") else inserted.replace(',', '.')
+}
+
+private val THOUSANDS = Regex("""[1-9]\d{0,2},\d{3}""")
+
+/** Where the commas go in [text]'s integer part, in ascending order; nowhere when that is not all digits. */
+internal fun groupingOffsets(text: CharSequence): List<Int> {
+    val end = text.indexOf('.').let { if (it < 0) text.length else it }
+    if ((0 until end).any { text[it] !in '0'..'9' }) return emptyList()
+    return (1 until end).filter { (end - it) % 3 == 0 }
 }
 
 /** At most [max] UTF-16 units, never ending inside a surrogate pair (an emoji keeps both halves or neither). */
