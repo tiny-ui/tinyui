@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithTag
@@ -84,5 +85,65 @@ class InvisibleTest {
         }
         val ref = onNodeWithTag("ref").fetchSemanticsNode().size.width
         assertEquals(ref, onNodeWithTag("stack").fetchSemanticsNode().size.width)
+    }
+
+    /**
+     * Under 48dp Compose takes a touch near a node as one on it (the minimum touch target), whatever the node is clipped
+     * to: a small invisible node must let the touch through all the same. By the built-ins, in a clickable parent.
+     */
+    @Test
+    fun aSmallNodeIsTransparentToTouchToo() {
+        val child = """["c",1,"Box"],["c",2,"Box"],["p",2,"width",40],["p",2,"height",40],["p",2,"onClick",true],["i",1,2,0]"""
+        val link = """["c",1,"Text"],["p",1,"text","[terms](t)"],["p",1,"markup",true],["p",1,"onLinkClick",true]"""
+        val field = """["c",1,"TextField"],["p",1,"size","small"],["p",1,"height",40],["p",1,"onFocusChange",true]"""
+        for ((ops, event) in listOf(child to "onClick", link to "onLinkClick", field to "onFocusChange")) {
+            assertEquals(event, tapped(ops, invisible = false).first(), "$event, visible")
+            assertEquals(listOf("parent"), tapped(ops, invisible = true), "$event, invisible")
+            assertEquals(listOf("parent"), tapped(ops, invisible = true, shownFirst = true), "$event, invisible after being shown")
+        }
+    }
+
+    /** A page may hide a node and show it again: it is drawn, read and hit as before. */
+    @Test
+    fun comesBack() {
+        val events = ArrayList<String>()
+        val registry = ComponentRegistry().registerBuiltins()
+        val tree = NodeTree(registry) { events += it.reason }
+        val renderer = NodeRenderer(registry, onEvent = { _, event, _ -> events += event }, onProblem = { _, reason -> events += reason })
+        runComposeUiTest {
+            tree.apply("""[["c",1,"Button"],["p",1,"text","Go"],["p",1,"onClick",true],["i",0,1,0]]""")
+            setContent { MaterialTheme { renderer.Render(tree.node(1)!!) } }
+            onNodeWithText("Go").performTouchInput { click() }
+            tree.apply("""[["p",1,"invisible",true]]""")
+            waitForIdle()
+            onNodeWithText("Go").assertDoesNotExist()
+            tree.apply("""[["p",1,"invisible",false]]""")
+            waitForIdle()
+            onNodeWithText("Go").assertIsDisplayed().performTouchInput { click() }
+            waitForIdle()
+        }
+        assertEquals(listOf("onClick", "onClick"), events)
+    }
+
+    /** What a tap on the middle of node 1, made by [ops], reports in a clickable parent. */
+    private fun tapped(ops: String, invisible: Boolean, shownFirst: Boolean = false): List<String> {
+        val events = ArrayList<String>()
+        val registry = ComponentRegistry().registerBuiltins()
+        val tree = NodeTree(registry) { events += it.reason }
+        val renderer = NodeRenderer(registry, onEvent = { _, event, _ -> events += event }, onProblem = { _, reason -> events += reason })
+        runComposeUiTest {
+            tree.apply("""[$ops,["p",1,"invisible",${invisible && !shownFirst}],["i",0,1,0]]""")
+            setContent {
+                MaterialTheme {
+                    Box(Modifier.size(300.dp).clickable { events += "parent" }) { Box(Modifier.testTag("node")) { renderer.Render(tree.node(1)!!) } }
+                }
+            }
+            waitForIdle()
+            if (shownFirst) tree.apply("""[["p",1,"invisible",$invisible]]""")
+            waitForIdle()
+            onNodeWithTag("node", useUnmergedTree = true).performTouchInput { click() }
+            waitForIdle()
+        }
+        return events
     }
 }
