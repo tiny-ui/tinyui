@@ -4,18 +4,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** A child without layout (`Menu`, `Popover`, `BackHandler`) takes no room in a `Row` / `Column` with a `gap`, open or closed (docs/components.md §3). */
+/** A child without layout (`Menu`, `Popover`, `BackHandler`) takes no room in a `Row` / `Column`, open or closed: no `gap`, no share of `spaceBetween` (docs/components.md §3). */
 @OptIn(ExperimentalTestApi::class)
 class FloatingChildrenTest {
     private val problems = ArrayList<PatchProblem>()
@@ -55,4 +61,54 @@ class FloatingChildrenTest {
         assertTrue(problems.isEmpty(), problems.toString())
         onNodeWithTag("column").assertHeightIsEqualTo(44.dp)
     }
+
+    /**
+     * A [type] 300 long on its main axis with gap 12 and `spaceBetween`: three Texts of 50 with a Menu after the first.
+     * They start at 0, 125 and 250, menu or no menu; mirrored in a right-to-left Row.
+     */
+    private fun assertSpacedBetween(menuOpen: Boolean, type: String = "Row", direction: LayoutDirection = LayoutDirection.Ltr) = runComposeUiTest {
+        val main = if (type == "Row") "width" else "height"
+        val texts = (0..2).joinToString(",") { i -> """["c",${i + 2},"Text"],["p",${i + 2},"text","t$i"],["p",${i + 2},"$main",50],["i",1,${i + 2},$i]""" }
+        tree.apply(
+            """[["c",1,"$type"],["p",1,"$main",300],["p",1,"gap",12],["p",1,"justify","spaceBetween"],$texts,""" +
+                """["c",8,"Menu"],["p",8,"open",$menuOpen],["c",9,"Option"],["p",9,"value","en"],["p",9,"text","English"],["i",1,8,1],["i",8,9,0],["i",0,1,0]]""",
+        )
+        setContent { CompositionLocalProvider(LocalLayoutDirection provides direction) { MaterialTheme { Box(Modifier.testTag("container")) { renderer.Render(tree.node(1)!!) } } } }
+        waitForIdle()
+        assertTrue(problems.isEmpty(), problems.toString())
+        val container = onNodeWithTag("container").getBoundsInRoot()
+        val starts = (0..2).map { i -> onNodeWithText("t$i").getBoundsInRoot().let { if (type == "Row") it.left - container.left else it.top - container.top } }
+        assertEquals(listOf(0.dp, 125.dp, 250.dp), if (direction == LayoutDirection.Rtl) starts.reversed() else starts)
+    }
+
+    @Test
+    fun spaceBetweenIgnoresAClosedMenu() = assertSpacedBetween(menuOpen = false)
+
+    @Test
+    fun spaceBetweenIgnoresAnOpenMenu() = assertSpacedBetween(menuOpen = true)
+
+    @Test
+    fun spaceBetweenIgnoresAnOpenMenuInAColumn() = assertSpacedBetween(menuOpen = true, type = "Column")
+
+    @Test
+    fun spaceBetweenIgnoresAnOpenMenuRightToLeft() = assertSpacedBetween(menuOpen = true, direction = LayoutDirection.Rtl)
+
+    /** Texts 50, 50 and an empty Box, 224 wide with gap 12 and a Menu after the first: the 124 left over split in two, so the second starts at 50 + 62, menu or no menu. */
+    private fun assertSpacedBetweenWithAnEmptyChild(menuOpen: Boolean) = runComposeUiTest {
+        tree.apply(
+            """[["c",1,"Row"],["p",1,"width",224],["p",1,"gap",12],["p",1,"justify","spaceBetween"],["c",2,"Text"],["p",2,"text","t0"],["p",2,"width",50],["i",1,2,0],""" +
+                """["c",3,"Text"],["p",3,"text","t1"],["p",3,"width",50],["i",1,3,1],["c",4,"Box"],["i",1,4,2],""" +
+                """["c",8,"Menu"],["p",8,"open",$menuOpen],["c",9,"Option"],["p",9,"value","en"],["p",9,"text","English"],["i",1,8,1],["i",8,9,0],["i",0,1,0]]""",
+        )
+        setContent { MaterialTheme { Box { renderer.Render(tree.node(1)!!) } } }
+        waitForIdle()
+        assertTrue(problems.isEmpty(), problems.toString())
+        assertEquals(112.dp, onNodeWithText("t1").getBoundsInRoot().left)
+    }
+
+    @Test
+    fun anEmptyChildKeepsItsShareWithAClosedMenu() = assertSpacedBetweenWithAnEmptyChild(menuOpen = false)
+
+    @Test
+    fun anEmptyChildKeepsItsShareWithAnOpenMenu() = assertSpacedBetweenWithAnEmptyChild(menuOpen = true)
 }

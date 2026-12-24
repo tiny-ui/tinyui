@@ -45,6 +45,10 @@ interface NodeScope {
     @Composable
     fun RenderChild(child: UINode)
 
+    /** The same with a parent-scoped modifier, as [Children] gives each child; a scope that does not override this drops the modifier. */
+    @Composable
+    fun RenderChild(child: UINode, childModifier: Modifier) = RenderChild(child)
+
     /**
      * A page mistake found while rendering, which the component works around (it draws something reasonable instead);
      * the host reports it like a patch problem (E5). Call it from an effect, not on every recomposition.

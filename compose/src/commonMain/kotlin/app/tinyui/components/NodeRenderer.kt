@@ -85,13 +85,15 @@ internal class NodeRenderer(
 
         @Composable
         override fun Children(childModifier: (UINode) -> Modifier) {
-            for (child in node.children) key(child.id) {
-                CompositionLocalProvider(LocalChildModifier provides childModifier(child)) { Render(child) }
-            }
+            for (child in node.children) key(child.id) { RenderChild(child, childModifier(child)) }
         }
 
         @Composable
-        override fun RenderChild(child: UINode) = CompositionLocalProvider(LocalChildModifier provides Modifier) { Render(child) }
+        override fun RenderChild(child: UINode) = RenderChild(child, Modifier)
+
+        @Composable
+        override fun RenderChild(child: UINode, childModifier: Modifier) =
+            CompositionLocalProvider(LocalChildModifier provides childModifier) { Render(child) }
 
         override fun reportProblem(reason: String) {
             onProblem(node, reason)
