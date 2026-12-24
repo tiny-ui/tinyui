@@ -243,10 +243,55 @@ function visitChildren(ctx: Ctx, children: AnyNode[]) {
             const expr = child["expression"] as AnyNode;
             if (expr.type === "JSXEmptyExpression") continue;
             if (expr.type !== "ArrowFunctionExpression" && expr.type !== "FunctionExpression" && !isForwardedChildren(expr)) {
-                fail(ctx, child, "dynamic children are not supported; use <Show> for conditions, <For> for lists, and a text prop for text ({props.children} is the one expression allowed)", "children");
+                fail(ctx, child, conditionalChild(expr) ?? "dynamic children are not supported; use <Show> for conditions, <For> for lists, and a text prop for text ({props.children} is the one expression allowed)", "children");
             }
         }
     }
+}
+
+/** For `cond ? <A /> : <B />` and `cond && <A />` as a child, the message with the `<Show>` to write instead; undefined for anything else. */
+function conditionalChild(expr: AnyNode): string | undefined {
+    const inner = unwrapped(expr);
+    let written: string, show: string;
+    if (inner.type === "LogicalExpression" && inner["operator"] === "&&" && isJsxBranch(inner["right"] as AnyNode)) {
+        written = "{cond && <A />}";
+        show = "<Show when={cond}>{() => <A />}</Show>";
+    } else if (inner.type === "ConditionalExpression") {
+        const yes = inner["consequent"] as AnyNode, no = inner["alternate"] as AnyNode;
+        if (isJsxBranch(yes) && isNothing(no)) {
+            written = "{cond ? <A /> : null}";
+            show = "<Show when={cond}>{() => <A />}</Show>";
+        } else if (isNothing(yes) && isJsxBranch(no)) {
+            written = "{cond ? null : <A />}";
+            show = "<Show when={!cond}>{() => <A />}</Show>";
+        } else if (isJsxBranch(yes) && isJsxBranch(no)) {
+            written = "{cond ? <A /> : <B />}";
+            show = "<Show when={cond} fallback={() => <B />}>{() => <A />}</Show>";
+        } else {
+            return undefined;
+        }
+    } else {
+        return undefined;
+    }
+    return `${written} is not supported as a child: children are built once and would not follow the condition; write ${show}`;
+}
+
+/** JSX, or a further condition that ends in JSX. */
+function isJsxBranch(expr: AnyNode): boolean {
+    const inner = unwrapped(expr);
+    if (inner.type === "ConditionalExpression") return isJsxBranch(inner["consequent"] as AnyNode) || isJsxBranch(inner["alternate"] as AnyNode);
+    if (inner.type === "LogicalExpression") return isJsxBranch(inner["right"] as AnyNode);
+    return inner.type === "JSXElement" || inner.type === "JSXFragment";
+}
+
+/** What a branch that shows nothing is written as. */
+function isNothing(expr: AnyNode): boolean {
+    const inner = unwrapped(expr);
+    return (inner.type === "Literal" && (inner["value"] === false || inner["raw"] === "null")) || (inner.type === "Identifier" && inner["name"] === "undefined");
+}
+
+function unwrapped(expr: AnyNode): AnyNode {
+    return expr.type === "ParenthesizedExpression" ? unwrapped(expr["expression"] as AnyNode) : expr;
 }
 
 /** `props.children`, a plain name and the property `children`: a component handing its children on. Nothing computed gets through. */

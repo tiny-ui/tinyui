@@ -38,9 +38,28 @@ describe("rejected shapes", () => {
         assert.throws(() => t(jsx), (e: unknown) => e instanceof TransformError && re.test(e.message));
     it("spread attributes", () => rejects(`<Text {...props} />`, /spread/));
     it("expression children", () => {
-        rejects(`<Column>{cond && <A />}</Column>`, /dynamic children/);
         rejects(`<Column>{list.map((x) => <A />)}</Column>`, /dynamic children/);
         rejects(`<Column>{value}</Column>`, /dynamic children/);
+    });
+    it("conditional children, with the Show to write instead", () => {
+        const both = /write <Show when=\{cond\} fallback=\{\(\) => <B \/>\}>\{\(\) => <A \/>\}<\/Show> \(see .*#children-never-change\)$/;
+        rejects(`<Column>{cond ? <A /> : <B />}</Column>`, both);
+        rejects(`<Column>{(cond() ? (<A />) : (<B />))}</Column>`, both);
+        rejects(`<Column><>{cond ? <A /> : <B />}</></Column>`, both);
+        rejects(`<Column>{a ? <A /> : b ? <B /> : <C />}</Column>`, both);
+        const one = /write <Show when=\{cond\}>\{\(\) => <A \/>\}<\/Show> \(/;
+        rejects(`<Column>{cond && <A />}</Column>`, one);
+        rejects(`<Column>{a && (b && <A />)}</Column>`, one);
+        for (const nothing of ["null", "undefined", "false"]) rejects(`<Column>{cond ? <A /> : ${nothing}}</Column>`, one);
+        rejects(`<Column>{cond ? null : <A />}</Column>`, /write <Show when=\{!cond\}>\{\(\) => <A \/>\}<\/Show> \(/);
+    });
+    it("conditional text and values keep the general message", () => {
+        rejects(`<Text>{cond ? "a" : "b"}</Text>`, /dynamic children.*text prop/);
+        rejects(`<Text>{cond && label()}</Text>`, /dynamic children.*text prop/);
+        rejects(`<Column>{a ? null : undefined}</Column>`, /dynamic children/);
+        rejects(`<Column>{a ? <A /> : "b"}</Column>`, /dynamic children.*text prop/);
+        rejects(`<Column>{a ? <A /> : list.map((x) => <B />)}</Column>`, /dynamic children.*<For>/);
+        rejects(`<Column>{node ?? <A />}</Column>`, /dynamic children/);
     });
     it("text children", () => rejects(`<Text>hi</Text>`, /text children/));
     it("allows a render function child and whitespace", () => {
