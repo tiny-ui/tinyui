@@ -9,7 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
@@ -107,5 +109,39 @@ class LazyColumnRowsTest {
         tree.apply("""[["x",1,"scrollTo",{"index":40}]]""")
         waitForIdle()
         onNodeWithText("row 42").assertIsDisplayed()
+    }
+
+    /** What the sixty-row list reports for `onReachEnd` when, scrolled to row [at], it is cut down to the rows [kept] (by index). */
+    private fun reachEndsWhenCutTo(at: Int, kept: (Int) -> Boolean): List<String> {
+        runComposeUiTest {
+            tree.apply("""[["c",1,"LazyColumn"],["p",1,"width",360],["p",1,"height",200],["p",1,"onReachEnd",true],${sixtyRows()}["i",0,1,0]]""")
+            setContent { MaterialTheme { Box { renderer.Render(tree.node(1)!!) } } }
+            waitForIdle()
+            onNode(hasScrollToIndexAction()).performScrollToIndex(at)
+            waitForIdle()
+            assertEquals(emptyList(), dispatched, "not at the end before the cut")
+            tree.apply((0..59).filterNot(kept).joinToString(",", "[", "]") { """["r",${it + 2}]""" })
+            waitForIdle()
+            assertTrue(problems.isEmpty(), problems.toString())
+        }
+        return dispatched
+    }
+
+    /** The rows on screen stay and there are more under them, though fewer in all than the index the last of them had. */
+    @Test
+    fun aListCutShortAroundItsVisibleRowsIsNotAtItsEnd() = assertEquals(emptyList(), reachEndsWhenCutTo(at = 25) { it in 25..49 })
+
+    @Test
+    fun aListCutShortAboveItsVisibleRowsIsAtItsEndOnce() = assertEquals(listOf("onReachEnd"), reachEndsWhenCutTo(at = 25) { it < 20 })
+
+    @Test
+    fun aListGrowingAtItsEndReportsTheNewEnd() = runComposeUiTest {
+        tree.apply("""[["c",1,"LazyColumn"],["p",1,"width",360],["p",1,"height",400],["p",1,"onReachEnd",true],["c",2,"Text"],["p",2,"text","a"],["i",1,2,0],["i",0,1,0]]""")
+        setContent { MaterialTheme { Box { renderer.Render(tree.node(1)!!) } } }
+        waitForIdle()
+        assertEquals(listOf("onReachEnd"), dispatched)
+        tree.apply("""[["c",3,"Text"],["p",3,"text","b"],["i",1,3,1]]""")
+        waitForIdle()
+        assertEquals(listOf("onReachEnd", "onReachEnd"), dispatched)
     }
 }

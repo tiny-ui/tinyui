@@ -98,7 +98,9 @@ internal fun LazyColumnComponent(scope: NodeScope) {
     if (scope.has("onReachEnd")) {
         // fires on each arrival at the last row and when the list grows while there; re-arms once the user scrolls away
         LaunchedEffect(state, node) {
-            snapshotFlow { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) to shape.value.rows.size }
+            // both from the one measure: the rows are new as soon as a patch is applied, the last visible index only at the
+            // next measure, and a list cut short in between would look as if it stood at its end
+            snapshotFlow { state.layoutInfo.let { (it.visibleItemsInfo.lastOrNull()?.index ?: -1) to it.totalItemsCount } }
                 .distinctUntilChanged()
                 .collect { (last, size) ->
                     val atEnd = size > 0 && last >= size - 1
