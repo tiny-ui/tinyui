@@ -1,10 +1,15 @@
 package app.tinyui.components.impl
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.retain.retain
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.tinyui.components.ComponentRegistry
 import app.tinyui.components.NodeScope
@@ -66,15 +71,46 @@ internal fun ComponentRegistry.stretches(child: UINode, cross: String): Boolean 
     schema(child.type)?.layout != false && child.props[cross] == null
 
 /**
- * `gap` as a leading inset on every child that takes room, except the first of them. A child whose schema has no layout
- * (a popup, a sheet, an `Option`, a `BackHandler`) takes no room — a popup still sits in the parent's composition,
- * Compose's `Popup` anchors through a zero-size node there — so it gets no inset and does not count as first;
- * `Arrangement.spacedBy` would space that node too, and the parent would grow by one gap while the popup is open and
- * shrink back when it closes. Null when there is no gap or the child takes no room.
+ * The children of a Row / Column, with the `gap` between them drawn by [spacer] as a node of its own. Every child that
+ * takes room gets one ahead of it, except the first of them. A child whose schema has no layout (a popup, a sheet, an
+ * `Option`, a `BackHandler`) takes no room — a popup still sits in the parent's composition, Compose's `Popup` anchors
+ * through a zero-size node there — so it gets no gap and does not count as first; `Arrangement.spacedBy` would space
+ * that node too, and the parent would grow by one gap while the popup is open and shrink back when it closes. Not a
+ * padding on the child either: that sits inside the slot `weight` hands out, so every weighted child but the first
+ * would come out one gap smaller.
  */
-internal fun ComponentRegistry.gapBefore(scope: NodeScope): (UINode) -> Dp? {
-    val gap = scope.get<Dp>("gap")?.takeIf { it > 0.dp } ?: return { null }
-    val takesRoom = { child: UINode -> schema(child.type)?.layout != false }
-    val first = scope.node.children.firstOrNull(takesRoom)?.id
-    return { child -> gap.takeIf { takesRoom(child) && child.id != first } }
+@Composable
+internal fun ComponentRegistry.SpacedChildren(scope: NodeScope, spacer: @Composable (Dp) -> Unit, childModifier: (UINode) -> Modifier) {
+    val gap = scope.get<Dp>("gap")?.takeIf { it > 0.dp }
+    var first = true
+    for (child in scope.node.children) {
+        val takesRoom = schema(child.type)?.layout != false
+        val spaced = gap != null && takesRoom && !first
+        if (takesRoom) first = false
+        key(child.id) {
+            if (spaced) spacer(gap)
+            scope.RenderChild(child, childModifier(child))
+        }
+    }
+}
+
+/**
+ * `justify="spaceBetween"`: [Arrangement.SpaceBetween] over the children that have a size. An open popup leaves a
+ * zero-size node in the parent (see [SpacedChildren]), which Compose's own would hand a share of the free space,
+ * pulling the last child off the end for as long as the popup is open. An arrangement is told sizes only, not which
+ * child they belong to, so a child that takes room but came out empty (a `Text` with no text) gets no share either.
+ */
+internal object SpaceBetweenInFlow : Arrangement.HorizontalOrVertical {
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: LayoutDirection, outPositions: IntArray) =
+        inFlow(sizes, outPositions) { inFlow, positions -> with(Arrangement.SpaceBetween) { arrange(totalSize, inFlow, layoutDirection, positions) } }
+
+    override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) =
+        inFlow(sizes, outPositions) { inFlow, positions -> with(Arrangement.SpaceBetween) { arrange(totalSize, inFlow, positions) } }
+
+    private inline fun inFlow(sizes: IntArray, outPositions: IntArray, arrange: (IntArray, IntArray) -> Unit) {
+        val indices = sizes.indices.filter { sizes[it] > 0 }
+        val positions = IntArray(indices.size)
+        arrange(IntArray(indices.size) { sizes[indices[it]] }, positions)
+        indices.forEachIndexed { i, index -> outPositions[index] = positions[i] }
+    }
 }
