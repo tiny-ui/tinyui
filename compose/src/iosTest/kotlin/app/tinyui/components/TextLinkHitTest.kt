@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-/** A touch opens a link only on the link's own text; anywhere else it is the parent's (docs/components.md §3). */
+/** In a text of several lines a touch opens a link only on the link's own text; anywhere else it is the parent's (docs/components.md §3). */
 @OptIn(ExperimentalTestApi::class)
 class TextLinkHitTest {
     private val registry = ComponentRegistry().registerBuiltins()
@@ -69,5 +69,15 @@ class TextLinkHitTest {
     fun plainTextAboveALinkIsTheRows() = touch(row, 200, wraps = false) { l ->
         val terms = l.getBoundingBox(shown.indexOf("Terms") + 1)
         Offset(terms.center.x, terms.top - 4f)
+    }
+
+    /** With no other line to take from, a link keeps the 48dp minimum: a touch just under the letters still opens it. */
+    @Test
+    fun aLinkInATextOfOneLineKeepsItsTouchTarget() {
+        touch(link, 700, wraps = false) { l ->
+            assertEquals(1, l.lineCount)
+            Offset(on("Terms")(l).x, l.size.height + 8f)
+        }
+        touch(row, 700, wraps = false, on("agree"))
     }
 }

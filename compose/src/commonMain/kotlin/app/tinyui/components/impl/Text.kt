@@ -36,8 +36,9 @@ internal fun TextComponent(scope: NodeScope) {
         shownText(raw, markup, links) { id -> if (scope.has("onLinkClick")) scope.dispatch("onLinkClick", payload("id", id)) }
     }
     val touch = LocalViewConfiguration.current
-    val linkTouch = remember(touch) { ExactTouch(touch) }
-    CompositionLocalProvider(LocalViewConfiguration provides if (markup) linkTouch else touch) {
+    val linkTouch = remember(touch) { LinkTouch(touch) }
+    val linked = remember(text) { text.hasLinkAnnotations(0, text.length) }
+    CompositionLocalProvider(LocalViewConfiguration provides if (linked) linkTouch else touch) {
         Text(
             text = text,
             style = scope.get<String>("style")?.let { Theme.textStyle(MaterialTheme.typography, it) } ?: LocalTextStyle.current,
@@ -47,18 +48,22 @@ internal fun TextComponent(scope: NodeScope) {
             maxLines = maxLines,
             overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
             textAlign = when (scope.get<String>("align")) { "center" -> TextAlign.Center; "end" -> TextAlign.End; else -> TextAlign.Start },
+            onTextLayout = { linkTouch.wrapped = it.lineCount > 1 },
             modifier = scope.modifier(),
         )
     }
 }
 
 /**
- * [base] without the 48dp minimum touch target. Compose hit-tests a link by the shape of its text, but a touch that misses
- * the shape is tried again against the link's bounding box, grown to that minimum; the box of a link broken over two lines
- * covers the plain text beside it, so a touch there opened the link (docs/components.md §3).
+ * [base] without the 48dp minimum touch target while the text is [wrapped]. Compose hit-tests a link by the shape of its
+ * text, but a touch that misses the shape is tried again against the link's bounding box, grown to that minimum; the box of
+ * a link broken over two lines covers the plain text beside it, so a touch there opened the link. A text on one line has no
+ * other line for a link to reach into, and keeps the minimum (docs/components.md §3).
  */
-private class ExactTouch(base: ViewConfiguration) : ViewConfiguration by base {
-    override val minimumTouchTargetSize: DpSize get() = DpSize.Zero
+private class LinkTouch(private val base: ViewConfiguration) : ViewConfiguration by base {
+    /** Set when the text is laid out, read when it is touched: nothing to recompose for. */
+    var wrapped = false
+    override val minimumTouchTargetSize: DpSize get() = if (wrapped) DpSize.Zero else base.minimumTouchTargetSize
 }
 
 /**
