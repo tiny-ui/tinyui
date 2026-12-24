@@ -47,7 +47,6 @@ describe("rejected shapes", () => {
         rejects(`<Column>{(cond() ? (<A />) : (<B />))}</Column>`, both);
         rejects(`<Column><>{cond ? <A /> : <B />}</></Column>`, both);
         rejects(`<Column>{a ? <A /> : b ? <B /> : <C />}</Column>`, both);
-        rejects(`<Column>{a ? <A /> : list.map((x) => <B />)}</Column>`, both);
         const one = /write <Show when=\{cond\}>\{\(\) => <A \/>\}<\/Show> \(/;
         rejects(`<Column>{cond && <A />}</Column>`, one);
         rejects(`<Column>{a && (b && <A />)}</Column>`, one);
@@ -58,6 +57,8 @@ describe("rejected shapes", () => {
         rejects(`<Text>{cond ? "a" : "b"}</Text>`, /dynamic children.*text prop/);
         rejects(`<Text>{cond && label()}</Text>`, /dynamic children.*text prop/);
         rejects(`<Column>{a ? null : undefined}</Column>`, /dynamic children/);
+        rejects(`<Column>{a ? <A /> : "b"}</Column>`, /dynamic children.*text prop/);
+        rejects(`<Column>{a ? <A /> : list.map((x) => <B />)}</Column>`, /dynamic children.*<For>/);
         rejects(`<Column>{node ?? <A />}</Column>`, /dynamic children/);
     });
     it("text children", () => rejects(`<Text>hi</Text>`, /text children/));

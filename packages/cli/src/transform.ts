@@ -264,7 +264,7 @@ function conditionalChild(expr: AnyNode): string | undefined {
         } else if (isNothing(yes) && isJsxBranch(no)) {
             written = "{cond ? null : <A />}";
             show = "<Show when={!cond}>{() => <A />}</Show>";
-        } else if (isJsxBranch(yes) || isJsxBranch(no)) {
+        } else if (isJsxBranch(yes) && isJsxBranch(no)) {
             written = "{cond ? <A /> : <B />}";
             show = "<Show when={cond} fallback={() => <B />}>{() => <A />}</Show>";
         } else {
