@@ -45,7 +45,7 @@ interface NodeScope {
     @Composable
     fun RenderChild(child: UINode)
 
-    /** The same with a parent-scoped modifier, as [Children] gives each child. */
+    /** The same with a parent-scoped modifier, as [Children] gives each child; a scope that does not override this drops the modifier. */
     @Composable
     fun RenderChild(child: UINode, childModifier: Modifier) = RenderChild(child)
 

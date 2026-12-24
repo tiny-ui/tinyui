@@ -21,7 +21,7 @@ internal fun ComponentRegistry.RowComponent(scope: NodeScope) {
     Row(
         modifier = scope.modifier().then(if (scroll) Modifier.horizontalScroll(retainScrollState()) else Modifier)
             .then(if (stretch == Stretch.Intrinsic) Modifier.height(IntrinsicSize.Min) else Modifier),
-        horizontalArrangement = horizontalArrangement(scope["justify"]),
+        horizontalArrangement = if (scope.get<String>("justify") == "spaceBetween") spaceBetween(scope) else horizontalArrangement(scope["justify"]),
         verticalAlignment = when (scope.get<String>("align")) { "center" -> Alignment.CenterVertically; "end" -> Alignment.Bottom; else -> Alignment.Top },
     ) {
         SpacedChildren(scope, spacer = { Spacer(Modifier.width(it)) }) { child ->
@@ -34,6 +34,5 @@ internal fun ComponentRegistry.RowComponent(scope: NodeScope) {
 private fun horizontalArrangement(justify: String?): Arrangement.Horizontal = when (justify) {
     "center" -> Arrangement.Center
     "end" -> Arrangement.End
-    "spaceBetween" -> SpaceBetweenInFlow
     else -> Arrangement.Start
 }

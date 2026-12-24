@@ -68,7 +68,7 @@ private fun ComponentRegistry.firstWithoutIntrinsics(node: UINode): UINode? {
 
 /** A child that takes room and has no size of its own on [cross]; one that set it, `wrap` included, keeps it. */
 internal fun ComponentRegistry.stretches(child: UINode, cross: String): Boolean =
-    schema(child.type)?.layout != false && child.props[cross] == null
+    takesRoom(child) && child.props[cross] == null
 
 /**
  * The children of a Row / Column, with the `gap` between them drawn by [spacer] as a node of its own. Every child that
@@ -84,7 +84,7 @@ internal fun ComponentRegistry.SpacedChildren(scope: NodeScope, spacer: @Composa
     val gap = scope.get<Dp>("gap")?.takeIf { it > 0.dp }
     var first = true
     for (child in scope.node.children) {
-        val takesRoom = schema(child.type)?.layout != false
+        val takesRoom = takesRoom(child)
         val spaced = gap != null && takesRoom && !first
         if (takesRoom) first = false
         key(child.id) {
@@ -94,23 +94,48 @@ internal fun ComponentRegistry.SpacedChildren(scope: NodeScope, spacer: @Composa
     }
 }
 
+/** Whether [child] has a box in its parent; a popup, a sheet, an `Option` or a `BackHandler` does not. */
+private fun ComponentRegistry.takesRoom(child: UINode): Boolean = schema(child.type)?.layout != false
+
+/** `justify="spaceBetween"` for the nodes [SpacedChildren] puts in the container: the children that take room and the gaps between them. */
+internal fun ComponentRegistry.spaceBetween(scope: NodeScope): Arrangement.HorizontalOrVertical {
+    val children = scope.node.children.count { takesRoom(it) }
+    val spaced = (scope.get<Dp>("gap") ?: 0.dp) > 0.dp
+    return SpaceBetweenInFlow(if (spaced) (children * 2 - 1).coerceAtLeast(0) else children)
+}
+
 /**
- * `justify="spaceBetween"`: [Arrangement.SpaceBetween] over the children that have a size. An open popup leaves a
- * zero-size node in the parent (see [SpacedChildren]), which Compose's own would hand a share of the free space,
- * pulling the last child off the end for as long as the popup is open. An arrangement is told sizes only, not which
- * child they belong to, so a child that takes room but came out empty (a `Text` with no text) gets no share either.
+ * [Arrangement.SpaceBetween] that leaves open popups out. An open popup adds a zero-size node to the parent (see
+ * [SpacedChildren]), which Compose's own would hand a share of the free space, pulling the last child off the end for as
+ * long as the popup is open. An arrangement is told sizes only, not which child they belong to: nodes beyond the
+ * [inFlow] expected ones are the popups', and they are looked for among the zero-size ones, from the end, where a popup
+ * is usually written. With no popup open this is Compose's own, an empty child (a `Text` with no text) included. A node
+ * left out goes right after the one before it.
  */
-internal object SpaceBetweenInFlow : Arrangement.HorizontalOrVertical {
+internal data class SpaceBetweenInFlow(private val inFlow: Int) : Arrangement.HorizontalOrVertical {
     override fun Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: LayoutDirection, outPositions: IntArray) =
-        inFlow(sizes, outPositions) { inFlow, positions -> with(Arrangement.SpaceBetween) { arrange(totalSize, inFlow, layoutDirection, positions) } }
+        leavingOut(totalSize, sizes, outPositions, mirrored = layoutDirection == LayoutDirection.Rtl) { kept, positions ->
+            with(Arrangement.SpaceBetween) { arrange(totalSize, kept, layoutDirection, positions) }
+        }
 
     override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) =
-        inFlow(sizes, outPositions) { inFlow, positions -> with(Arrangement.SpaceBetween) { arrange(totalSize, inFlow, positions) } }
+        leavingOut(totalSize, sizes, outPositions, mirrored = false) { kept, positions ->
+            with(Arrangement.SpaceBetween) { arrange(totalSize, kept, positions) }
+        }
 
-    private inline fun inFlow(sizes: IntArray, outPositions: IntArray, arrange: (IntArray, IntArray) -> Unit) {
-        val indices = sizes.indices.filter { sizes[it] > 0 }
-        val positions = IntArray(indices.size)
-        arrange(IntArray(indices.size) { sizes[indices[it]] }, positions)
-        indices.forEachIndexed { i, index -> outPositions[index] = positions[i] }
+    private inline fun leavingOut(totalSize: Int, sizes: IntArray, outPositions: IntArray, mirrored: Boolean, arrange: (IntArray, IntArray) -> Unit) {
+        val extra = sizes.size - inFlow
+        if (extra <= 0) return arrange(sizes, outPositions)
+        val out = sizes.indices.filter { sizes[it] == 0 }.takeLast(extra).toSet()
+        val kept = sizes.filterIndexed { i, _ -> i !in out }.toIntArray()
+        val positions = IntArray(kept.size)
+        arrange(kept, positions)
+        var next = 0
+        var end = if (mirrored) totalSize else 0
+        for (i in sizes.indices) {
+            if (i in out) { outPositions[i] = end; continue }
+            outPositions[i] = positions[next++]
+            end = if (mirrored) outPositions[i] else outPositions[i] + sizes[i]
+        }
     }
 }
