@@ -99,20 +99,24 @@ private fun ComponentRegistry.takesRoom(child: UINode): Boolean = schema(child.t
 
 /** `justify="spaceBetween"` for the nodes [SpacedChildren] puts in the container: the children that take room and the gaps between them. */
 internal fun ComponentRegistry.spaceBetween(scope: NodeScope): Arrangement.HorizontalOrVertical {
-    val children = scope.node.children.count { takesRoom(it) }
     val spaced = (scope.get<Dp>("gap") ?: 0.dp) > 0.dp
-    return SpaceBetweenInFlow(if (spaced) (children * 2 - 1).coerceAtLeast(0) else children)
+    var inFlow = 0
+    val popupsAt = HashSet<Int>()
+    for (child in scope.node.children) {
+        if (!takesRoom(child)) popupsAt += inFlow else inFlow += if (spaced && inFlow > 0) 2 else 1
+    }
+    return SpaceBetweenInFlow(inFlow, popupsAt)
 }
 
 /**
  * [Arrangement.SpaceBetween] that leaves open popups out. An open popup adds a zero-size node to the parent (see
  * [SpacedChildren]), which Compose's own would hand a share of the free space, pulling the last child off the end for as
  * long as the popup is open. An arrangement is told sizes only, not which child they belong to: nodes beyond the
- * [inFlow] expected ones are the popups', and they are looked for among the zero-size ones, from the end, where a popup
- * is usually written. With no popup open this is Compose's own, an empty child (a `Text` with no text) included. A node
- * left out goes right after the one before it.
+ * [inFlow] expected ones are the popups', and they are the zero-size ones found where a popup is written, [popupsAt]
+ * (how many expected nodes come before it). With no popup open this is Compose's own, an empty child (a `Text` with no
+ * text) included. A node left out goes right after the one before it.
  */
-internal data class SpaceBetweenInFlow(private val inFlow: Int) : Arrangement.HorizontalOrVertical {
+internal data class SpaceBetweenInFlow(private val inFlow: Int, private val popupsAt: Set<Int>) : Arrangement.HorizontalOrVertical {
     override fun Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: LayoutDirection, outPositions: IntArray) =
         leavingOut(totalSize, sizes, outPositions, mirrored = layoutDirection == LayoutDirection.Rtl) { kept, positions ->
             with(Arrangement.SpaceBetween) { arrange(totalSize, kept, layoutDirection, positions) }
@@ -124,16 +128,16 @@ internal data class SpaceBetweenInFlow(private val inFlow: Int) : Arrangement.Ho
         }
 
     private inline fun leavingOut(totalSize: Int, sizes: IntArray, outPositions: IntArray, mirrored: Boolean, arrange: (IntArray, IntArray) -> Unit) {
-        val extra = sizes.size - inFlow
+        var extra = sizes.size - inFlow
         if (extra <= 0) return arrange(sizes, outPositions)
-        val out = sizes.indices.filter { sizes[it] == 0 }.takeLast(extra).toSet()
-        val kept = sizes.filterIndexed { i, _ -> i !in out }.toIntArray()
+        val kept = ArrayList<Int>(sizes.size)
+        for (i in sizes.indices) if (extra > 0 && sizes[i] == 0 && kept.size in popupsAt) extra-- else kept += i
         val positions = IntArray(kept.size)
-        arrange(kept, positions)
+        arrange(IntArray(kept.size) { sizes[kept[it]] }, positions)
         var next = 0
         var end = if (mirrored) totalSize else 0
         for (i in sizes.indices) {
-            if (i in out) { outPositions[i] = end; continue }
+            if (kept.getOrNull(next) != i) { outPositions[i] = end; continue }
             outPositions[i] = positions[next++]
             end = if (mirrored) outPositions[i] else outPositions[i] + sizes[i]
         }

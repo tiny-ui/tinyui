@@ -92,4 +92,23 @@ class FloatingChildrenTest {
 
     @Test
     fun spaceBetweenIgnoresAnOpenMenuRightToLeft() = assertSpacedBetween(menuOpen = true, direction = LayoutDirection.Rtl)
+
+    /** Texts 50, 50 and an empty Box, 224 wide with gap 12 and a Menu after the first: the 124 left over split in two, so the second starts at 50 + 62, menu or no menu. */
+    private fun assertSpacedBetweenWithAnEmptyChild(menuOpen: Boolean) = runComposeUiTest {
+        tree.apply(
+            """[["c",1,"Row"],["p",1,"width",224],["p",1,"gap",12],["p",1,"justify","spaceBetween"],["c",2,"Text"],["p",2,"text","t0"],["p",2,"width",50],["i",1,2,0],""" +
+                """["c",3,"Text"],["p",3,"text","t1"],["p",3,"width",50],["i",1,3,1],["c",4,"Box"],["i",1,4,2],""" +
+                """["c",8,"Menu"],["p",8,"open",$menuOpen],["c",9,"Option"],["p",9,"value","en"],["p",9,"text","English"],["i",1,8,1],["i",8,9,0],["i",0,1,0]]""",
+        )
+        setContent { MaterialTheme { Box { renderer.Render(tree.node(1)!!) } } }
+        waitForIdle()
+        assertTrue(problems.isEmpty(), problems.toString())
+        assertEquals(112.dp, onNodeWithText("t1").getBoundsInRoot().left)
+    }
+
+    @Test
+    fun anEmptyChildKeepsItsShareWithAClosedMenu() = assertSpacedBetweenWithAnEmptyChild(menuOpen = false)
+
+    @Test
+    fun anEmptyChildKeepsItsShareWithAnOpenMenu() = assertSpacedBetweenWithAnEmptyChild(menuOpen = true)
 }
