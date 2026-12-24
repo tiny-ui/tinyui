@@ -4,8 +4,11 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -15,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import app.tinyui.components.LocalTinyUIDefaults
 import app.tinyui.components.NodeScope
@@ -31,17 +35,30 @@ internal fun TextComponent(scope: NodeScope) {
     val text = remember(raw, links, markup) {
         shownText(raw, markup, links) { id -> if (scope.has("onLinkClick")) scope.dispatch("onLinkClick", payload("id", id)) }
     }
-    Text(
-        text = text,
-        style = scope.get<String>("style")?.let { Theme.textStyle(MaterialTheme.typography, it) } ?: LocalTextStyle.current,
-        color = scope.color("color") ?: Color.Unspecified,
-        fontSize = scope["fontSize"] ?: TextUnit.Unspecified,
-        fontWeight = when (scope.get<String>("fontWeight")) { "normal" -> FontWeight.Normal; "medium" -> FontWeight.Medium; "semibold" -> FontWeight.SemiBold; "bold" -> FontWeight.Bold; else -> null },
-        maxLines = maxLines,
-        overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
-        textAlign = when (scope.get<String>("align")) { "center" -> TextAlign.Center; "end" -> TextAlign.End; else -> TextAlign.Start },
-        modifier = scope.modifier(),
-    )
+    val touch = LocalViewConfiguration.current
+    val linkTouch = remember(touch) { ExactTouch(touch) }
+    CompositionLocalProvider(LocalViewConfiguration provides if (markup) linkTouch else touch) {
+        Text(
+            text = text,
+            style = scope.get<String>("style")?.let { Theme.textStyle(MaterialTheme.typography, it) } ?: LocalTextStyle.current,
+            color = scope.color("color") ?: Color.Unspecified,
+            fontSize = scope["fontSize"] ?: TextUnit.Unspecified,
+            fontWeight = when (scope.get<String>("fontWeight")) { "normal" -> FontWeight.Normal; "medium" -> FontWeight.Medium; "semibold" -> FontWeight.SemiBold; "bold" -> FontWeight.Bold; else -> null },
+            maxLines = maxLines,
+            overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
+            textAlign = when (scope.get<String>("align")) { "center" -> TextAlign.Center; "end" -> TextAlign.End; else -> TextAlign.Start },
+            modifier = scope.modifier(),
+        )
+    }
+}
+
+/**
+ * [base] without the 48dp minimum touch target. Compose hit-tests a link by the shape of its text, but a touch that misses
+ * the shape is tried again against the link's bounding box, grown to that minimum; the box of a link broken over two lines
+ * covers the plain text beside it, so a touch there opened the link (docs/components.md §3).
+ */
+private class ExactTouch(base: ViewConfiguration) : ViewConfiguration by base {
+    override val minimumTouchTargetSize: DpSize get() = DpSize.Zero
 }
 
 /**
