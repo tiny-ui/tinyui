@@ -347,7 +347,7 @@ TinyUIPage(module, host, locals = listOf(Coupon provides viewModel))
 | `E_NET` | 网络层失败，或宿主实现抛了非 `HostException` 的异常 |
 | `E_HTTP` | 非 2xx；`HostError` 带 `status` / `headers` / `body` |
 | `E_TIMEOUT` | 超时 |
-| `E_CANCELLED` | 页面关闭、宿主取消，或下载途中用户退出登录（§19） |
+| `E_CANCELLED` | 页面关闭或宿主取消 |
 | `E_QUOTA` | `storage` 超出本包上限，或下载的文件写不进设备（§19） |
 | `E_BAD_JSON` | 载荷不是合法 JSON（JS 侧生成） |
 
@@ -459,21 +459,18 @@ await files.open(file);
 
 - `file` 是一个引用：`{ id, name, type, size }`。页面拿不到路径，也读不到内容；只在下载它的那一页里有效，不要存起来或传给别的页面
 - `type` 是响应的 `Content-Type`（小写、去掉参数），没有就是 `application/octet-stream`。**2xx 不等于拿到了想要的文件**：有的网关出错也答 200 加一段 JSON，打开前先看 `type`
-- 非 2xx 与 `http.request` 一样以 `E_HTTP` reject，带 `status`、`headers`、`body`，不留文件；写不进设备 → `E_QUOTA`；下载途中用户退出登录 → `E_CANCELLED`
+- 非 2xx 与 `http.request` 一样以 `E_HTTP` reject，带 `status`、`headers`、`body`，不留文件；写不进设备 → `E_QUOTA`
 - 文件名依次取：`fileName`、响应的 `Content-Disposition`（`filename*` 先于 `filename`）、URL 最后一段、`download`。去掉路径、控制字符与改变显示方向的字符，最长 200 字节；没有扩展名时按 `type` 补
 - 边收边写盘，不占内存，不设大小上限；没有进度，也没有手动取消（等第一个需要的页面）。页面关闭即取消并删掉没下完的
 
 **`files.open(file)`**：交给系统打开。Android 由能处理这个类型的 App 打开，iOS 用系统预览（`QLPreviewController`），都带系统自己的分享与保存。交出去就 resolve，不等用户回来。
 
-- 设备上没有能打开它的 → `E_UNSUPPORTED`；页面不在屏幕上 → `E_UNSUPPORTED`；不是这一页下载的、或已被清理 → `E_INVALID`
+- 设备上没有能打开它的 → `E_UNSUPPORTED`；页面不在屏幕上 → `E_UNSUPPORTED`；不是这一页下载的、或已被系统清掉 → `E_INVALID`
 
-**存放与清理**：在 App 自己的缓存目录 `tinyui-files/` 下，每个文件一个随机名字的目录。下载来的多是凭证、账单，不长留：
+**存放与清理**：在 App 自己的缓存目录 `tinyui-files/` 下，每个文件一个随机名字的目录，别的 App 读不到。
 
-| 时机 | 删什么 |
-|---|---|
-| 进程里第一个页面显示时 | 超过 24 小时的；没有登录用户时是全部 |
-| 用户退出登录或换了用户（`SessionSource.state`） | 全部 |
-
-页面关闭时不删：打开它的 App 可能还在读。宿主没提供 `session` 就只有 24 小时这一条。
+- 进程里第一个页面显示时，删掉超过 24 小时的。不是定时器：App 一直不重启就不会删；空间不足时系统也可能提前清掉
+- 页面关闭时不删：打开它的 App 可能还在读。要长期保留的，由用户在系统的预览或阅读器里另存
+- 与 `storage`（§7）一样按设备存，不区分用户，框架不看登录状态。新打开的页面拿不到之前下载的文件；退出登录时还开着的页面由宿主关掉
 
 宿主不用配置：Android 的 `FileProvider` 由框架的 manifest 带入，authority 是 `<applicationId>.tinyui.files`，只共享这一个目录，与宿主自己的 `FileProvider` 不冲突。自写的 `HttpChannel` 要按 §6 的形状写响应体。

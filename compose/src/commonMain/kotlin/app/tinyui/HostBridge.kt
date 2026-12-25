@@ -108,7 +108,7 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
             J3.HttpDownload -> settle(cbId) { download(a) }
             J3.FilesOpen -> settle(cbId) {
                 val file = files.load()[a.str("id")] ?: throw HostException("E_INVALID", "files.open needs a file this page downloaded")
-                if (!host.downloads.exists(file)) throw HostException("E_INVALID", "${file.name} is gone: files do not outlive the user's session")
+                if (!host.downloads.exists(file)) throw HostException("E_INVALID", "${file.name} is gone: the system emptied the App's cache")
                 context.open(file)
                 ""
             }

@@ -12,7 +12,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import okio.Buffer
 import okio.BufferedSink
@@ -32,13 +31,11 @@ internal class DownloadedFile(val id: String, val path: Path, val type: String, 
 internal class Download(val response: HttpResponse, val file: DownloadedFile?, val refusal: String)
 
 /**
- * The files pages download (docs/native-api.md §19), each in a directory of its own under the App's cache. They may be
- * vouchers and statements, so they do not stay: what is over [KEEP] old goes when the first page of the process shows,
- * and all of it when the user signs out
- * or is found signed out. Not when the page closes: the app that opened a file may still be reading it.
+ * The files pages download (docs/native-api.md §19), each in a directory of its own under the App's cache. What is over
+ * [KEEP] old goes when the first page of the process shows; not when its page closes, since the app that opened a file
+ * may still be reading it. Whose files they are is not known here: like `storage`, they are the device's, not a user's.
  */
 internal class Downloads(
-    private val session: StateFlow<Session>?,
     private val sink: PageSink,
     private val fs: FileSystem = platformFileSystem,
     private val extensionOf: (type: String) -> String? = ::fileExtension,
@@ -53,22 +50,8 @@ internal class Downloads(
     fun attach(cacheDir: Path) {
         if (root != null) return
         val dir = cacheDir / DIR
-        // read here, not in the coroutines: a sign-out before they get to run must not be missed
-        val at = session?.value
-        // nobody signed in: whatever is there is from before a sign-out no page was there to see
-        swept = scope.launch { sweep(dir, if (at?.loggedIn == false) Long.MAX_VALUE else now() - KEEP.inWholeMilliseconds) }
+        swept = scope.launch { sweep(dir, now() - KEEP.inWholeMilliseconds) }
         root = dir
-        if (at != null) scope.launch { clearAtSignOut(session, at, dir) }
-    }
-
-    private suspend fun clearAtSignOut(state: StateFlow<Session>, from: Session, dir: Path) {
-        swept?.join()
-        var last = from
-        state.collect { next ->
-            val other = last.userId != null && next.userId != null && next.userId != last.userId
-            if (last.loggedIn && (!next.loggedIn || other)) sweep(dir, Long.MAX_VALUE)
-            last = next
-        }
     }
 
     /** Removes every download last touched before [before]. */
@@ -113,8 +96,6 @@ internal class Downloads(
                 throw out.failure?.let(::noRoom) ?: e
             }
             if (response.status !in 200..299) return Download(response, null, fs.read(part) { Buffer().also { it.writeAll(this) } }.text(response))
-            // signed out while it was on its way: the file is gone, and was the last user's
-            if (!fs.exists(part)) throw HostException("E_CANCELLED", "the user signed out during the download")
             val type = response.header(HttpHeaders.ContentType)?.substringBefore(';')?.trim()?.lowercase()?.ifEmpty { null } ?: UNKNOWN_TYPE
             val path = dir / named(fileName, response, url, type)
             disk { fs.atomicMove(part, path) }

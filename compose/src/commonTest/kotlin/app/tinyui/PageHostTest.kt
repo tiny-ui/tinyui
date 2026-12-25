@@ -18,11 +18,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.flow.MutableStateFlow
 import okio.FileSystem
 import okio.Path
+import okio.Path.Companion.toPath
 
 /** Drives PageHost with a hand-written stand-in for `tinyui-core`: the K/J entry shapes, not the real runtime. */
 class PageHostTest {
@@ -218,6 +222,29 @@ class PageHostTest {
             assertEquals(List(2) { """v.pdf application/pdf %PDF POST {"lang":"en"}""" }, opened)
         } finally {
             platformFileSystem.deleteRecursively(cache)
+            Dispatchers.resetMain()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aPageThatLeavesBeforeItsFileIsShownOpensNothing() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            var opened = 0
+            val context = host().context
+            context.files = object : PlatformFiles {
+                override val cacheDir: Path get() = error("unused")
+                override fun open(file: DownloadedFile): Boolean { opened++; return true }
+            }
+            val file = DownloadedFile("1", "/x/a.pdf".toPath(), "application/pdf", 1)
+            // called off the main thread, as the bridge does; the page leaves while the call waits for that thread
+            val answer = async(UnconfinedTestDispatcher(testScheduler)) { runCatching { context.open(file) } }
+            context.files = null
+            assertEquals("E_UNSUPPORTED", (answer.await().exceptionOrNull() as? HostException)?.code)
+            assertEquals(0, opened)
+        } finally {
             Dispatchers.resetMain()
         }
     }

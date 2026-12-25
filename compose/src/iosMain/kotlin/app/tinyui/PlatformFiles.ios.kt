@@ -27,27 +27,32 @@ private class IosFiles(private val controller: UIViewController) : PlatformFiles
     override val cacheDir: Path
         get() = (NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, true).first() as String).toPath()
 
-    /** The preview only holds its source weakly; the last one shown is kept here. */
-    private var source: PreviewSource? = null
-
     override fun open(file: DownloadedFile): Boolean {
         val item = PreviewItem(NSURL.fileURLWithPath(file.path.toString()), file.name)
         if (!QLPreviewController.canPreviewItem(item)) return false
-        val shown = PreviewSource(item).also { source = it }
         // a sheet of the page's, or of the host's, may be up: a controller that already presents cannot present another
         var top = controller
         while (true) top = top.presentedViewController?.takeUnless { it.isBeingDismissed() } ?: break
-        top.presentViewController(QLPreviewController().apply { dataSource = shown }, animated = true, completion = null)
+        top.presentViewController(Preview(item), animated = true, completion = null)
         return true
     }
 }
 
-private class PreviewItem(private val url: NSURL, private val title: String) : NSObject(), QLPreviewItemProtocol {
+/** Holds its own source, which the system's only refers to weakly: another preview may open on top of this one. */
+internal class Preview(item: QLPreviewItemProtocol) : QLPreviewController(nibName = null, bundle = null) {
+    private val source = PreviewSource(item)
+
+    init {
+        dataSource = source
+    }
+}
+
+internal class PreviewItem(private val url: NSURL, private val title: String) : NSObject(), QLPreviewItemProtocol {
     override fun previewItemURL(): NSURL = url
     override fun previewItemTitle(): String = title
 }
 
-private class PreviewSource(private val item: PreviewItem) : NSObject(), QLPreviewControllerDataSourceProtocol {
+private class PreviewSource(private val item: QLPreviewItemProtocol) : NSObject(), QLPreviewControllerDataSourceProtocol {
     override fun numberOfPreviewItemsInPreviewController(controller: QLPreviewController): NSInteger = 1
     override fun previewController(controller: QLPreviewController, previewItemAtIndex: NSInteger): QLPreviewItemProtocol = item
 }

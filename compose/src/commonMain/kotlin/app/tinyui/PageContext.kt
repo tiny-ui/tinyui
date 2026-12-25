@@ -27,8 +27,9 @@ class PageContext internal constructor(val name: String, @Volatile internal var 
     }
 
     internal suspend fun open(file: DownloadedFile) {
-        val target = files ?: throw HostException("E_UNSUPPORTED", "the page is not on screen")
-        if (!withContext(Dispatchers.Main) { target.open(file) }) throw HostException("E_UNSUPPORTED", "nothing on this device opens ${file.name} (${file.type})")
+        // looked up on the main thread, where leaving the screen clears it: a page gone meanwhile opens nothing
+        val opened = withContext(Dispatchers.Main) { (files ?: throw HostException("E_UNSUPPORTED", "the page is not on screen")).open(file) }
+        if (!opened) throw HostException("E_UNSUPPORTED", "nothing on this device opens ${file.name} (${file.type})")
     }
 
     internal suspend fun copy(text: String) {

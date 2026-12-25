@@ -16,12 +16,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import okio.Buffer
 import okio.ByteString.Companion.decodeHex
 import okio.FileSystem
@@ -44,18 +40,15 @@ class DownloadsTest {
         override fun error(error: PageError) { log += error.toString() }
         override fun log(line: String) { log += line }
     }
-    private val session = MutableStateFlow(Session(true, "u1"))
     private val pdf = mapOf("Content-Type" to "Application/PDF; charset=binary")
 
     private fun downloads(fs: FileSystem = this.fs, now: () -> Long = { fs.metadataOrNull(root)?.lastModifiedAtMillis ?: 0 }) =
-        Downloads(session, sink, fs, extensionOf = { mapOf("application/pdf" to "pdf", Downloads.UNKNOWN_TYPE to "bin")[it] }, now = now).also { it.attach(cache) }
+        Downloads(sink, fs, extensionOf = { mapOf("application/pdf" to "pdf", Downloads.UNKNOWN_TYPE to "bin")[it] }, now = now).also { it.attach(cache) }
 
     private fun left(): List<Path> = fs.listOrNull(root).orEmpty()
 
     private suspend fun Downloads.pdf(name: String? = null, url: String = "https://x/voucher?id=1", headers: Map<String, String> = pdf) =
         receive(name, url) { it.writeUtf8("%PDF"); HttpResponse(200, headers) }
-
-    private suspend fun eventually(check: () -> Boolean) = withContext(Dispatchers.Default) { withTimeout(5_000) { while (!check()) delay(5) } }
 
     @Test
     fun theFileHoldsTheBodyAndSaysWhatItIs() = runTest {
@@ -154,49 +147,8 @@ class DownloadsTest {
     }
 
     @Test
-    fun signingOutRemovesEveryFile() = runTest {
-        val d = downloads()
-        val file = d.pdf().file!!
-        delay(1)
-        assertTrue(d.exists(file))
-        session.value = Session(true, null)
-        session.value = Session.LoggedOut
-        eventually { left().isEmpty() }
-        assertFalse(d.exists(file))
-    }
-
-    @Test
-    fun aSignOutNoPageSawIsMadeUpForByTheNextProcess() = runTest {
-        // written by a process that is gone, so nothing but the next one can remove it
-        fs.createDirectories(root / "old")
-        fs.write(root / "old" / "a.pdf") { writeUtf8("a") }
-        session.value = Session.LoggedOut
-        val next = downloads()
-        val file = next.pdf().file!!
-        assertFalse(fs.exists(root / "old"))
-        assertTrue(next.exists(file), "one downloaded signed out stays")
-    }
-
-    @Test
-    fun aDownloadUnderWayWhenTheUserSignsOutIsNotHandedOver() = runTest {
-        val d = downloads()
-        d.pdf()
-        val e = assertFailsWith<HostException> {
-            d.receive(null, "/x") {
-                it.writeUtf8("the last user's")
-                it.flush()
-                session.value = Session.LoggedOut
-                eventually { left().isEmpty() }
-                HttpResponse(200, pdf)
-            }
-        }
-        assertEquals("E_CANCELLED", e.code)
-        assertEquals(emptyList(), left())
-    }
-
-    @Test
     fun withNoPageShownYetThereIsNowhereToPutIt() = runTest {
-        assertEquals("E_UNSUPPORTED", assertFailsWith<HostException> { Downloads(null, sink, fs, { null }).pdf() }.code)
+        assertEquals("E_UNSUPPORTED", assertFailsWith<HostException> { Downloads(sink, fs, { null }).pdf() }.code)
     }
 
     @Test
