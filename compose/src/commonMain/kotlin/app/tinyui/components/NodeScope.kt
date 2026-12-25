@@ -26,7 +26,7 @@ interface NodeScope {
     fun color(key: String): Color? = get<ColorValue>(key)?.resolve()
 
     /**
-     * Layout modifier from the common props; with [clickable] the click gesture is attached when `onClick` is registered.
+     * Layout modifier from the common props; with [clickable] the tap and long-press gestures are attached when `onClick` / `onLongPress` are registered.
      * With [clip] false `cornerRadius` does not clip: the component draws it as its own shape (a text field's outline),
      * since a clip would also cut what hangs outside that shape (the field's supporting text). Background and border
      * still follow it.

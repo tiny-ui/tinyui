@@ -4,6 +4,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -62,22 +66,36 @@ internal class NodeRenderer(
             color("background")?.let { m = m.background(it, shape) }
             // 0.dp is Compose's hairline (one pixel), not "no border"
             get<Dp>("borderWidth")?.takeIf { it > 0.dp }?.let { m = m.border(it, color("borderColor") ?: MaterialTheme.colorScheme.outline, shape) }
-            if (clickable && !invisible && has("onClick")) {
-                val role = roleOf(get<String>("role"))
-                val selected = get<Boolean>("selected")
-                // pressEffect="none": no indication at all, so no ripple (Compose's own way: interactionSource and indication null)
-                if (get<String>("pressEffect") == "none") {
-                    m = if (selected != null) m.selectable(selected, interactionSource = null, indication = null, role = role) { dispatch("onClick") }
-                    else m.clickable(interactionSource = null, indication = null, role = role) { dispatch("onClick") }
-                } else {
-                    m = if (selected != null) m.selectable(selected, role = role) { dispatch("onClick") } else m.clickable(role = role) { dispatch("onClick") }
-                }
-            }
+            if (clickable && !invisible) m = m.then(gesture())
             val all = get<Dp>("padding")
             val h = get<Dp>("paddingHorizontal") ?: all
             val v = get<Dp>("paddingVertical") ?: all
             if (h != null || v != null) m = m.padding(start = h ?: 0.dp, top = v ?: 0.dp, end = h ?: 0.dp, bottom = v ?: 0.dp)
             return m
+        }
+
+        /** The tap and the long press the page listens for (docs/components.md §2). */
+        @Composable
+        private fun gesture(): Modifier {
+            val onLongPress = if (has("onLongPress")) ({ dispatch("onLongPress") }) else null
+            if (!has("onClick")) return if (onLongPress == null) Modifier else Modifier.longPress(node, LocalHapticFeedback.current, onLongPress)
+            val onClick = { dispatch("onClick") }
+            val role = roleOf(get<String>("role"))
+            val selected = get<Boolean>("selected")
+            // pressEffect="none": no indication at all, so no ripple (Compose's own way: interactionSource and indication null)
+            val plain = get<String>("pressEffect") == "none"
+            if (onLongPress != null) {
+                val both = if (plain) Modifier.combinedClickable(interactionSource = null, indication = null, role = role, onLongClick = onLongPress, onClick = onClick)
+                else Modifier.combinedClickable(role = role, onLongClick = onLongPress, interactionSource = null, onClick = onClick)
+                // Compose has no selectable with a long press: `selectable` is a clickable that also says this
+                return if (selected != null) both.semantics { this.selected = selected } else both
+            }
+            return when {
+                selected != null && plain -> Modifier.selectable(selected, interactionSource = null, indication = null, role = role, onClick = onClick)
+                selected != null -> Modifier.selectable(selected, role = role, onClick = onClick)
+                plain -> Modifier.clickable(interactionSource = null, indication = null, role = role, onClick = onClick)
+                else -> Modifier.clickable(role = role, onClick = onClick)
+            }
         }
 
         @Composable

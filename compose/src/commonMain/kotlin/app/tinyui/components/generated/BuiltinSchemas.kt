@@ -16,6 +16,7 @@ object BuiltinSchemas {
         ),
         events = mapOf(
             "onClick" to emptyMap(),
+            "onLongPress" to emptyMap(),
         ),
         commands = mapOf(
         ),
@@ -34,6 +35,7 @@ object BuiltinSchemas {
         ),
         events = mapOf(
             "onClick" to emptyMap(),
+            "onLongPress" to emptyMap(),
         ),
         commands = mapOf(
         ),
@@ -49,6 +51,7 @@ object BuiltinSchemas {
         ),
         events = mapOf(
             "onClick" to emptyMap(),
+            "onLongPress" to emptyMap(),
         ),
         commands = mapOf(
         ),
@@ -71,6 +74,7 @@ object BuiltinSchemas {
         ),
         events = mapOf(
             "onClick" to emptyMap(),
+            "onLongPress" to emptyMap(),
             "onLinkClick" to mapOf("id" to FieldSpec.Str),
         ),
         commands = mapOf(
@@ -415,6 +419,7 @@ object BuiltinSchemas {
         ),
         events = mapOf(
             "onClick" to emptyMap(),
+            "onLongPress" to emptyMap(),
         ),
         commands = mapOf(
         ),

@@ -179,7 +179,8 @@
                 }
             },
             "events": {
-                "onClick": {}
+                "onClick": {},
+                "onLongPress": {}
             },
             "commands": {},
             "children": true,
@@ -225,7 +226,8 @@
                 }
             },
             "events": {
-                "onClick": {}
+                "onClick": {},
+                "onLongPress": {}
             },
             "commands": {},
             "children": true,
@@ -254,7 +256,8 @@
                 }
             },
             "events": {
-                "onClick": {}
+                "onClick": {},
+                "onLongPress": {}
             },
             "commands": {},
             "children": true,
@@ -329,6 +332,7 @@
             },
             "events": {
                 "onClick": {},
+                "onLongPress": {},
                 "onLinkClick": {
                     "id": {
                         "kind": "string",
@@ -1011,7 +1015,8 @@
                 }
             },
             "events": {
-                "onClick": {}
+                "onClick": {},
+                "onLongPress": {}
             },
             "commands": {},
             "children": true,

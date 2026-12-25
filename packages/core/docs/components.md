@@ -52,6 +52,7 @@ Takes children. Takes the [layout props](#layout-props).
 | Event | Payload |  |
 | --- | --- | --- |
 | `onClick` |  |  |
+| `onLongPress` |  |  |
 
 ```tsx
 import { Column, Text } from "tinyui-core";
@@ -82,6 +83,7 @@ Takes children. Takes the [layout props](#layout-props).
 | Event | Payload |  |
 | --- | --- | --- |
 | `onClick` |  |  |
+| `onLongPress` |  |  |
 
 ```tsx
 import { Button, Row, signal, Text } from "tinyui-core";
@@ -111,6 +113,7 @@ Takes children. Takes the [layout props](#layout-props).
 | Event | Payload |  |
 | --- | --- | --- |
 | `onClick` |  |  |
+| `onLongPress` |  |  |
 
 ```tsx
 import { Box, Text } from "tinyui-core";
@@ -142,6 +145,7 @@ Takes no children. Takes the [layout props](#layout-props).
 | Event | Payload |  |
 | --- | --- | --- |
 | `onClick` |  |  |
+| `onLongPress` |  |  |
 | `onLinkClick` | `{ id: string }` | `id`: the `(id)` of the tapped link; links exist only with `markup` set |
 
 ```tsx
@@ -818,6 +822,7 @@ Takes children. Takes the [layout props](#layout-props).
 | Event | Payload |  |
 | --- | --- | --- |
 | `onClick` |  |  |
+| `onLongPress` |  |  |
 
 ```tsx
 import { For, LazyColumn, SectionHeader, Text } from "tinyui-core";

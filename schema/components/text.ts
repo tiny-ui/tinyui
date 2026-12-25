@@ -13,6 +13,7 @@ export default defineComponent("Text", {
     },
     events: {
         onClick: {},
+        onLongPress: {},
         onLinkClick: { id: field.string("the `(id)` of the tapped link; links exist only with `markup` set") },
     },
 });
