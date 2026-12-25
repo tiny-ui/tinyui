@@ -54,6 +54,7 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 | 3.5 | `borderWidth` / `borderColor` | dp / color | `border(width, color, 同一个 shape)`；宽 0 即无边框（Compose 的 0.dp 是一像素 hairline，这里不沿用）；色缺省 `outline` token（2026-09-17 加） |
 | 4 | （有 `onClick` handler 时）`role` / `selected` | enum / boolean | 设了 `selected` 为 `selectable(selected, role)`，否则 `clickable(role)`，都 `dispatch("onClick")`（2026-09-25 加 `role` / `selected`） |
 | 4.1 | （同上）`pressEffect` | enum：`none` | 不设即 M3 的水波纹；`none` 时上面两个都传 `interactionSource = null, indication = null`，按下不画任何东西，点击、选中与读屏语义不变（2026-11-24 加，登录流程触发：设计系统的标签切换没有点击效果，选中态本身就是反馈。与 RN `Pressable`、Flutter `GestureDetector`、SwiftUI `.buttonStyle(.plain)` 一样按元素选择，不做宿主全局开关） |
+| 4.2 | （有 `onLongPress` handler 时） | | 与 `onClick` 都有时是 `combinedClickable(role)`，设了 `selected` 再补选中语义；只有 `onLongPress` 时是一个自己的长按手势（`LongPress.kt`）。都 `dispatch("onLongPress")`（2026-12-24 加，#163，见下） |
 | 5 | `padding` / `paddingHorizontal` / `paddingVertical` | dp | 一个 `padding(start, top, end, bottom)`：轴向值覆盖该轴，缺的轴用 `padding`（React Native 式级联；2026-09-18 加轴向） |
 
 `role` 取 `button` / `checkbox` / `switch` / `radio` / `tab`，对应 Compose 的 `Role`，只给读屏用；`selected` 让容器成为一个可选中节点，读屏报"已选中 / 未选中"。可点击容器会合并子节点的语义，所以放在它里面的 `RadioButton` 不要再给 `onClick`（给了就是第二个焦点）：
@@ -64,6 +65,19 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
     <Text text={p.title} />
 </Row>
 ```
+
+`onLongPress`（2026-12-24 加，#163）按住到系统的长按时长时触发，没有 payload。典型用法是长按复制一行的值，或列表行点击进详情、长按出菜单：
+
+```tsx
+<Row onClick={open} onLongPress={() => setMenu(true)}>
+```
+
+- 触发时有一次系统默认的长按触感反馈；触发后松手不再算点击，按住时滚动列表则取消
+- 和 `onClick` 都有时按压反馈照 `onClick` 的（`pressEffect` 有效）；只有 `onLongPress` 时不画按压反馈，`role` / `selected` / `pressEffect` 也不起作用，同没有 `onClick` 时一样
+- 只有 `onLongPress` 的节点不挡点击：可点的行里放一个长按复制的 `Text`，点这段文字仍是点这一行。这是它不用 `combinedClickable` 的原因：后者必须带 `onClick`，会吃掉点击，读屏也会把节点误报成可点
+- 父子节点不要都挂 `onLongPress`：子节点只有长按时，两个都会触发
+- 按在 `Text` 的链接上归链接，不触发这个 `Text` 的 `onLongPress`
+- 读屏：声明为节点的长按操作，Android 的 TalkBack 可以直接执行。iOS 上 Compose 没有把它转给 VoiceOver，不会播报；需要时再加一个操作名的 prop，走 VoiceOver 的自定义操作
 
 `invisible` 是 CSS `visibility: hidden`、Android `View.INVISIBLE`、Flutter `Visibility(maintainSize)`、SwiftUI `.hidden()` 的那个状态（2026-11-02 加，注册流程触发）：**占位但不画、对触摸透明、不进无障碍树**。「对触摸透明」和这些平台一致：隐形节点自己和它的子树都不被命中，触摸**穿过去**交给周围或后面的东西——按钮里叠一份隐形文案占位，按钮本身照样能点；它不是一块挡板。它在 clip / background 之外，所以背景与边框一起消失；节点自己的 `onClick` 不挂。「不占空间」不需要它：条件不渲染即可。不叫 `hidden`——HTML 的 `hidden` 属性等于 `display: none`，和 CSS `visibility: hidden` 正好相反，这个词在 Web 里本身有歧义；`invisible` 在 Android 与 Tailwind 里都明确指保留空间。典型用法是让会变的文案保持最宽状态的宽度，免得切换时整行跳动：
 
@@ -96,13 +110,13 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 
 ## 3. 内置组件
 
-容器 `Box` / `Column` / `Row` / `SectionHeader` 与 `Text` 都有 `onClick`；`Select` 的 `onClick` 是另一回事：给了就由页面接管点击、菜单不展开（§3）；`LazyColumn`、`TopAppBar`、`Tabs` 没有。事件的 payload 字段、命令的参数字段见 `schema/components/*.ts`，这里只列名字。
+容器 `Box` / `Column` / `Row` / `SectionHeader` 与 `Text` 都有 `onClick` 与 `onLongPress`；`Select` 的 `onClick` 是另一回事：给了就由页面接管点击、菜单不展开（§3）；`LazyColumn`、`TopAppBar`、`Tabs` 没有。事件的 payload 字段、命令的参数字段见 `schema/components/*.ts`，这里只列名字。
 
 | 组件 | prop | 事件 | 命令 | children |
 |---|---|---|---|---|
-| `Column` / `Row` | `gap`（只隔开占版面的子节点，schema `layout: false` 的 `Menu` / `Popover` / `BottomSheet` / `Option` / `BackHandler` / `IndexBar` 不计；先扣掉全部 `gap`，剩下的空间才按 `weight` 分）、`align`（交叉轴 start / center / end / stretch）、`justify`（主轴 start / center / end / spaceBetween；spaceBetween 同样不计浮层）、`scroll`（沿主轴滚动；`padding` 在滚动内容之外，不随内容滚） | `onClick` | | 是 |
-| `Box` | `align`（九宫格） | `onClick` | | 是 |
-| `Text` | `text`（必填）、`style`（M3 文字样式名，§6）、`color`、`fontSize`、`fontWeight`（normal / medium / semibold / bold，即 400 / 500 / 600 / 700，2026-11-26 加 semibold；设了就覆盖 `style` 的对应字段，不设则跟 `style`）、`maxLines`（0 = 不限，超出省略号）、`align`、`markup`（设了才读 `text` 里的行内标记：`**文案**` 粗体、`[文案](id)` 链接；缺省照原样显示） | `onClick`、`onLinkClick{id}`（点了 `[文案](id)` 链接；链接只在设了 `markup` 时才有） | | |
+| `Column` / `Row` | `gap`（只隔开占版面的子节点，schema `layout: false` 的 `Menu` / `Popover` / `BottomSheet` / `Option` / `BackHandler` / `IndexBar` 不计；先扣掉全部 `gap`，剩下的空间才按 `weight` 分）、`align`（交叉轴 start / center / end / stretch）、`justify`（主轴 start / center / end / spaceBetween；spaceBetween 同样不计浮层）、`scroll`（沿主轴滚动；`padding` 在滚动内容之外，不随内容滚） | `onClick`、`onLongPress` | | 是 |
+| `Box` | `align`（九宫格） | `onClick`、`onLongPress` | | 是 |
+| `Text` | `text`（必填）、`style`（M3 文字样式名，§6）、`color`、`fontSize`、`fontWeight`（normal / medium / semibold / bold，即 400 / 500 / 600 / 700，2026-11-26 加 semibold；设了就覆盖 `style` 的对应字段，不设则跟 `style`）、`maxLines`（0 = 不限，超出省略号）、`align`、`markup`（设了才读 `text` 里的行内标记：`**文案**` 粗体、`[文案](id)` 链接；缺省照原样显示） | `onClick`、`onLongPress`、`onLinkClick{id}`（点了 `[文案](id)` 链接；链接只在设了 `markup` 时才有） | | |
 | `Button` | `text`、`enabled`、`variant`（filled / outlined / text） | `onClick` | | 可选：有 children 就当标签渲染、忽略 `text`（按钮内放加载指示或图标；2026-09-17 加） |
 | `RadioButton` | `selected`（必填）、`enabled` | `onClick` | | |
 | `Checkbox` | `checked`（必填）、`enabled` | `onClick` | | |
@@ -112,7 +126,7 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 | `Option` | `value`（必填）、`text`（必填）；不接受布局 prop；`Select`、`Menu`、`Tabs` 与 `IndexBar` 读它 | | | |
 | `Image` | `src`（必填：页面 import 的图片，或 https 地址）、`contentScale`（fit / crop / fill，默认 fit）、`label`（读屏文字；不设是装饰图）；宽高用布局 prop，必须给 | | | |
 | `LazyColumn` | `gap` | `onReachEnd`、`onScrollEnd{index}` | `scrollTo{index}` | 是，通常是一个 `<For>`；`SectionHeader` 是吸顶的行，`IndexBar` 不是行 |
-| `SectionHeader` | `index`（这一组在 `IndexBar` 上的标签值，不设就不进索引）、`sticky`（默认 true）、`align`（同 `Box`） | `onClick` | | 是：标题的内容 |
+| `SectionHeader` | `index`（这一组在 `IndexBar` 上的标签值，不设就不进索引）、`sticky`（默认 true）、`align`（同 `Box`） | `onClick`、`onLongPress` | | 是：标题的内容 |
 | `IndexBar` | `label`（读屏念的名字）；不接受布局 prop；只在 `LazyColumn` 的直接 children 里起作用 | | | 是：`Option`，不写就取各 `SectionHeader` 的 `index` |
 | `Spacer` | （只有布局 prop） | | | |
 | `Icon` | `icon`（必填，`icon` 类型）、`size`（dp，默认 24）、`tint`（color，缺省跟随内容色）、`label`（读屏念的名字；紧挨文字的装饰图标不设） | `onClick` | | |

@@ -5,6 +5,6 @@ export default defineComponent("Box", {
     props: {
         align: enumOf(["topStart", "topCenter", "topEnd", "centerStart", "center", "centerEnd", "bottomStart", "bottomCenter", "bottomEnd"], { default: "topStart" }),
     },
-    events: { onClick: {} },
+    events: { onClick: {}, onLongPress: {} },
     children: true,
 });

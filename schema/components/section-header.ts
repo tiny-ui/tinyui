@@ -7,6 +7,6 @@ export default defineComponent("SectionHeader", {
         sticky: boolean({ default: true, doc: "stays at the top of the list while its rows scroll under it; give it an opaque background" }),
         align: enumOf(["topStart", "topCenter", "topEnd", "centerStart", "center", "centerEnd", "bottomStart", "bottomCenter", "bottomEnd"], { default: "topStart" }),
     },
-    events: { onClick: {} },
+    events: { onClick: {}, onLongPress: {} },
     children: true,
 });

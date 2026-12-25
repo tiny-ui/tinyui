@@ -41,6 +41,9 @@ export interface LayoutProps {
 export interface ColumnClickPayload {
 }
 
+export interface ColumnLongPressPayload {
+}
+
 /** Vertical stack. */
 export interface ColumnProps extends LayoutProps {
     /**
@@ -64,10 +67,14 @@ export interface ColumnProps extends LayoutProps {
      */
     scroll?: boolean;
     onClick?: (e: ColumnClickPayload) => void;
+    onLongPress?: (e: ColumnLongPressPayload) => void;
     children?: Children;
 }
 
 export interface RowClickPayload {
+}
+
+export interface RowLongPressPayload {
 }
 
 /** Horizontal stack. */
@@ -93,10 +100,14 @@ export interface RowProps extends LayoutProps {
      */
     scroll?: boolean;
     onClick?: (e: RowClickPayload) => void;
+    onLongPress?: (e: RowLongPressPayload) => void;
     children?: Children;
 }
 
 export interface BoxClickPayload {
+}
+
+export interface BoxLongPressPayload {
 }
 
 /** Children stacked on top of each other. */
@@ -104,10 +115,14 @@ export interface BoxProps extends LayoutProps {
     /** @default "topStart" */
     align?: "topStart" | "topCenter" | "topEnd" | "centerStart" | "center" | "centerEnd" | "bottomStart" | "bottomCenter" | "bottomEnd";
     onClick?: (e: BoxClickPayload) => void;
+    onLongPress?: (e: BoxLongPressPayload) => void;
     children?: Children;
 }
 
 export interface TextClickPayload {
+}
+
+export interface TextLongPressPayload {
 }
 
 export interface TextLinkClickPayload {
@@ -137,6 +152,7 @@ export interface TextProps extends LayoutProps {
     /** @default "start" */
     align?: "start" | "center" | "end";
     onClick?: (e: TextClickPayload) => void;
+    onLongPress?: (e: TextLongPressPayload) => void;
     onLinkClick?: (e: TextLinkClickPayload) => void;
 }
 
@@ -532,6 +548,9 @@ export interface TabsProps extends LayoutProps {
 export interface SectionHeaderClickPayload {
 }
 
+export interface SectionHeaderLongPressPayload {
+}
+
 /** The heading of a group of rows in a LazyColumn: a Box the list keeps at its top while the group scrolls under it. Anywhere else, or with `sticky` off, it is a plain Box. */
 export interface SectionHeaderProps extends LayoutProps {
     /** this group's label on the list's IndexBar: the value of one of its Options. Unset keeps the group out of the index */
@@ -544,6 +563,7 @@ export interface SectionHeaderProps extends LayoutProps {
     /** @default "topStart" */
     align?: "topStart" | "topCenter" | "topEnd" | "centerStart" | "center" | "centerEnd" | "bottomStart" | "bottomCenter" | "bottomEnd";
     onClick?: (e: SectionHeaderClickPayload) => void;
+    onLongPress?: (e: SectionHeaderLongPressPayload) => void;
     children?: Children;
 }
 

@@ -8,6 +8,6 @@ export default defineComponent("Column", {
         justify: enumOf(["start", "center", "end", "spaceBetween"], { default: "start", doc: "main axis" }),
         scroll: boolean({ default: false, doc: "scrolls along the main axis; padding stays outside the scrolling content" }),
     },
-    events: { onClick: {} },
+    events: { onClick: {}, onLongPress: {} },
     children: true,
 });
