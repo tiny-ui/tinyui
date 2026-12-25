@@ -194,6 +194,7 @@ class PageHostTest {
         val cache = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tinyui-test-${Random.nextLong().toULong()}"
         val opened = mutableListOf<String>()
         var opens = true
+        tinyui.downloads = Downloads(sink, extensionOf = { null }, typeOf = { if (it == "pdf") "application/pdf" else null })
         val files = object : PlatformFiles {
             override val cacheDir: Path = cache
             override fun open(file: DownloadedFile): Boolean {
