@@ -58,3 +58,7 @@ private class PreviewSource(private val item: QLPreviewItemProtocol) : NSObject(
 }
 
 internal actual fun fileExtension(type: String): String? = UTType.typeWithMIMEType(type)?.preferredFilenameExtension
+
+// for one it does not know the system makes up a "dynamic" type
+internal actual fun mediaType(extension: String): String? =
+    UTType.typeWithFilenameExtension(extension)?.takeUnless { it.isDynamic() }?.let { it.preferredMIMEType ?: Downloads.UNKNOWN_TYPE }

@@ -3,6 +3,8 @@ package app.tinyui
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpResponseValidator
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlin.test.Test
@@ -27,6 +29,7 @@ import okio.Path
 import okio.Path.Companion.toPath
 import okio.Sink
 import okio.Timeout
+import okio.buffer
 import okio.fakefilesystem.FakeFileSystem
 
 /** The files pages download (docs/native-api.md §19): what they are called, what is left behind, and when they go. */
@@ -42,8 +45,11 @@ class DownloadsTest {
     }
     private val pdf = mapOf("Content-Type" to "Application/PDF; charset=binary")
 
+    private val extensions = mapOf("application/pdf" to "pdf", "text/plain" to "txt", "application/vnd.ms-excel" to "xls", Downloads.UNKNOWN_TYPE to "bin")
+    private val types = mapOf("pdf" to "application/pdf", "xlsx" to "application/x-xlsx", "csv" to "text/csv", "php" to "text/php")
+
     private fun downloads(fs: FileSystem = this.fs, now: () -> Long = { fs.metadataOrNull(root)?.lastModifiedAtMillis ?: 0 }) =
-        Downloads(sink, fs, extensionOf = { mapOf("application/pdf" to "pdf", Downloads.UNKNOWN_TYPE to "bin")[it] }, now = now).also { it.attach(cache) }
+        Downloads(sink, fs, extensions::get, types::get, now).also { it.attach(cache) }
 
     private fun left(): List<Path> = fs.listOrNull(root).orEmpty()
 
@@ -69,6 +75,22 @@ class DownloadsTest {
         assertEquals("a b.pdf", d.pdf(url = "https://x/files/a%20b.pdf#p").file!!.name)
         assertEquals("download.pdf", d.pdf(url = "https://x.com").file!!.name)
         assertEquals("download", d.pdf(url = "https://x.com/", headers = emptyMap()).file!!.let { assertEquals(Downloads.UNKNOWN_TYPE, it.type); it.name })
+    }
+
+    @Test
+    fun aDotInTheNameIsNotAnExtension() = runTest {
+        val d = downloads()
+        suspend fun name(given: String?, type: String = "application/pdf", url: String = "https://x/") = d.pdf(given, url, mapOf("content-type" to type)).file!!.name
+        for (plain in listOf("Statement 2026.12", "No.123")) assertEquals("$plain.pdf", name(plain))
+        assertEquals("export.do.pdf", name(null, url = "https://x/export.do?id=1"))
+        assertEquals("export.do", name(null, Downloads.UNKNOWN_TYPE, "https://x/export.do"), "nothing says what it is")
+        // a server's loose type does not spoil a name that was right
+        assertEquals("r.xlsx", name("r.xlsx", "application/vnd.ms-excel"))
+        assertEquals("r.xlsx", name(null, "application/vnd.ms-excel", "https://x/r.xlsx"))
+        assertEquals("d.csv", name(null, "text/plain", "https://x/d.csv"))
+        // the script that answered, unless someone called the file that
+        assertEquals("export.php.pdf", name(null, url = "https://x/export.php"))
+        assertEquals("export.php", name("export.php"))
     }
 
     @Test
@@ -148,7 +170,15 @@ class DownloadsTest {
 
     @Test
     fun withNoPageShownYetThereIsNowhereToPutIt() = runTest {
-        assertEquals("E_UNSUPPORTED", assertFailsWith<HostException> { Downloads(sink, fs, { null }).pdf() }.code)
+        assertEquals("E_UNSUPPORTED", assertFailsWith<HostException> { Downloads(sink, fs, extensions::get, types::get).pdf() }.code)
+    }
+
+    @Test
+    fun aClientThatReadsTheBodyFirstLeavesItForThePage() = runTest {
+        val client = HttpClient(MockEngine { respond("{}") }) { HttpResponseValidator { validateResponse { it.bodyAsText() } } }
+        val body = Buffer()
+        assertEquals(200, KtorChannel(client).request(HttpRequest("GET", "https://x/", emptyMap(), null, null), body).status)
+        assertEquals("{}", body.readUtf8())
     }
 
     @Test
@@ -164,6 +194,10 @@ class DownloadsTest {
             }) { expectSuccess = strict }
             val channel = KtorChannel(client)
             suspend fun get(path: String) = Buffer().let { it to channel.request(HttpRequest("GET", "https://x$path", emptyMap(), null, null), it) }
+            // a download's sink is no Buffer: the same bytes, streamed
+            val streamed = Buffer()
+            (streamed as Sink).buffer().let { out -> channel.request(HttpRequest("GET", "https://x/pdf", emptyMap(), null, null), out); out.flush() }
+            assertEquals(bytes, streamed.readByteString())
             get("/pdf").let { (body, r) -> assertEquals(bytes, body.readByteString()); assertEquals("application/pdf", r.headers["content-type"]) }
             get("/latin").let { (body, r) -> assertEquals("é", body.text(r)) }
             get("/none").let { (body, r) -> assertEquals(404, r.status); assertEquals("""{"gone":true}""", body.text(r)) }

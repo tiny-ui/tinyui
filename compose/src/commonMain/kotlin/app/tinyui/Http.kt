@@ -22,19 +22,22 @@ import okio.BufferedSink
 /** Wraps a host's ktor client as a channel: its plugins (auth, refresh, common headers) apply to the page's requests. */
 class KtorChannel(private val client: HttpClient) : HttpChannel {
     override suspend fun request(request: HttpRequest, body: BufferedSink): HttpResponse = try {
-        client.prepareRequest(request.url) {
+        val statement = client.prepareRequest(request.url) {
             method = HttpMethod.parse(request.method.uppercase())
             val contentType = request.headers.entries.firstOrNull { it.key.equals(HttpHeaders.ContentType, ignoreCase = true) }?.value
             headers { request.headers.filterKeys { !it.equals(HttpHeaders.ContentType, ignoreCase = true) }.forEach { (k, v) -> append(k, v) } }
             // ktor owns Content-Type: it travels on the body, not as a header
             request.body?.let { setBody(TextContent(it, contentType?.let(ContentType::parse) ?: ContentType.Text.Plain)) }
-        }.execute { it.copyTo(body) }
+        }
+        // Streamed, a body can be read once, and a client whose plugins read it first (a validator looking for a business
+        // code) leaves nothing. What goes to memory anyway is kept by ktor instead, and may be read again.
+        if (body is Buffer) statement.execute().copyTo(body) else statement.execute { it.copyTo(body) }
     } catch (e: ResponseException) {
         // a client that takes a bad status for a failure: thrown before anything was copied
         e.response.copyTo(body)
     }
 
-    /** Piece by piece as it arrives: a download never has to fit in memory. */
+    /** Piece by piece: a download never has to fit in memory. */
     private suspend fun KtorResponse.copyTo(body: BufferedSink): HttpResponse {
         val channel = bodyAsChannel()
         val chunk = ByteArray(CHUNK)

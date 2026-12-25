@@ -166,7 +166,7 @@ KtorChannel(client: io.ktor.client.HttpClient)   // 把宿主已有的 client �
 - 请求体：对象按 JSON 编码并设 `Content-Type: application/json`，字符串原样发送
 - 响应体：`Content-Type` 为 JSON 时解析成对象，否则为文本
 - 2xx resolve `{ status, headers, body }`；非 2xx 以 `E_HTTP` reject，`HostError` 带 `status`、`headers`、`body`（解析规则同上）
-- 通道把响应体写进框架给的 `body`，不自己攒成字符串（2026-12-25 改，#165）：`http.request` 从里面读文本，`http.download`（§19）让它直接落盘，通道不用知道是哪一种，所以只有这一个方法。**只写最终那个响应的**：通道自己处理掉的响应（401 后刷新再重发）不能把内容留在里面。`body` 由框架关闭。自写通道从旧写法改过来：`return HttpResponse(status, headers, text)` → `body.writeUtf8(text); return HttpResponse(status, headers)`；包着 `KtorChannel` 的，把 `body` 原样传下去
+- 通道把响应体写进框架给的 `body`，不自己攒成字符串（2026-12-25 改，#165）：`http.request` 从里面读文本，`http.download`（§19）让它直接落盘，通道不用知道是哪一种，所以只有这一个方法。**只写最终那个响应的**：通道自己处理掉的响应（401 后刷新再重发）不能把内容留在里面。`body` 由框架关闭。`KtorChannel` 下载时边收边写，响应体只能读一次：宿主的 client 若有插件先读了它（如 `HttpResponseValidator` 里 `bodyAsText()` 查业务码），下载以 `E_NET` 失败，要让这类插件跳过下载的请求，或给下载另用一个 client；`http.request` 不受影响。自写通道从旧写法改过来：`return HttpResponse(status, headers, text)` → `body.writeUtf8(text); return HttpResponse(status, headers)`；包着 `KtorChannel` 的，把 `body` 原样传下去
 - `tags`：页面写给宿主通道的备注，**任何通道都不把它发上网**（2026-10-28 加，注册流程触发：页面经通道发的验证码请求要告诉宿主"这个要过人机验证、场景是哪个"）。值只能是字符串，否则 `E_INVALID`；含义由页面与那个宿主的通道约定，框架不定义任何键，`default` 与 `KtorChannel` 忽略它；不进 manifest（不是宿主契约，宿主不认识的键照常发请求）。HTTP 本身没有这个概念，这是客户端库的惯例：OkHttp `Request.tag()`、Retrofit `@Tag`、Ktor `attributes`。`KtorChannel` 暂不把它转成 ktor `attributes`（宿主插件读不到）：现有宿主都自写通道，等第一个需要的再加，不破坏接口
 - 通道名 `default` 保留，宿主不能注册；页面用了宿主没注册的名字 → `E_UNSUPPORTED`。`http.client` 的参数必须是字符串字面量（build-chain.md §5.1），通道名随 `requires` 进 manifest、发布前对照快照核对
 
@@ -460,7 +460,7 @@ await files.open(file);
 - `file` 是一个引用：`{ id, name, type, size }`。页面拿不到路径，也读不到内容；只在下载它的那一页里有效，不要存起来或传给别的页面
 - `type` 是响应的 `Content-Type`（小写、去掉参数），没有就是 `application/octet-stream`。**2xx 不等于拿到了想要的文件**：有的网关出错也答 200 加一段 JSON，打开前先看 `type`
 - 非 2xx 与 `http.request` 一样以 `E_HTTP` reject，带 `status`、`headers`、`body`，不留文件；写不进设备 → `E_QUOTA`
-- 文件名依次取：`fileName`、响应的 `Content-Disposition`（`filename*` 先于 `filename`）、URL 最后一段、`download`。去掉路径、控制字符与改变显示方向的字符，最长 200 字节；没有扩展名时按 `type` 补
+- 文件名依次取：`fileName`、响应的 `Content-Disposition`（`filename*` 先于 `filename`）、URL 最后一段、`download`。去掉路径、控制字符与改变显示方向的字符，最长 200 字节；没有扩展名、或「扩展名」系统不认识（`Statement 2026.12`、`export.do`）时按 `type` 补，因为 iOS 只靠扩展名认类型。认识的扩展名与 `type` 不一致时以扩展名为准（服务端常把 xlsx 标成 `application/vnd.ms-excel`），只有取自 URL 的脚本名除外：`export.php` 给出 PDF 时存成 `export.php.pdf`
 - 边收边写盘，不占内存，不设大小上限；没有进度，也没有手动取消（等第一个需要的页面）。页面关闭即取消并删掉没下完的
 
 **`files.open(file)`**：交给系统打开。Android 由能处理这个类型的 App 打开，iOS 用系统预览（`QLPreviewController`），都带系统自己的分享与保存。交出去就 resolve，不等用户回来。

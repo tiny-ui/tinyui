@@ -26,7 +26,7 @@ private class AndroidFiles(private val context: Context) : PlatformFiles {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.tinyui.files", file.path.toFile())
         // a server that does not say what it sent: the name may
         val type = file.type.takeUnless { it == Downloads.UNKNOWN_TYPE }
-            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.name.substringAfterLast('.', "").lowercase())
+            ?: mediaType(file.name.substringAfterLast('.', ""))
             ?: file.type
         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         if (!context.isActivity()) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -42,3 +42,5 @@ private class AndroidFiles(private val context: Context) : PlatformFiles {
 private fun Context.isActivity(): Boolean = generateSequence(this) { (it as? ContextWrapper)?.baseContext }.any { it is Activity }
 
 internal actual fun fileExtension(type: String): String? = MimeTypeMap.getSingleton().getExtensionFromMimeType(type)
+
+internal actual fun mediaType(extension: String): String? = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension.lowercase())

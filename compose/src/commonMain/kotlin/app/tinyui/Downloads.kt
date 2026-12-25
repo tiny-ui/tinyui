@@ -39,6 +39,7 @@ internal class Downloads(
     private val sink: PageSink,
     private val fs: FileSystem = platformFileSystem,
     private val extensionOf: (type: String) -> String? = ::fileExtension,
+    private val typeOf: (extension: String) -> String? = ::mediaType,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -108,9 +109,15 @@ internal class Downloads(
     }
 
     private fun named(fileName: String?, response: HttpResponse, url: String, type: String): String {
-        val name = safeFileName(fileName) ?: safeFileName(response.header(HttpHeaders.ContentDisposition)?.let(::fileNameOf)) ?: safeFileName(lastSegment(url)) ?: "download"
-        // the other side picks the app by it, iOS by nothing else
-        if ('.' in name || type == UNKNOWN_TYPE) return name
+        val given = safeFileName(fileName) ?: safeFileName(response.header(HttpHeaders.ContentDisposition)?.let(::fileNameOf))
+        val name = given ?: safeFileName(lastSegment(url)) ?: "download"
+        if (type == UNKNOWN_TYPE) return name
+        // iOS tells what a file is by its extension alone, and `No.123` or `export.do` has none
+        val known = typeOf(name.substringAfterLast('.', ""))
+        // A type that differs from a real extension's does not count: servers call an xlsx an xls, a csv plain text. But
+        // the end of a url may name what answers and not the file: `export.php` with a PDF.
+        val script = given == null && known?.startsWith("text/") == true && !type.startsWith("text/")
+        if (known != null && !script) return name
         return extensionOf(type)?.let { "$name.$it" } ?: name
     }
 
