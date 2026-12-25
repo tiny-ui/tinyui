@@ -19,7 +19,38 @@ export interface HttpResponse<T = unknown> {
     body: T;
 }
 
+/** A file on the device that this page downloaded: a reference, not its content or its path. Good for as long as the page is open. */
+export interface FileRef {
+    readonly id: string;
+    /** with its extension: `voucher.pdf` */
+    readonly name: string;
+    /** the server's media type, lower case, without parameters; `application/octet-stream` when it named none */
+    readonly type: string;
+    /** bytes */
+    readonly size: number;
+}
+
+export interface DownloadOptions extends HttpOptions {
+    /** `GET` unless set */
+    method?: string;
+    body?: unknown;
+    /** What to call the file; unset, the server's name for it (`Content-Disposition`), else the end of the URL. */
+    fileName?: string;
+}
+
+export interface DownloadResponse {
+    status: number;
+    headers: Record<string, string>;
+    file: FileRef;
+}
+
 export interface HttpClient {
+    /**
+     * Saves the response as a file; `files.open(file)` shows it. Rejects like `request` (E_HTTP with the body, when the
+     * status is not 2xx), and with E_QUOTA when the device cannot store it. A 2xx is not yet the file you wanted: a
+     * gateway may answer 200 with an error in JSON, so check `file.type`.
+     */
+    download(url: string, options?: DownloadOptions): Promise<DownloadResponse>;
     request<T = unknown>(method: string, url: string, body?: unknown, options?: HttpOptions): Promise<HttpResponse<T>>;
     get<T = unknown>(url: string, options?: HttpOptions): Promise<HttpResponse<T>>;
     post<T = unknown>(url: string, body?: unknown, options?: HttpOptions): Promise<HttpResponse<T>>;
@@ -35,6 +66,7 @@ function channel(name: string): HttpClient {
         get: (url, options) => request("GET", url, undefined, options),
         post: (url, body, options) => request("POST", url, body, options),
         put: (url, body, options) => request("PUT", url, body, options),
+        download: (url, { method = "GET", ...options } = {}) => internal.call<DownloadResponse>("http.download", { channel: name, method, url, ...options }),
         delete: (url, options) => request("DELETE", url, undefined, options),
     };
 }
@@ -53,5 +85,6 @@ export const request = fallback.request;
 export const get = fallback.get;
 export const post = fallback.post;
 export const put = fallback.put;
+export const download = fallback.download;
 export { del as delete };
 const del = fallback.delete;

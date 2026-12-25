@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
+import okio.Buffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -69,11 +70,13 @@ class HostBoundaryTest {
             seen = request
             respond("""{"error":"dup"}""", HttpStatusCode.Conflict, headersOf("Content-Type", "application/json"))
         })
+        val received = Buffer()
         val response = KtorChannel(client).request(
             HttpRequest("POST", "https://api/x", mapOf("Content-Type" to "application/json", "X-Trace" to "1"), """{"plan":"annual"}""", null),
+            received,
         )
         assertEquals(409, response.status)
-        assertEquals("""{"error":"dup"}""", response.body)
+        assertEquals("""{"error":"dup"}""", received.readUtf8())
         assertEquals("application/json", response.headers["content-type"])
         val body = seen!!.body as TextContent
         assertEquals("""{"plan":"annual"}""", body.text)

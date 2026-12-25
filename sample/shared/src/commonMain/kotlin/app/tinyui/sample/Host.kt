@@ -26,13 +26,14 @@ internal val sampleLocale = MutableStateFlow("en")
 private val signedIn = MutableStateFlow(Session.LoggedOut)
 
 /** Stands in for a backend behind the `todos` channel: three pages of todos, 300 ms each. */
-private val fakeTodos = HttpChannel { request ->
+private val fakeTodos = HttpChannel { request, body ->
     delay(300)
     val page = Regex("page=(\\d+)").find(request.url)?.groupValues?.get(1)?.toInt()
-    if (page == null || page > 3) return@HttpChannel HttpResponse(404, emptyMap(), "")
+    if (page == null || page > 3) return@HttpChannel HttpResponse(404, emptyMap())
     val items = (1..8).joinToString(",") { i -> val id = (page - 1) * 8 + i; """{"id":$id,"title":"Todo #$id","done":${id % 3 == 0}}""" }
     val next = if (page < 3) "${page + 1}" else "null"
-    HttpResponse(200, mapOf("content-type" to "application/json"), """{"items":[$items],"next":$next}""")
+    body.writeUtf8("""{"items":[$items],"next":$next}""")
+    HttpResponse(200, mapOf("content-type" to "application/json"))
 }
 
 /** App-level, built once (docs/native-api.md §1); [dataDir] backs `storage`. */

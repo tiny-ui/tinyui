@@ -138,7 +138,7 @@ app.tinyui.dev          开发服务的宿主侧（dev-server.md）：DevPackage
 | [jsx-transform.md](./jsx-transform.md) | CLI 的 JSX 变换：thunk 包裹规则、编译期报错、source map | 已定（2026-09-16） |
 | [patch-protocol.md](./patch-protocol.md) | patch 协议 v1：六种 op、id、值、顺序保证、版本、E5 | 已定（2026-09-16） |
 | [components.md](./components.md) | 内置组件：schema 真值与生成链、公共布局 prop 与 Modifier 顺序、首批八个组件、命令消费、Placeholder | 已定（2026-09-16） |
-| [native-api.md](./native-api.md) | `tinyui-native` 与 `TinyUIHost`：J2 白名单、navigation / store / events / http / storage / i18n / session / ui / linking / analytics、`host.call` 兜底、E3 错误码与阈值 | 已定（2026-09-16；2026-09-25 按 ADR-007 重写） |
+| [native-api.md](./native-api.md) | `tinyui-native` 与 `TinyUIHost`：J2 白名单、navigation / store / events / http / storage / i18n / session / ui / linking / analytics / files、`host.call` 兜底、E3 错误码与阈值 | 已定（2026-09-16；2026-09-25 按 ADR-007 重写） |
 | [updates-activation.md](./updates-activation.md) | 热下发的生效时机：下次启动之外的候选（启动时等待、只对新开页面、装好即切并重挂）与代价 | 讨论中，未定（2026-11-23） |
 | [updates-compatibility.md](./updates-compatibility.md) | 宿主加版本后页面包怎么跟：精确匹配的成本与根因，多版本发布、服务端推导、客户端协商、微信小程序方向四个候选；已定并已做的一条：测试包不再回落；§7 另记加 1 的次数为什么偏多、把快照冻结点挪到首次晋级 production 的建议 | 讨论中，未定（2026-11-27；2026-12-09 补 §7） |
 

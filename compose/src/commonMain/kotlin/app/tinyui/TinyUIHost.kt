@@ -49,6 +49,7 @@ class TinyUIHost(
         (if (locale?.set != null) setOf(J3.I18nSetLocale.wire) else emptySet())
 
     internal val storages = Storages(dataDir, sink)
+    internal val downloads = Downloads(session?.state, sink)
     internal val missingKeys = MissingKeys()
     internal val defaultChannel: HttpChannel by lazy { KtorChannel(defaultHttpClient) }
     /** Where a page's `WebSocket` connects through (docs/native-api.md §18); replaceable so tests need no server. */

@@ -62,7 +62,7 @@ abstract fun interface app.tinyui/HostCapability { // app.tinyui/HostCapability|
 }
 
 abstract fun interface app.tinyui/HttpChannel { // app.tinyui/HttpChannel|null[0]
-    abstract suspend fun request(app.tinyui/HttpRequest): app.tinyui/HttpResponse // app.tinyui/HttpChannel.request|request(app.tinyui.HttpRequest){}[0]
+    abstract suspend fun request(app.tinyui/HttpRequest, okio/BufferedSink): app.tinyui/HttpResponse // app.tinyui/HttpChannel.request|request(app.tinyui.HttpRequest;okio.BufferedSink){}[0]
 }
 
 abstract fun interface app.tinyui/LinkOpener { // app.tinyui/LinkOpener|null[0]
@@ -591,10 +591,8 @@ final class app.tinyui/HttpRequest { // app.tinyui/HttpRequest|null[0]
 }
 
 final class app.tinyui/HttpResponse { // app.tinyui/HttpResponse|null[0]
-    constructor <init>(kotlin/Int, kotlin.collections/Map<kotlin/String, kotlin/String>, kotlin/String) // app.tinyui/HttpResponse.<init>|<init>(kotlin.Int;kotlin.collections.Map<kotlin.String,kotlin.String>;kotlin.String){}[0]
+    constructor <init>(kotlin/Int, kotlin.collections/Map<kotlin/String, kotlin/String>) // app.tinyui/HttpResponse.<init>|<init>(kotlin.Int;kotlin.collections.Map<kotlin.String,kotlin.String>){}[0]
 
-    final val body // app.tinyui/HttpResponse.body|{}body[0]
-        final fun <get-body>(): kotlin/String // app.tinyui/HttpResponse.body.<get-body>|<get-body>(){}[0]
     final val headers // app.tinyui/HttpResponse.headers|{}headers[0]
         final fun <get-headers>(): kotlin.collections/Map<kotlin/String, kotlin/String> // app.tinyui/HttpResponse.headers.<get-headers>|<get-headers>(){}[0]
     final val status // app.tinyui/HttpResponse.status|{}status[0]
@@ -604,7 +602,7 @@ final class app.tinyui/HttpResponse { // app.tinyui/HttpResponse|null[0]
 final class app.tinyui/KtorChannel : app.tinyui/HttpChannel { // app.tinyui/KtorChannel|null[0]
     constructor <init>(io.ktor.client/HttpClient) // app.tinyui/KtorChannel.<init>|<init>(io.ktor.client.HttpClient){}[0]
 
-    final suspend fun request(app.tinyui/HttpRequest): app.tinyui/HttpResponse // app.tinyui/KtorChannel.request|request(app.tinyui.HttpRequest){}[0]
+    final suspend fun request(app.tinyui/HttpRequest, okio/BufferedSink): app.tinyui/HttpResponse // app.tinyui/KtorChannel.request|request(app.tinyui.HttpRequest;okio.BufferedSink){}[0]
 }
 
 final class app.tinyui/LocaleSource { // app.tinyui/LocaleSource|null[0]

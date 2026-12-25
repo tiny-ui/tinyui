@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- a class and an authority of its own, so it merges next to a FileProvider the host already has -->
+        <provider
+            android:name="app.tinyui.TinyUIFileProvider"
+            android:authorities="${applicationId}.tinyui.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <!-- getUriForFile reads the paths from here and nowhere else -->
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/tinyui_files" />
+        </provider>
+    </application>
+</manifest>

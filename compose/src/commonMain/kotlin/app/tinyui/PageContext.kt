@@ -10,6 +10,7 @@ import kotlinx.coroutines.withContext
 class PageContext internal constructor(val name: String, @Volatile internal var locals: Map<PageLocal<*>, Any>) {
     internal var uriHandler: UriHandler? = null
     internal var clipboard: Clipboard? = null
+    internal var files: PlatformFiles? = null
 
     @Suppress("UNCHECKED_CAST")
     operator fun <T : Any> get(local: PageLocal<T>): T? = locals[local] as T?
@@ -23,6 +24,11 @@ class PageContext internal constructor(val name: String, @Volatile internal var 
                 throw HostException("E_UNSUPPORTED", e.message ?: "nothing can open $url")
             }
         }
+    }
+
+    internal suspend fun open(file: DownloadedFile) {
+        val target = files ?: throw HostException("E_UNSUPPORTED", "the page is not on screen")
+        if (!withContext(Dispatchers.Main) { target.open(file) }) throw HostException("E_UNSUPPORTED", "nothing on this device opens ${file.name} (${file.type})")
     }
 
     internal suspend fun copy(text: String) {

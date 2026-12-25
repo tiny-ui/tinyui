@@ -51,9 +51,10 @@ class BundleSmokeTest {
             override fun error(error: PageError) { errors += error }
             override fun log(line: String) {}
         }
-        val api = HttpChannel { request ->
-            if (request.url.endsWith("page=1")) HttpResponse(200, emptyMap(), """{"items":[{"id":1,"title":"a","done":false}],"next":2}""")
-            else HttpResponse(500, emptyMap(), "")
+        val api = HttpChannel { request, body ->
+            if (!request.url.endsWith("page=1")) return@HttpChannel HttpResponse(500, emptyMap())
+            body.writeUtf8("""{"items":[{"id":1,"title":"a","done":false}],"next":2}""")
+            HttpResponse(200, emptyMap())
         }
         val host = PageHost(loaded.module, TinyUIHost(ComponentRegistry().registerBuiltins(), sink, channels = mapOf("todos" to api)), sourceMaps = loaded.sourceMaps)
         host.start()
