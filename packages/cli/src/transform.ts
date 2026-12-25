@@ -2,7 +2,8 @@ import MagicString from "magic-string";
 import { parseSync } from "oxc-parser";
 
 /** Attributes the compiler never wraps: docs/jsx-transform.md §2. */
-const NEVER_WRAP = /^(ref|key|children|on[A-Z].*)$/;
+const NEVER_WRAP = /^(ref|key|children)$/;
+const EVENT = /^on[A-Z]/;
 
 export interface TransformResult {
     code: string;
@@ -228,6 +229,8 @@ function visitAttribute(ctx: Ctx, attr: AnyNode) {
     if (expr.type === "JSXEmptyExpression") return;
     if (NEVER_WRAP.test(name)) return;
     if (!isDynamic(expr)) return;
+    // a call that makes the handler (`debounce(save)`) runs once: a component reading its prop again must get the same function
+    if (EVENT.test(name) && isCall(expr)) return;
     // parenthesised: an object literal would otherwise read as the arrow's block body, a sequence as two arguments
     ctx.ms.prependLeft(expr.start, "thunk(() => (");
     ctx.ms.appendRight(expr.end, "))");
@@ -305,6 +308,21 @@ function attributeName(attr: AnyNode): string {
     const n = attr["name"] as AnyNode;
     if (n.type === "JSXNamespacedName") return `${(n["namespace"] as AnyNode)["name"]}:${(n["name"] as AnyNode)["name"]}`;
     return n["name"] as string;
+}
+
+/** Whether the whole expression is one call, seen through parentheses, `?.` and type syntax. */
+function isCall(node: AnyNode): boolean {
+    switch (node.type) {
+        case "CallExpression":
+            return true;
+        case "ChainExpression":
+        case "ParenthesizedExpression":
+        case "TSAsExpression":
+        case "TSSatisfiesExpression":
+        case "TSNonNullExpression":
+            return isCall(node["expression"] as AnyNode);
+    }
+    return false;
 }
 
 /** True when the expression can read a signal: it contains a call or a property access outside any function body. */

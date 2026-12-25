@@ -17,7 +17,7 @@
 | op | 形态 | 语义 |
 |---|---|---|
 | create | `["c", id, type]` | 新建节点，未挂载。`type` 为注册表里的类型名 |
-| prop | `["p", id, key, value]` | 设置 prop。`value` 为 string / number / boolean / null；`null` 表示恢复 schema 默认值。`key` 匹配 `/^on[A-Z]/` 时是事件标记，`value` 只能是 boolean，true 表示 JS 侧有 handler |
+| prop | `["p", id, key, value]` | 设置 prop。`value` 为 string / number / boolean / null；`null` 表示恢复 schema 默认值。`key` 匹配 `/^on[A-Z]/` 时是事件标记，`value` 只能是 boolean，true 表示 JS 侧有 handler，false 表示撤销 |
 | insert | `["i", parent, id, index]` | 把 `id` 插到 `parent` 的 children 的 `index` 位置（插入后的位置，即 `children.add(index, node)`）。`parent` 为 0 表示页面根容器 |
 | move | `["m", parent, id, index]` | `id` 已是 `parent` 的 child；先从 children 移除，再插到 `index`（移除后列表里的位置） |
 | remove | `["r", id]` | 从父节点 children 移除并连同子树删除。JS 只对子树根发一条，不逐个发后代 |
@@ -88,4 +88,4 @@ schema 层面的变化（新组件、新 prop、新事件）随 tinyui 版本走
 - `__host.apply(json, count)` 的 `count` 参数去掉
 - 新增 `x`
 - `p` 的 `null` 语义（恢复默认）是新定的：运行时对 `undefined` 与 `null` 都发 `null`，Kotlin 写回 schema 默认值，组件永远读不到 null。推论：schema 不能声明"合法值就是 null"的 prop，"空"用空串或枚举值表达
-- 事件标记 `false`（撤销 handler）：Kotlin 解析器实现它（从事件集合删除、卸下手势），但 v1 运行时没有撤销 API、不会主动发。协议先于运行时能力，将来 `on*` 支持动态绑定时不用改版本
+- 事件标记 `false`（撤销 handler）：Kotlin 解析器从事件集合删除、卸下手势。协议先于运行时能力：运行时到 2026-12-24 才支持 handler 按条件有无（runtime-api.md §3.2），协议没有改版本

@@ -125,7 +125,7 @@ type Children = Node | undefined | Children[]    // 组件收到的 props.childr
 | prop | 处理 |
 |---|---|
 | `ref` | 把节点 id 填进 `Ref`，不过桥 |
-| `on[A-Z]…` | 值必须是函数；存进 handler 表，发 `["p", id, name, true]` |
+| `on[A-Z]…` | 值是函数：存进 handler 表，发 `["p", id, name, true]`。`undefined` / `null`：没有 handler，不登记也不发。其他值抛 E2。`thunk` 包过的跟着变（§3.2） |
 | `thunk(fn)` 包过的 | 建 effect 绑定：跑 `fn`，结果与上次 `!==` 时发 `p`（第一次总发）；结果是函数 / 对象 / 数组抛 E2 |
 | 其余 | 静态值，发一次 `p`。允许 string / number / boolean / null / undefined（后两者都发 `null`，恢复默认）；函数、对象、数组抛 E2（prop 摊平，ADR-002），典型是 `text={fmt}` 忘了调用 |
 
@@ -145,7 +145,16 @@ children 展平（数组、`Fragment`、`null` / `false` 忽略）后按顺序�
 
 handler 签名 `(payload: P) => void`，`P` 是该事件 schema 声明的扁平对象（ADR-004 §3.4），没有字段时为 `{}`。K2 到达时查 `handlers[nodeId + ":" + event]`，查不到静默忽略（节点已删的合法竞态）。handler 抛错走 E1：上报、不回滚、照常 flush。
 
-一个节点同一事件只能有一个 handler；`h()` 之后不能增删（事件标记是创建期决定的）。
+一个节点同一事件只能有一个 handler。handler 可以按条件有无，写成普通的条件表达式（2026-12-24 加，#164）：
+
+```tsx
+<Row onClick={p.value === "" ? undefined : () => copy(p.value)}>
+<Row onClick={p.onClick}>    // 组件把可选的 handler 往下传，调用方没给就不可点
+```
+
+- 条件里读到的状态变了会重新求值，派发时调用的总是最新的那个函数
+- 只有「有 ↔ 无」变化时才发 `["p", id, name, true / false]`，换一个函数不过桥。标记为 `false` 的节点与从没有过 handler 的一样：不响应触摸、没有按压反馈、读屏不报可点
+- 内置的 `BottomSheet`、`PullToRefresh` 的 `onDismiss` / `onRefresh` 同样跟着变
 
 ### 3.3 `Fragment`
 

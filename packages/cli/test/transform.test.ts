@@ -23,10 +23,22 @@ describe("thunk wrapping", () => {
         const code = t(`<Row style={{ padding: gap(), margin: 4 } as Style} />`);
         assert.match(code, /thunk\(\(\) => \(\{ padding: gap\(\), margin: 4 \} as Style\)\)/);
     });
-    it("never wraps ref, key, children and on* attributes", () => {
-        const code = t(`<For each={items()} key={(it) => it.id} ref={r()} onClick={handlers.get()} />`);
+    it("never wraps ref, key and children", () => {
+        const code = t(`<For each={items()} key={(it) => it.id} ref={r()} />`);
         assert.match(code, /each=\{thunk/);
-        assert.doesNotMatch(code, /key=\{thunk|ref=\{thunk|onClick=\{thunk/);
+        assert.doesNotMatch(code, /key=\{thunk|ref=\{thunk/);
+    });
+    it("wraps a handler that can come and go", () => {
+        assert.match(t(`<Row onClick={ok() ? tap : undefined} />`), /onClick=\{thunk\(\(\) => \(ok\(\) \? tap : undefined\)\)\}/);
+        assert.match(t(`<Row onClick={p.value === "" ? undefined : () => copy(p.value)} />`), /onClick=\{thunk/);
+        assert.match(t(`<Row onClick={p.onClick} />`), /onClick=\{thunk\(\(\) => \(p\.onClick\)\)\}/);
+        assert.match(t(`<TodoRow onRemove={p.onRemove!} />`), /onRemove=\{thunk/);
+    });
+    it("leaves a handler that stays: a function, a name, or the call that makes it", () => {
+        for (const e of ["() => save(p.id)", "async () => { await save(); }", "save", "cond ? save : undefined",
+            "debounce(save)", "debounce(() => save(p.id))", "(debounce(save))", "debounce(save)!", "debounce(save) as Tap", "make?.(save)", "handlers.get()"]) {
+            assert.doesNotMatch(t(`<Row onClick={${e}} />`), /thunk/, e);
+        }
     });
     it("applies to components the same way", () => {
         assert.match(t(`<TodoRow todo={todo()} />`), /todo=\{thunk\(\(\) => \(todo\(\)\)\)\}/);

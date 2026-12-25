@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { bridge } from "./host-stub.ts";
 import { mount, tinyui, transaction, unmount } from "./helpers.ts";
-import { Button, Column, Fragment, h, onCleanup, ref, signal, Text, thunk } from "../src/index.ts";
+import { Button, Column, Fragment, h, onCleanup, ref, Show, signal, Text, thunk } from "../src/index.ts";
 
 function Counter() {
     const [count, setCount] = signal(0);
@@ -80,6 +80,68 @@ describe("Counter end to end", () => {
         assert.equal(cleaned, true);
         assert.equal(bridge.applied.length, before);
         assert.deepEqual(transaction(() => tinyui().dispatch(1, "onClick", "{}")), []);
+    });
+
+    it("undefined and null are no handler", () => {
+        const ops = mount(() => h(Column, null, h(Button, { text: "a", onClick: undefined }), h(Button, { text: "b", onClick: null } as never)));
+        assert.deepEqual(ops.filter((op) => op[2] === "onClick"), []);
+        unmount();
+        for (const bad of [false, "x", {}, thunk(() => false)]) {
+            assert.throws(() => mount(() => h(Button, { text: "x", onClick: bad } as never)), /<Button onClick> must be a function, or undefined/);
+            unmount();
+        }
+    });
+
+    it("a handler comes and goes with its condition, and a new function takes over without a patch", () => {
+        const calls: string[] = [];
+        const [value, setValue] = signal("");
+        mount(() => h(Button, { text: "x", onClick: thunk(() => { const v = value(); return v === "" ? undefined : () => { calls.push(v); }; }) }));
+        assert.deepEqual(bridge.ops().filter((op) => op[2] === "onClick"), []);
+        const tap = () => transaction(() => tinyui().dispatch(1, "onClick", "{}"));
+        tap();
+        assert.deepEqual(calls, []);
+        assert.deepEqual(transaction(() => setValue("a")), [["p", 1, "onClick", true]]);
+        tap();
+        const before = bridge.applied.length;
+        transaction(() => setValue("b"));
+        assert.equal(bridge.applied.length, before);
+        tap();
+        assert.deepEqual(transaction(() => setValue("")), [["p", 1, "onClick", false]]);
+        tap();
+        assert.deepEqual(calls, ["a", "b"]);
+        assert.deepEqual(transaction(() => setValue("c")), [["p", 1, "onClick", true]]);
+        tap();
+        assert.deepEqual(calls, ["a", "b", "c"]);
+        unmount();
+    });
+
+    it("a component hands an optional handler on, and it stays live", () => {
+        const [on, setOn] = signal(false);
+        let taps = 0;
+        const Item = (p: { onClick?: () => void }) => h(Button, { text: "x", onClick: thunk(() => p.onClick) } as never);
+        mount(() => h(Column, null, h(Item, null), h(Item, { onClick: thunk(() => (on() ? () => { taps++; } : undefined)) })));
+        assert.deepEqual(bridge.ops().filter((op) => op[2] === "onClick"), []);
+        assert.deepEqual(transaction(() => setOn(true)), [["p", 2, "onClick", true]]);
+        transaction(() => tinyui().dispatch(2, "onClick", "{}"));
+        assert.equal(taps, 1);
+        unmount();
+    });
+
+    it("a removed node's handler is gone and its condition no longer reports", () => {
+        const [shown, setShown] = signal(true), [on, setOn] = signal(true);
+        let taps = 0;
+        mount(() => h(Column, null, h(Show as never, { when: thunk(() => shown()) }, (() => h(Button, { text: "x", onClick: thunk(() => (on() ? () => { taps++; } : undefined)) })) as never)));
+        const id = bridge.ops().find((op) => op[1] !== 0 && op[2] === "Button")![1] as number;
+        transaction(() => tinyui().dispatch(id, "onClick", "{}"));
+        assert.equal(taps, 1);
+        transaction(() => setShown(false));
+        const before = bridge.applied.length;
+        transaction(() => setOn(false));
+        transaction(() => setOn(true));
+        transaction(() => tinyui().dispatch(id, "onClick", "{}"));
+        assert.equal(bridge.applied.length, before);
+        assert.equal(taps, 1);
+        unmount();
     });
 
     it("rejects bad shapes at mount", () => {
