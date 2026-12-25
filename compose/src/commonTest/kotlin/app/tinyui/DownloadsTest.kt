@@ -46,7 +46,7 @@ class DownloadsTest {
     private val pdf = mapOf("Content-Type" to "Application/PDF; charset=binary")
 
     private val extensions = mapOf("application/pdf" to "pdf", "text/plain" to "txt", "application/vnd.ms-excel" to "xls", Downloads.UNKNOWN_TYPE to "bin")
-    private val types = mapOf("pdf" to "application/pdf", "xlsx" to "application/x-xlsx", "csv" to "text/csv", "php" to "text/php")
+    private val types = mapOf("pdf" to "application/pdf", "xlsx" to "application/x-xlsx", "csv" to "text/csv")
 
     private fun downloads(fs: FileSystem = this.fs, now: () -> Long = { fs.metadataOrNull(root)?.lastModifiedAtMillis ?: 0 }) =
         Downloads(sink, fs, extensions::get, types::get, now).also { it.attach(cache) }
@@ -88,9 +88,8 @@ class DownloadsTest {
         assertEquals("r.xlsx", name("r.xlsx", "application/vnd.ms-excel"))
         assertEquals("r.xlsx", name(null, "application/vnd.ms-excel", "https://x/r.xlsx"))
         assertEquals("d.csv", name(null, "text/plain", "https://x/d.csv"))
-        // the script that answered, unless someone called the file that
-        assertEquals("export.php.pdf", name(null, url = "https://x/export.php"))
-        assertEquals("export.php", name("export.php"))
+        // still within the limit with the extension added
+        name("a".repeat(192) + ".unknown").let { assertTrue(it.endsWith(".pdf") && it.length == 200, it) }
     }
 
     @Test

@@ -460,7 +460,7 @@ await files.open(file);
 - `file` 是一个引用：`{ id, name, type, size }`。页面拿不到路径，也读不到内容；只在下载它的那一页里有效，不要存起来或传给别的页面
 - `type` 是响应的 `Content-Type`（小写、去掉参数），没有就是 `application/octet-stream`。**2xx 不等于拿到了想要的文件**：有的网关出错也答 200 加一段 JSON，打开前先看 `type`
 - 非 2xx 与 `http.request` 一样以 `E_HTTP` reject，带 `status`、`headers`、`body`，不留文件；写不进设备 → `E_QUOTA`
-- 文件名依次取：`fileName`、响应的 `Content-Disposition`（`filename*` 先于 `filename`）、URL 最后一段、`download`。去掉路径、控制字符与改变显示方向的字符，最长 200 字节；没有扩展名、或「扩展名」系统不认识（`Statement 2026.12`、`export.do`）时按 `type` 补，因为 iOS 只靠扩展名认类型。认识的扩展名与 `type` 不一致时以扩展名为准（服务端常把 xlsx 标成 `application/vnd.ms-excel`），只有取自 URL 的脚本名除外：`export.php` 给出 PDF 时存成 `export.php.pdf`
+- 文件名依次取：`fileName`、响应的 `Content-Disposition`（`filename*` 先于 `filename`）、URL 最后一段、`download`。去掉路径、控制字符与改变显示方向的字符，最长 200 字节；没有扩展名、或「扩展名」系统不认识（`Statement 2026.12`、`export.do`）时按 `type` 补，因为 iOS 只靠扩展名认类型。认识的扩展名与 `type` 不一致时以扩展名为准（服务端常把 xlsx 标成 `application/vnd.ms-excel`）；URL 末段是 `export.php` 这类脚本名、服务端又不给文件名的，由页面传 `fileName`
 - 边收边写盘，不占内存，不设大小上限；没有进度，也没有手动取消（等第一个需要的页面）。页面关闭即取消并删掉没下完的
 
 **`files.open(file)`**：交给系统打开。Android 由能处理这个类型的 App 打开，iOS 用系统预览（`QLPreviewController`），都带系统自己的分享与保存。交出去就 resolve，不等用户回来。

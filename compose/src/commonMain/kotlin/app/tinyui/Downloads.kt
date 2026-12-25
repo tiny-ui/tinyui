@@ -109,16 +109,11 @@ internal class Downloads(
     }
 
     private fun named(fileName: String?, response: HttpResponse, url: String, type: String): String {
-        val given = safeFileName(fileName) ?: safeFileName(response.header(HttpHeaders.ContentDisposition)?.let(::fileNameOf))
-        val name = given ?: safeFileName(lastSegment(url)) ?: "download"
-        if (type == UNKNOWN_TYPE) return name
-        // iOS tells what a file is by its extension alone, and `No.123` or `export.do` has none
-        val known = typeOf(name.substringAfterLast('.', ""))
-        // A type that differs from a real extension's does not count: servers call an xlsx an xls, a csv plain text. But
-        // the end of a url may name what answers and not the file: `export.php` with a PDF.
-        val script = given == null && known?.startsWith("text/") == true && !type.startsWith("text/")
-        if (known != null && !script) return name
-        return extensionOf(type)?.let { "$name.$it" } ?: name
+        val name = safeFileName(fileName) ?: safeFileName(response.header(HttpHeaders.ContentDisposition)?.let(::fileNameOf)) ?: safeFileName(lastSegment(url)) ?: "download"
+        // iOS tells what a file is by its extension alone, and `No.123` or `export.do` has none. A real one stays even
+        // when the type says otherwise: servers call an xlsx an xls, a csv plain text.
+        if (type == UNKNOWN_TYPE || typeOf(name.substringAfterLast('.', "")) != null) return name
+        return extensionOf(type)?.let { safeFileName("$name.$it") } ?: name
     }
 
     fun exists(file: DownloadedFile): Boolean = fs.exists(file.path)
