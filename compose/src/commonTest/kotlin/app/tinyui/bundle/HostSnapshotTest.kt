@@ -125,7 +125,7 @@ class HostSnapshotTest {
             HostSnapshot.render(
                 host(
                     capabilities,
-                    channels = mapOf("pay" to HttpChannel { error("unused") }, "app" to HttpChannel { error("unused") }),
+                    channels = mapOf("pay" to HttpChannel { _, _ -> error("unused") }, "app" to HttpChannel { _, _ -> error("unused") }),
                     session = SessionSource(MutableStateFlow(Session.LoggedOut)) {},
                     routes = listOf(NativeRoute("settings", buildClassSerialDescriptor("Settings")), NativeRoute("account/choose", chooseAccount)),
                 ),
@@ -164,7 +164,7 @@ class HostSnapshotTest {
         val bare = TinyUIHost(ComponentRegistry().registerBuiltins(), sink)
         val old = "hostVersion 1\ntinyui ${TinyUI.version}\n\ncomponents\n\ncapabilities\n"
         assertEquals(emptyList(), HostSnapshot.problems(old, bare, "1"))
-        val withChannel = TinyUIHost(ComponentRegistry().registerBuiltins(), sink, channels = mapOf("app" to HttpChannel { error("unused") }))
+        val withChannel = TinyUIHost(ComponentRegistry().registerBuiltins(), sink, channels = mapOf("app" to HttpChannel { _, _ -> error("unused") }))
         assertEquals(1, HostSnapshot.problems(old, withChannel, "1").size)
     }
 

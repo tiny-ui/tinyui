@@ -50,21 +50,28 @@ fun TinyUIPage(
     val pageHost = retained.host
     val uriHandler = LocalUriHandler.current
     val clipboard = LocalClipboard.current
+    val files = platformFiles()
     // a new list of the same objects each recomposition must not remount the page: the context just follows it
-    SideEffect {
+    val bind = {
         pageHost.context.uriHandler = uriHandler
         pageHost.context.clipboard = clipboard
+        pageHost.context.files = files
+        host.downloads.attach(files.cacheDir)
         pageHost.context.locals = locals.associate { it.local to it.value }
     }
+    SideEffect { bind() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(retained) {
+        // side effects run after this one, and a page may download as soon as it starts
+        bind()
         onHost(pageHost)
         retained.startOnce()
         onDispose {
-            // off screen but maybe kept: hidden, and nothing to open links or copy with until it is back
+            // off screen but maybe kept: hidden, and nothing to open links or files or copy with until it is back
             pageHost.visible(false)
             pageHost.context.uriHandler = null
             pageHost.context.clipboard = null
+            pageHost.context.files = null
         }
     }
     DisposableEffect(pageHost, lifecycle) {

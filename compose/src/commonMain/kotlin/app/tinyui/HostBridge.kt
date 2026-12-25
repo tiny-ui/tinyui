@@ -2,6 +2,9 @@ package app.tinyui
 
 import androidx.compose.material3.SnackbarResult
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.update
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -31,12 +35,15 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import okio.Buffer
+import okio.BufferedSink
 import wang.harlon.quickjs.JsValue
 
 /**
  * What a page's JS asks of the host (docs/native-api.md): J2 [query], J3 [call] and J4 [send], which [PageHost] registers on
  * the engine. What is answered later goes back through [pageHost] as K entries.
  */
+@OptIn(ExperimentalAtomicApi::class)
 internal class HostBridge(private val pageHost: PageHost, private val page: PageModule, private val scope: CoroutineScope) {
     private val host: TinyUIHost get() = pageHost.host
     private val sink: PageSink get() = host.sink
@@ -50,6 +57,8 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
     /** The page's open `WebSocket`s by the id JS gave them; touched under the runtime lock, like [timers]. */
     private val sockets = HashMap<Int, PageSocket>()
     private val storeVersions = HashMap<String, Long>()
+    /** What this page downloaded, by the id it holds; written from the page scope, so not under the lock. */
+    private val files = AtomicReference<Map<String, DownloadedFile>>(emptyMap())
     /** The system zone the page last got, once it subscribed without a host zone; under the runtime lock like [timers]. */
     private var systemZoneSeen: String? = null
 
@@ -96,6 +105,13 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
         when (known) {
             J3.TimerSchedule -> schedule(cbId, a)
             J3.HttpRequest -> settle(cbId) { http(a) }
+            J3.HttpDownload -> settle(cbId) { download(a) }
+            J3.FilesOpen -> settle(cbId) {
+                val file = files.load()[a.str("id")] ?: throw HostException("E_INVALID", "files.open needs a file this page downloaded")
+                if (!host.downloads.exists(file)) throw HostException("E_INVALID", "${file.name} is gone: the system emptied the App's cache")
+                context.open(file)
+                ""
+            }
             J3.SessionSignIn -> settle(cbId) {
                 val session = host.session ?: throw HostException("E_UNSUPPORTED", "the host provides no session")
                 withContext(Dispatchers.Main) { session.signIn(a.str("source") ?: "") }
@@ -177,6 +193,29 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
 
     /** docs/native-api.md §6: any response comes back from the channel; non-2xx rejects E_HTTP with status, headers and body. */
     private suspend fun http(a: JsonObject): String {
+        val body = Buffer()
+        val response = exchange(a, "http.request", body)
+        val fields = response.fields() + ("body" to parsed(body.text(response)))
+        if (response.status !in 200..299) throw HttpStatusException(response.status, JsonObject(fields))
+        return JsonObject(fields).toString()
+    }
+
+    /** docs/native-api.md §19: the same exchange, its body kept as a file; the page gets a reference to it. */
+    private suspend fun download(a: JsonObject): String {
+        val download = host.downloads.receive(a.str("fileName"), a.str("url").orEmpty()) { exchange(a, "http.download", it) }
+        val fields = download.response.fields()
+        val file = download.file ?: throw HttpStatusException(download.response.status, JsonObject(fields + ("body" to parsed(download.refusal))))
+        files.update { it + (file.id to file) }
+        return JsonObject(fields + ("file" to buildJsonObject { put("id", file.id); put("name", file.name); put("type", file.type); put("size", file.size) })).toString()
+    }
+
+    private fun HttpResponse.fields(): Map<String, JsonElement> =
+        mapOf("status" to JsonPrimitive(status), "headers" to JsonObject(headers.mapValues { JsonPrimitive(it.value) }))
+
+    private fun parsed(text: String): JsonElement = runCatching { Json.parseToJsonElement(text) }.getOrNull() ?: JsonPrimitive(text)
+
+    /** Sends what the page asked of [call] through the channel it named; the response's body goes into [sink]. */
+    private suspend fun exchange(a: JsonObject, call: String, sink: BufferedSink): HttpResponse {
         val channelName = a.str("channel") ?: TinyUIHost.DEFAULT_CHANNEL
         val channel = host.channel(channelName) ?: throw HostException("E_UNSUPPORTED", "the host has no http channel \"$channelName\"")
         val headers = (a["headers"] as? JsonObject)?.mapValues { it.value.jsonPrimitive.content }.orEmpty().toMutableMap()
@@ -190,7 +229,7 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
         }
         val request = HttpRequest(
             method = a.str("method") ?: "GET",
-            url = a.str("url") ?: throw HostException("E_INVALID", "http.request needs url"),
+            url = a.str("url") ?: throw HostException("E_INVALID", "$call needs url"),
             headers = headers,
             body = body,
             timeoutMs = a["timeout"]?.jsonPrimitive?.longOrNull,
@@ -200,16 +239,9 @@ internal class HostBridge(private val pageHost: PageHost, private val page: Page
                 else -> throw HostException("E_INVALID", "http tags must be an object of strings")
             },
         )
-        val response = request.timeoutMs?.let { ms ->
-            withTimeoutOrNull(ms) { channel.request(request) } ?: throw HostException("E_TIMEOUT", "${request.method} ${request.url} took longer than $ms ms")
-        } ?: channel.request(request)
-        val fields = mapOf(
-            "status" to JsonPrimitive(response.status),
-            "headers" to JsonObject(response.headers.mapValues { JsonPrimitive(it.value) }),
-            "body" to (runCatching { Json.parseToJsonElement(response.body) }.getOrNull() ?: JsonPrimitive(response.body)),
-        )
-        if (response.status !in 200..299) throw HttpStatusException(response.status, JsonObject(fields))
-        return JsonObject(fields).toString()
+        return request.timeoutMs?.let { ms ->
+            withTimeoutOrNull(ms) { channel.request(request, sink) } ?: throw HostException("E_TIMEOUT", "${request.method} ${request.url} took longer than $ms ms")
+        } ?: channel.request(request, sink)
     }
 
     private class HttpStatusException(val status: Int, val details: JsonObject) : Exception("HTTP $status")

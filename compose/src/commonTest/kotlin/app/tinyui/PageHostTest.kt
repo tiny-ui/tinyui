@@ -2,6 +2,7 @@ package app.tinyui
 
 import kotlinx.serialization.json.Json
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
@@ -11,14 +12,21 @@ import wang.harlon.quickjs.JsBytecode
 import app.tinyui.components.registerBuiltins
 import app.tinyui.components.ComponentRegistry
 import kotlin.concurrent.Volatile
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.flow.MutableStateFlow
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toPath
 
 /** Drives PageHost with a hand-written stand-in for `tinyui-core`: the K/J entry shapes, not the real runtime. */
 class PageHostTest {
@@ -42,11 +50,11 @@ class PageHostTest {
                 handler = () => { count++; patches.push(["p",1,"text","count " + count]); };
             },
             unmount() {}, visible() {},
-            resolve(cbId, json) { if (cbId >= 11) settle("ok " + cbId + " " + json); else patches.push(["p",1,"text", cbId === 9 ? "http " + json : "timer " + cbId]); },
+            resolve(cbId, json) { if (cbId === 51) __host_call("files.open", 54, JSON.stringify({ id: JSON.parse(json).file.id })); if (cbId >= 11) settle("ok " + cbId + " " + json); else patches.push(["p",1,"text", cbId === 9 ? "http " + json : "timer " + cbId]); },
             reject(cbId, json) { if (cbId >= 11) settle("rejected " + cbId + " " + json); else patches.push(["p",1,"text","rejected " + json]); },
             dispatch(id, event, payloadJson) {
                 if (id === 2 && event === "onClick") handler();
-                if (event === "onTimer") __host_call("timer.schedule", 7, JSON.stringify({ ms: 10 }));
+                if (event === "onDownload") { __host_call("http.download", 51, JSON.stringify({ channel: "app", method: "POST", url: "/voucher", body: { lang: "en" }, fileName: "v.pdf" })); __host_call("http.download", 52, JSON.stringify({ channel: "app", method: "GET", url: "/gone" })); __host_call("files.open", 53, JSON.stringify({ id: "not-mine" })); } if (event === "onTimer") __host_call("timer.schedule", 7, JSON.stringify({ ms: 10 }));
                 if (event === "onBoom") { try { throw new Error("boom"); } catch (e) { __host_report("E1", JSON.stringify({ entry: "dispatch", message: e.message, stack: e.stack })); } }
                 if (event === "onReject") Promise.reject(new Error("nobody catches"));
                 if (event === "onSetLocale") { __host_call("i18n.setLocale", 31, JSON.stringify({ locale: "zh" })); __host_call("i18n.setLocale", 32, JSON.stringify({ locale: "fr" })); __host_call("i18n.setLocale", 33, "{}"); }
@@ -92,9 +100,13 @@ class PageHostTest {
                 if (args.contains("annual")) """{"url":"https://pay/${page[Merchant]}/${page.name}"}""" else throw HostException("E_INVALID", "no such plan")
             }
         },
-        channels = mapOf("app" to HttpChannel { request ->
-            if (request.url == "/code") return@HttpChannel HttpResponse(200, emptyMap(), "\"${request.tags["captchaScene"]}\"")
-            if (request.url == "/todos") HttpResponse(200, mapOf("content-type" to "application/json"), """[{"id":1}]""") else HttpResponse(404, emptyMap(), """{"gone":true}""")
+        channels = mapOf("app" to HttpChannel { request, body ->
+            when (request.url) {
+                "/code" -> { body.writeUtf8("\"${request.tags["captchaScene"]}\""); HttpResponse(200, emptyMap()) }
+                "/voucher" -> { body.writeUtf8("%PDF ${request.method} ${request.body}"); HttpResponse(200, mapOf("content-type" to "application/pdf")) }
+                "/todos" -> { body.writeUtf8("""[{"id":1}]"""); HttpResponse(200, mapOf("content-type" to "application/json")) }
+                else -> { body.writeUtf8("""{"gone":true}"""); HttpResponse(404, emptyMap()) }
+            }
         }),
         locale = LocaleSource(localeFlow) { if (it == "en" || it == "zh") localeFlow.value = it else throw HostException("E_INVALID", "no $it") },
         timeZone = zoneFlow,
@@ -173,6 +185,68 @@ class PageHostTest {
         assertTrue(text.contains("ok 21") && text.contains("signup"), text)
         assertTrue(text.contains("rejected 22") && text.contains("E_INVALID"), text)
         host.close()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aDownloadGivesThePageAReferenceItCanOpen() = runTest {
+        Dispatchers.setMain(Dispatchers.Default)
+        val cache = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tinyui-test-${Random.nextLong().toULong()}"
+        val opened = mutableListOf<String>()
+        var opens = true
+        val files = object : PlatformFiles {
+            override val cacheDir: Path = cache
+            override fun open(file: DownloadedFile): Boolean {
+                opened += "${file.name} ${file.type} ${platformFileSystem.read(file.path) { readUtf8() }}"
+                return opens
+            }
+        }
+        try {
+            for (possible in listOf(true, false)) {
+                opens = possible
+                val host = host()
+                host.start()
+                host.await { host.tree.root.children.isNotEmpty() }
+                host.context.files = files
+                tinyui.downloads.attach(cache)
+                host.dispatch(2, "onDownload", "{}")
+                host.await { (host.tree.node(1)!!.props["text"] as String).split(";").size == 4 }
+                val text = host.tree.node(1)!!.props["text"] as String
+                assertTrue(Regex("""ok 51 \{"status":200,"headers":\{"content-type":"application/pdf"},"file":\{"id":"[0-9a-f]+","name":"v.pdf","type":"application/pdf","size":23}}""").containsMatchIn(text), text)
+                assertTrue("""rejected 52 {"status":404,"headers":{},"body":{"gone":true},"code":"E_HTTP"""" in text, text)
+                assertTrue("""rejected 53 {"code":"E_INVALID"""" in text, text)
+                assertTrue((if (possible) "ok 54" else """rejected 54 {"code":"E_UNSUPPORTED"""") in text, text)
+                assertTrue(cache.toString() !in text, "the page never sees a path: $text")
+                host.close()
+            }
+            assertEquals(List(2) { """v.pdf application/pdf %PDF POST {"lang":"en"}""" }, opened)
+        } finally {
+            platformFileSystem.deleteRecursively(cache)
+            Dispatchers.resetMain()
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aPageThatLeavesBeforeItsFileIsShownOpensNothing() = runTest {
+        val main = StandardTestDispatcher(testScheduler)
+        Dispatchers.setMain(main)
+        try {
+            var opened = 0
+            val context = host().context
+            context.files = object : PlatformFiles {
+                override val cacheDir: Path get() = error("unused")
+                override fun open(file: DownloadedFile): Boolean { opened++; return true }
+            }
+            val file = DownloadedFile("1", "/x/a.pdf".toPath(), "application/pdf", 1)
+            // called off the main thread, as the bridge does; the page leaves while the call waits for that thread
+            val answer = async(UnconfinedTestDispatcher(testScheduler)) { runCatching { context.open(file) } }
+            context.files = null
+            assertEquals("E_UNSUPPORTED", (answer.await().exceptionOrNull() as? HostException)?.code)
+            assertEquals(0, opened)
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     @Test

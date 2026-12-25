@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { bridge } from "./host-stub.ts";
 import { Column, h, Text, thunk } from "tinyui-core";
-import { analytics, cached, clipboard, crypto, device, events, HostError, host, http, i18n, linking, navigation, session, storage, store, ui, WebSocket } from "../src/index.ts";
+import { analytics, cached, clipboard, crypto, device, events, files, HostError, host, http, i18n, linking, navigation, session, storage, store, ui, WebSocket } from "../src/index.ts";
 
 type Entries = { mount(page: unknown, props: string, host: string): void; unmount(): void; flush(): void; resolve(id: number, json: string): void; emit(topic: string, json: string): void };
 const tinyui = (): Entries => (globalThis as Record<string, unknown>)["__tinyui"] as Entries;
@@ -42,6 +42,21 @@ describe("tinyui-native", () => {
         ((globalThis as Record<string, unknown>)["__tinyui"] as { reject(id: number, json: string): void })
             .reject(call.cbId, JSON.stringify({ code: "E_HTTP", message: "409", status: 409, headers: { a: "b" }, body: { error: "dup" } }));
         await rejected;
+    });
+
+    it("a download names its channel and method, and files.open sends only the reference's id", async () => {
+        const p = http.client("app").download("/voucher", { method: "POST", body: { lang: "en" }, fileName: "voucher.pdf", timeout: 100 });
+        const call = bridge.calls.at(-1)!;
+        assert.equal(call.name, "http.download");
+        assert.deepEqual(call.args, { channel: "app", method: "POST", url: "/voucher", body: { lang: "en" }, fileName: "voucher.pdf", timeout: 100 });
+        const answer = { status: 200, headers: {}, file: { id: "f1", name: "voucher.pdf", type: "application/pdf", size: 3 } };
+        tinyui().resolve(call.cbId, JSON.stringify(answer));
+        await drain();
+        assert.deepEqual(await p, answer);
+        void files.open((await p).file);
+        assert.deepEqual([bridge.calls.at(-1)!.name, bridge.calls.at(-1)!.args], ["files.open", { id: "f1" }]);
+        void http.download("https://x/a.pdf");
+        assert.deepEqual(bridge.calls.at(-1)!.args, { channel: "default", method: "GET", url: "https://x/a.pdf" });
     });
 
     it("tags ride along for the host's channel", () => {

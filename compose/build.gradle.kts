@@ -24,6 +24,8 @@ val generateVersion by tasks.registering {
 kotlin {
     android {
         namespace = "app.tinyui"
+        // the path list of TinyUIFileProvider (docs/native-api.md §19)
+        androidResources { enable = true }
     }
 
     sourceSets {
@@ -51,6 +53,8 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
+            // FileProvider: hands a downloaded file to another app (docs/native-api.md §19)
+            implementation(libs.androidx.core)
         }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)

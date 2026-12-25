@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
+import okio.BufferedSink
 
 /**
  * J4 `navigation.push` / `navigation.replace` / `navigation.pop`; results travel back as K5 `navigation.result`
@@ -93,12 +94,20 @@ class HttpRequest(
     val tags: Map<String, String> = emptyMap(),
 )
 
-class HttpResponse(val status: Int, val headers: Map<String, String>, val body: String)
+/** The status line and headers; the body went into the sink of [HttpChannel.request]. */
+class HttpResponse(val status: Int, val headers: Map<String, String>)
 
 /** Where a page's requests go out (docs/native-api.md §6): the built-in `default`, or one the host registers with its identity. */
 fun interface HttpChannel {
-    /** Any status is a response; throw [HostException] for E3 codes, anything else counts as E_NET. */
-    suspend fun request(request: HttpRequest): HttpResponse
+    /**
+     * Sends [request] and writes the response's body, as it arrives, into [body]: a page's `http.request` reads it as
+     * text, its `download` keeps it as a file, and the channel need not know which. Write the final response's only: one
+     * the channel answers itself (a refresh and a retry after 401) must not leave its bytes there.
+     *
+     * Any status is a response; throw [HostException] for E3 codes, anything else counts as E_NET. [body] is the
+     * framework's to close.
+     */
+    suspend fun request(request: HttpRequest, body: BufferedSink): HttpResponse
 }
 
 /** An E3 failure with one of the codes in docs/native-api.md §14. */

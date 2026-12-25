@@ -155,10 +155,10 @@ J3 `http.request`，参数 `{ channel, method, url, headers?, body?, timeout?, t
 
 ```kotlin
 fun interface HttpChannel {
-    suspend fun request(request: HttpRequest): HttpResponse
+    suspend fun request(request: HttpRequest, body: BufferedSink): HttpResponse   // 响应体边收边写进 body（okio）
 }
 class HttpRequest(val method: String, val url: String, val headers: Map<String, String>, val body: String?, val timeoutMs: Long?, val tags: Map<String, String> = emptyMap())
-class HttpResponse(val status: Int, val headers: Map<String, String>, val body: String)
+class HttpResponse(val status: Int, val headers: Map<String, String>)
 
 KtorChannel(client: io.ktor.client.HttpClient)   // 把宿主已有的 client 包成通道
 ```
@@ -166,6 +166,7 @@ KtorChannel(client: io.ktor.client.HttpClient)   // 把宿主已有的 client �
 - 请求体：对象按 JSON 编码并设 `Content-Type: application/json`，字符串原样发送
 - 响应体：`Content-Type` 为 JSON 时解析成对象，否则为文本
 - 2xx resolve `{ status, headers, body }`；非 2xx 以 `E_HTTP` reject，`HostError` 带 `status`、`headers`、`body`（解析规则同上）
+- 通道把响应体写进框架给的 `body`，不自己攒成字符串（2026-12-25 改，#165）：`http.request` 从里面读文本，`http.download`（§19）让它直接落盘，通道不用知道是哪一种，所以只有这一个方法。**只写最终那个响应的**：通道自己处理掉的响应（401 后刷新再重发）不能把内容留在里面。`body` 由框架关闭。`KtorChannel` 下载时边收边写，响应体只能读一次：宿主的 client 若有插件先读了它（如 `HttpResponseValidator` 里 `bodyAsText()` 查业务码），下载以 `E_NET` 失败，要让这类插件跳过下载的请求，或给下载另用一个 client；`http.request` 不受影响。自写通道从旧写法改过来：`return HttpResponse(status, headers, text)` → `body.writeUtf8(text); return HttpResponse(status, headers)`；包着 `KtorChannel` 的，把 `body` 原样传下去
 - `tags`：页面写给宿主通道的备注，**任何通道都不把它发上网**（2026-10-28 加，注册流程触发：页面经通道发的验证码请求要告诉宿主"这个要过人机验证、场景是哪个"）。值只能是字符串，否则 `E_INVALID`；含义由页面与那个宿主的通道约定，框架不定义任何键，`default` 与 `KtorChannel` 忽略它；不进 manifest（不是宿主契约，宿主不认识的键照常发请求）。HTTP 本身没有这个概念，这是客户端库的惯例：OkHttp `Request.tag()`、Retrofit `@Tag`、Ktor `attributes`。`KtorChannel` 暂不把它转成 ktor `attributes`（宿主插件读不到）：现有宿主都自写通道，等第一个需要的再加，不破坏接口
 - 通道名 `default` 保留，宿主不能注册；页面用了宿主没注册的名字 → `E_UNSUPPORTED`。`http.client` 的参数必须是字符串字面量（build-chain.md §5.1），通道名随 `requires` 进 manifest、发布前对照快照核对
 
@@ -175,7 +176,7 @@ await api.post("/api/v1/auth/send-code", { phone }, { tags: { captchaScene: "sig
 
 ```kotlin
 class AppChannel(…) : HttpChannel {
-    override suspend fun request(request: HttpRequest): HttpResponse {
+    override suspend fun request(request: HttpRequest, body: BufferedSink): HttpResponse {
         val scene = request.tags["captchaScene"]   // 交给宿主自己的人机验证拦截，标签本身不上网
         …
     }
@@ -347,7 +348,7 @@ TinyUIPage(module, host, locals = listOf(Coupon provides viewModel))
 | `E_HTTP` | 非 2xx；`HostError` 带 `status` / `headers` / `body` |
 | `E_TIMEOUT` | 超时 |
 | `E_CANCELLED` | 页面关闭或宿主取消 |
-| `E_QUOTA` | `storage` 超出本包上限 |
+| `E_QUOTA` | `storage` 超出本包上限，或下载的文件写不进设备（§19） |
 | `E_BAD_JSON` | 载荷不是合法 JSON（JS 侧生成） |
 
 阈值（可调，写在代码常量里）：
@@ -441,3 +442,35 @@ ws.onclose = (e) => { if (!e.wasClean) retryLater(); };
 业界同类：React Native 的 `WebSocket`（同样照 web 的形状在原生实现）、小程序的 `SocketTask`。照 web 的形状而不是自己起一套，是因为已有的客户端库都按它写。
 
 2026-12-17 加（第一个需要订阅服务端推送的页面触发）。ADR-007 §5.3 把「流式响应 / SSE」列为推迟项，SSE 仍未做。
+
+## 19. 下载与 `files`
+
+```ts
+import { files, http } from "tinyui-native";
+
+const { file } = await http.client("app").download("/voucher", { method: "POST", body: { type, lang }, fileName: "voucher.pdf" });
+if (file.type !== "application/pdf") return ui.toast(t("voucher.failed"));
+await files.open(file);
+```
+
+2026-12-25 加（#165，第一个要下载 PDF 凭证的页面触发）。
+
+**`download(url, options?)`**：同一条通道、同样的请求选项（`headers`、`body`、`timeout`、`tags`），另加两个：`method`（缺省 `GET`）与 `fileName`。resolve `{ status, headers, file }`。
+
+- `file` 是一个引用：`{ id, name, type, size }`。页面拿不到路径，也读不到内容；只在下载它的那一页里有效，不要存起来或传给别的页面
+- `type` 是响应的 `Content-Type`（小写、去掉参数），没有就是 `application/octet-stream`。**2xx 不等于拿到了想要的文件**：有的网关出错也答 200 加一段 JSON，打开前先看 `type`
+- 非 2xx 与 `http.request` 一样以 `E_HTTP` reject，带 `status`、`headers`、`body`，不留文件；写不进设备 → `E_QUOTA`
+- 文件名依次取：`fileName`、响应的 `Content-Disposition`（`filename*` 先于 `filename`）、URL 最后一段、`download`。去掉路径、控制字符与改变显示方向的字符，最长 200 字节；没有扩展名、或「扩展名」系统不认识（`Statement 2026.12`、`export.do`）时按 `type` 补，因为 iOS 只靠扩展名认类型。认识的扩展名与 `type` 不一致时以扩展名为准（服务端常把 xlsx 标成 `application/vnd.ms-excel`）；URL 末段是 `export.php` 这类脚本名、服务端又不给文件名的，由页面传 `fileName`
+- 边收边写盘，不占内存，不设大小上限；没有进度，也没有手动取消（等第一个需要的页面）。页面关闭即取消并删掉没下完的
+
+**`files.open(file)`**：交给系统打开。Android 由能处理这个类型的 App 打开，iOS 用系统预览（`QLPreviewController`），都带系统自己的分享与保存。交出去就 resolve，不等用户回来。
+
+- 设备上没有能打开它的 → `E_UNSUPPORTED`；页面不在屏幕上 → `E_UNSUPPORTED`；不是这一页下载的、或已被系统清掉 → `E_INVALID`
+
+**存放与清理**：在 App 自己的缓存目录 `tinyui-files/` 下，每个文件一个随机名字的目录。别的 App 不能直接访问；`files.open` 时只临时授权给打开它的那个 App 读取。
+
+- 进程里第一个页面显示时，删掉超过 24 小时的。不是定时器：App 一直不重启就不会删；空间不足时系统也可能提前清掉
+- 页面关闭时不删：打开它的 App 可能还在读。要长期保留的，由用户在系统的预览或阅读器里另存
+- 与 `storage`（§7）一样按设备存，不区分用户，框架不看登录状态。新打开的页面拿不到之前下载的文件；退出登录时还开着的页面由宿主关掉
+
+宿主不用配置：Android 的 `FileProvider` 由框架的 manifest 带入，authority 是 `<applicationId>.tinyui.files`，只共享这一个目录，与宿主自己的 `FileProvider` 不冲突。自写的 `HttpChannel` 要按 §6 的形状写响应体。
