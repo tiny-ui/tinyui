@@ -114,6 +114,12 @@ export function h(type: string | Component<any>, props: Props | null, ...childre
     return createElement(type, props, children);
 }
 
+/** [key] of a component's props, to hand on to a node: a dynamic prop arrives as a getter, and goes on as the binding it was. */
+export function forward(props: object, key: string): unknown {
+    const d = Object.getOwnPropertyDescriptor(props, key);
+    return d?.get ? thunk(d.get) : d?.value;
+}
+
 function callComponent(type: Component<any>, props: Props | null, children: Child[]): Node {
     const p: Props = {};
     if (props) {
@@ -146,11 +152,7 @@ function createElement(type: string, props: Props | null, children: Child[]): No
             if (key === "ref") {
                 (v as { id: number }).id = id;
             } else if (/^on[A-Z]/.test(key)) {
-                if (typeof v !== "function") throw new Error(`<${type} ${key}> must be a function`);
-                const k = `${id}:${key}`;
-                handlers.set(k, v as (payload: unknown) => void);
-                onCleanup(() => handlers.delete(k));
-                patches.push(["p", id, key, true]);
+                bindHandler(id, type, key, v);
             } else if (v instanceof Thunk) {
                 bindProp(id, type, key, v.fn as () => unknown);
             } else {
@@ -183,6 +185,28 @@ function bindProp(id: number, type: string, key: string, fn: () => unknown): voi
             patches.push(["p", id, key, v]);
         }
     });
+}
+
+/**
+ * `undefined` / `null` is no handler: the node does not answer the event. A thunk is followed: the latest function
+ * is the one called, and the native side hears only of a handler coming or going, not of one replacing another.
+ */
+function bindHandler(id: number, type: string, key: string, v: unknown): void {
+    const k = `${id}:${key}`;
+    let bound = false;
+    const set = (handler: unknown) => {
+        const has = handler !== undefined && handler !== null;
+        if (has && typeof handler !== "function") throw new Error(`<${type} ${key}> must be a function, or undefined for no handler`);
+        if (has) handlers.set(k, handler as (payload: unknown) => void);
+        else handlers.delete(k);
+        if (has !== bound) {
+            bound = has;
+            patches.push(["p", id, key, has]);
+        }
+    };
+    onCleanup(() => handlers.delete(k));
+    if (v instanceof Thunk) effect(() => set(v.fn()));
+    else set(v);
 }
 
 function scalar(type: string, key: string, v: unknown): string | number | boolean | null {

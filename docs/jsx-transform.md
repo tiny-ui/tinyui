@@ -24,7 +24,9 @@ h(Text, { text: thunk(() => ("Count: " + count())), color: thunk(() => (theme.pr
 
 对 JSX 属性 `name={expr}` 逐个判定。先看属性名，再看表达式。
 
-**按属性名，永不包裹**：`ref`、`key`、`children`、匹配 `/^on[A-Z]/` 的事件 handler。
+**按属性名，永不包裹**：`ref`、`key`、`children`。
+
+**事件 handler**（匹配 `/^on[A-Z]/`）按下面的表达式规则走，这样 `onClick={ok() ? tap : undefined}`、`onClick={p.onClick}` 会跟着变（runtime-api.md §3.2；2026-12-24 改，此前永不包裹）。例外：整个表达式就是一次调用时不包（括号、`?.`、`as`、`satisfies`、`!` 不影响判定），只在建节点时求值一次。这种写法是在造 handler（`onClick={debounce(save)}`），包了以后组件每读一次 `p.onClick` 就重新造一个，防抖的计时也就丢了。同样的道理，条件里要用造出来的 handler，先在组件体里存成常量：`const tap = debounce(save)`，再写 `onClick={ok() ? tap : undefined}`。
 
 **按表达式**（不进入函数体；对象 / 数组 / 模板字面量 / 条件 / 逻辑 / 二元表达式向内递归）：
 
@@ -49,6 +51,9 @@ h(Text, { text: thunk(() => ("Count: " + count())), color: thunk(() => (theme.pr
 | `style={{ padding: gap() }}` | 包：整个对象包一层 |
 | `text={props.title}` | 包：属性访问（`props` 上是 getter） |
 | `text={Math.max(a, b)}` | 包：误包，一个空跑 effect |
+| `onClick={() => save(p.id)}` | 不包：函数表达式 |
+| `onClick={ok() ? tap : undefined}`、`onClick={p.onClick}` | 包：handler 跟着变 |
+| `onClick={debounce(save)}` | 不包：整个表达式是一次调用，造 handler 只造一次 |
 | `key={(t) => t.id}` | 不包：属性名在永不包列表 |
 
 ## 3. 编译期报错

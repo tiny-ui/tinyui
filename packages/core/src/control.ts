@@ -1,6 +1,6 @@
 // For / Show / Keyed / BottomSheet / PullToRefresh: docs/runtime-api.md §4; slot mechanics in node.ts.
 import { disposeOwner, effect, onCleanup, signal, untrack, type Owner } from "./reactive.ts";
-import { CONTROL, h, ref, renderInOwner, Slot, thunk, type Children, type Node, type Props } from "./node.ts";
+import { CONTROL, forward, h, ref, renderInOwner, Slot, thunk, type Children, type Node, type Props } from "./node.ts";
 import type { LayoutProps, PullToRefreshCommands } from "./generated/components.ts";
 
 /** `T` without its falsy values: what a condition holds while it is true. */
@@ -173,10 +173,9 @@ export function BottomSheet<T>(props: BottomSheetProps<T>): Node {
         });
     });
     onCleanup(() => { if (current) disposeOwner(current.owner); });
-    const onDismiss = props.onDismiss;
     // bound whenever the page passes it, even unset at first: a later value must still reach the node (unset again: null, the host's)
     const cap = "maxHeightFraction" in props ? { maxHeightFraction: thunk(() => props.maxHeightFraction) } : {};
-    return h("BottomSheet", { open: thunk(() => !!props.open), ...cap, ...(onDismiss ? { onDismiss } : {}) }, slot);
+    return h("BottomSheet", { open: thunk(() => !!props.open), ...cap, onDismiss: forward(props, "onDismiss") }, slot);
 }
 
 export interface PullToRefreshProps extends LayoutProps {
@@ -198,7 +197,6 @@ export interface PullToRefreshProps extends LayoutProps {
  */
 export function PullToRefresh(props: PullToRefreshProps): Node {
     const node = ref<PullToRefreshCommands>();
-    const onRefresh = props.onRefresh;
     let disposed = false;
     onCleanup(() => { disposed = true; });
     // a refresh that outlives the node (the page left, a Show took it away) has nothing to end
@@ -206,21 +204,19 @@ export function PullToRefresh(props: PullToRefreshProps): Node {
     const forwarded: Props = {};
     for (const key of Object.keys(props)) {
         if (key === "children" || key === "onRefresh" || key === "ref") continue;
-        // a dynamic prop reaches a component as a getter (node.ts callComponent): hand it on as the binding it was
-        const get = Object.getOwnPropertyDescriptor(props, key)?.get;
-        forwarded[key] = get ? thunk(get) : (props as Props)[key];
+        forwarded[key] = forward(props, key);
     }
-    // without a handler the node has no `onRefresh`, and does not answer the pull at all
-    const handler = onRefresh && ((): void => {
+    const refresh = (): void => {
         let result: Promise<unknown> | void;
         try {
-            result = onRefresh();
+            result = props.onRefresh?.();
         } catch (e) {
             finish();
             throw e;
         }
         if (result instanceof Promise) void result.then(finish, (e: unknown) => { finish(); throw e; });
         else finish();
-    });
-    return h("PullToRefresh", { ...forwarded, ref: node, ...(handler ? { onRefresh: handler } : {}) }, props.children);
+    };
+    // while the page gives no handler the node has no `onRefresh`, and does not answer the pull at all
+    return h("PullToRefresh", { ...forwarded, ref: node, onRefresh: thunk(() => props.onRefresh && refresh) }, props.children);
 }

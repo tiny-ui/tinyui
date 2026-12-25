@@ -251,6 +251,18 @@ describe("BottomSheet", () => {
         unmount();
     });
 
+    it("follows an onDismiss that comes and goes", () => {
+        let dismissed = 0;
+        const [on, setOn] = signal(false);
+        mount(() => sheet({ open: false, onDismiss: thunk(() => (on() ? () => { dismissed++; } : undefined)) }, () => h(Text, { text: "x" })));
+        assert.deepEqual(bridge.ops().filter((op) => op[2] === "onDismiss"), []);
+        assert.deepEqual(transaction(() => setOn(true)), [["p", 1, "onDismiss", true]]);
+        transaction(() => tinyui().dispatch(1, "onDismiss", "{}"));
+        assert.equal(dismissed, 1);
+        assert.deepEqual(transaction(() => setOn(false)), [["p", 1, "onDismiss", false]]);
+        unmount();
+    });
+
     it("rejects static children", () => {
         assert.throws(() => mount(() => h(Column, null, h(BottomSheet as never, { open: false }, h(Text, { text: "static" })))), /children must be a function/);
     });
@@ -300,6 +312,22 @@ describe("PullToRefresh", () => {
         mount(() => h(PullToRefresh, { onRefresh: () => { calls++; } }));
         assert.deepEqual(dispatch(1), [["x", 1, "finish", {}]]);
         assert.equal(calls, 1);
+        unmount();
+    });
+
+    it("follows a handler that comes and goes, and pulls with the latest one", () => {
+        const calls: string[] = [];
+        const [by, setBy] = signal<string | null>(null);
+        mount(() => h(PullToRefresh, { onRefresh: thunk(() => { const v = by(); return v === null ? undefined : () => { calls.push(v); }; }) }));
+        assert.deepEqual(bridge.ops(), [["c", 1, "PullToRefresh"], ["i", 0, 1, 0]]);
+        assert.deepEqual(transaction(() => setBy("a")), [["p", 1, "onRefresh", true]]);
+        assert.deepEqual(dispatch(1), [["x", 1, "finish", {}]]);
+        const before = bridge.applied.length;
+        transaction(() => setBy("b"));
+        assert.equal(bridge.applied.length, before);
+        dispatch(1);
+        assert.deepEqual(calls, ["a", "b"]);
+        assert.deepEqual(transaction(() => setBy(null)), [["p", 1, "onRefresh", false]]);
         unmount();
     });
 
