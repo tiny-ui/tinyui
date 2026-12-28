@@ -131,9 +131,9 @@ function RollingNumber(props: { text: string; up: boolean; changed: Set<number>;
 - **滚动的快慢**：M3 `standard` 的 `slowSpatialSpec` 是弹簧，按参数算约 0.3 秒走完 99%。触发这次需求的设计稿要的是 0.52 秒，会明显快一些。先按主题档位实现，上机对比后再定要不要改成固定时长
 - **逐字符拼出来的字距**：一个字符一个 `Text` 没有字符间的字距调整，和整段文字切换时可能差一点；数字不等宽的字体，滚动时后面的字符会左右移动
 - 多行、`maxLines` 与 `transition` 一起用时的布局
-- 关闭系统动画时直接到终值：Compose 源码如此，没有上机看过
+- iOS 开「减弱动态效果」时直接到终值：Compose 源码如此，没有上机看过
 
-已验证（`TextTransitionTest`，iOS 模拟器）：不设时直接换；设了逐帧滚动、停在原位；第一次出现不播；只改 `transition` 不播；中途再变停在最新值；播放期间读屏只有新文字；播放期间改颜色生效；`align="end"` 在固定宽度里靠右；`animateOpacity` 逐帧渐变。
+已验证（`TextTransitionTest`，iOS 模拟器）：不设时直接换；设了逐帧滚动、停在原位；第一次出现不播；只改 `transition` 不播；中途再变停在最新值；播放期间读屏只有新文字；播放期间改颜色生效；`align="end"` 在固定宽度里靠右；`animateOpacity` 逐帧渐变。Android 模拟器上把动画时长缩放设为 0，两者都直接到终值。
 
 ## 9. 参考
 
