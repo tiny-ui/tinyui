@@ -18,7 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -41,9 +43,25 @@ internal class NodeRenderer(
     private val onProblem: (node: UINode, reason: String) -> Unit = { _, _ -> },
 ) {
     @Composable
-    fun Render(node: UINode) = registry.Render(node.type, Scope(node))
+    fun Render(node: UINode) {
+        val fade = fadeOf(node)
+        // the same scope for as long as the node is here: a new one would have the component walk its children again
+        registry.Render(node.type, remember(node, fade) { Scope(node, fade) })
+    }
 
-    private inner class Scope(override val node: UINode) : NodeScope {
+    /**
+     * The opacity on screen with `animateOpacity`, null without it. Held here, by the node, and not in `modifier()`: a
+     * component may call that from more than one branch, and going from one to the other must not cut the fade short.
+     */
+    @Composable
+    private fun fadeOf(node: UINode): State<Float>? {
+        if (node.props["animateOpacity"] != true) return null
+        return animateFloatAsState(opacityOf(node), MaterialTheme.motionScheme.slowEffectsSpec(), label = "opacity")
+    }
+
+    private fun opacityOf(node: UINode): Float = (node.props["opacity"] as? Double)?.toFloat()?.coerceIn(0f, 1f) ?: 1f
+
+    private inner class Scope(override val node: UINode, private val fade: State<Float>?) : NodeScope {
         @Suppress("UNCHECKED_CAST")
         override fun <T> get(key: String): T? = (node.props[key] ?: registry.schema(node.type)?.prop(key)?.default) as T?
         override fun has(event: String): Boolean = node.events[event] == true
@@ -61,13 +79,12 @@ internal class NodeRenderer(
             val invisible = get<Boolean>("invisible") == true
             if (invisible) m = m.invisible()
             // outside clip / background / border, so they fade with the content (CSS opacity); taps are unaffected
-            val opacity = get<Double>("opacity")?.toFloat()?.coerceIn(0f, 1f) ?: 1f
-            if (get<Boolean>("animateOpacity") == true) {
-                val shown = animateFloatAsState(opacity, MaterialTheme.motionScheme.slowEffectsSpec(), label = "opacity")
+            if (fade != null) {
                 // read in the layer block: a frame redraws the layer, nothing recomposes. Clipped when faded, as Modifier.alpha does
-                m = m.graphicsLayer { alpha = shown.value; this.clip = shown.value < 1f }
-            } else if (opacity < 1f) {
-                m = m.alpha(opacity)
+                m = m.graphicsLayer { alpha = fade.value; this.clip = fade.value < 1f }
+            } else {
+                val opacity = opacityOf(node)
+                if (opacity < 1f) m = m.alpha(opacity)
             }
             val shape = get<Dp>("cornerRadius")?.let { RoundedCornerShape(it) } ?: RectangleShape
             if (clip && shape != RectangleShape) m = m.clip(shape)

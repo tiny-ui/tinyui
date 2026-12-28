@@ -64,13 +64,11 @@ internal fun TextComponent(scope: NodeScope) {
             modifier = modifier,
         )
     }
-    // composed once, outside the branches: it holds the opacity animation, which a `contentTransition` set or cleared must not restart
-    val modifier = scope.modifier()
     when (val transition = scope.get<String>("contentTransition")) {
-        null -> content(text, modifier)
+        null -> content(text, scope.modifier())
         else -> {
             val alignment = when (align) { "center" -> Alignment.TopCenter; "end" -> Alignment.TopEnd; else -> Alignment.TopStart }
-            RollingText(text, up = transition == "rollUp", alignment, modifier, content)
+            RollingText(text, up = transition == "rollUp", alignment, scope.modifier(), content)
         }
     }
 }

@@ -1,6 +1,8 @@
 package app.tinyui.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -8,11 +10,12 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import app.tinyui.PageAssets
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** `opacity` and `animateSize` (docs/components.md §2), rendered through the node tree like a page would. */
+/** `opacity`, `animateOpacity` and `animateSize` (docs/components.md §2), rendered through the node tree like a page would. */
 @OptIn(ExperimentalTestApi::class)
 class OpacityAnimateSizeTest {
     private val registry = ComponentRegistry().registerBuiltins()
@@ -58,6 +61,58 @@ class OpacityAnimateSizeTest {
     fun outOfRangeIsClamped() {
         assertEquals(0f, centre(2.0).first, 0.02f)
         assertEquals(1f, centre(-1.0).first, 0.02f)
+    }
+
+    /**
+     * A black 40×40 [type] over white goes from opacity 0 to 1 with `animateOpacity`, in the same flush as [change], ops that
+     * make the component compose another branch. The fade is the node's, so it plays all the same.
+     */
+    private fun fadesInAlongWith(type: String, change: String, props: String = "") {
+        val problems = ArrayList<PatchProblem>()
+        val tree = NodeTree(registry) { problems += it }
+        val renderer = NodeRenderer(registry, onEvent = { _, _, _ -> })
+        runComposeUiTest {
+            tree.apply(
+                """[["c",1,"Box"],["p",1,"background","#FFFFFF"],["c",2,"$type"],["p",2,"width",40],["p",2,"height",40],""" +
+                    """["p",2,"background","#000000"],["p",2,"opacity",0],["p",2,"animateOpacity",true],$props["i",0,1,0],["i",1,2,0]]""",
+            )
+            setContent {
+                MaterialTheme {
+                    CompositionLocalProvider(LocalPageAssetSource provides PageAssetSource("shop", PageAssets { null })) {
+                        Box(androidx.compose.ui.Modifier.testTag("wrap")) { renderer.Render(tree.node(1)!!) }
+                    }
+                }
+            }
+            waitForIdle()
+            fun red(): Float {
+                val pixels = onNode(androidx.compose.ui.test.hasTestTag("wrap")).captureToImage().toPixelMap()
+                return pixels[pixels.width / 4, pixels.height / 2].red
+            }
+            assertEquals(1f, red(), 0.02f, "$type starts out faded")
+            mainClock.autoAdvance = false
+            tree.apply("""[["p",2,"opacity",1],$change]""")
+            mainClock.advanceTimeBy(64)
+            val mid = red()
+            assertTrue(mid > 0.05f && mid < 0.95f, "$type is on its way: $mid")
+            mainClock.advanceTimeBy(2000)
+            assertEquals(0f, red(), 0.02f, "$type ends opaque")
+            assertTrue(problems.isEmpty(), problems.toString())
+        }
+    }
+
+    @Test
+    fun anImageThatGetsItsSrcFadesIn() =
+        fadesInAlongWith("Image", """["p",2,"src","asset:assets/a.png"]""", props = """["p",2,"src",""],""")
+
+    @Test
+    fun aListThatGetsItsIndexBarFadesIn() =
+        fadesInAlongWith("LazyColumn", """["c",3,"IndexBar"],["p",3,"label","Index"],["i",2,3,0]""")
+
+    @Test
+    fun aHostComponentWithBranchesFadesIn() {
+        val schema = ComponentSchema("test.Branches", mapOf("other" to PropSpec.Bool(default = null)), emptyMap(), emptyMap(), children = false, layout = true)
+        registry.register(schema) { scope -> if (scope.get<Boolean>("other") == true) Box(scope.modifier()) else Box(scope.modifier()) }
+        fadesInAlongWith("test.Branches", """["p",2,"other",true]""")
     }
 
     /** A column that gains a child grows to it over frames with `animateSize`, at once without it. */
