@@ -3,6 +3,10 @@ package app.tinyui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
@@ -11,6 +15,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.v2.runComposeUiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,6 +26,9 @@ import kotlin.test.assertTrue
 class TextTransitionTest {
     private val registry = ComponentRegistry().registerBuiltins()
 
+    /** The theme's `primary`, a link's colour: a test that sets it is a host changing its theme in place. */
+    private var primary by mutableStateOf(Color.Black)
+
     /** Mounts a tappable (so it can be found whatever it shows) black-on-white `Text` of "1" with [props]; the clock is stopped. */
     private fun withText(props: String = "", block: ComposeUiTest.(NodeTree) -> Unit) = runComposeUiTest {
         val problems = ArrayList<PatchProblem>()
@@ -28,7 +36,7 @@ class TextTransitionTest {
         val renderer = NodeRenderer(registry, onEvent = { _, _, _ -> })
         tree.apply("""[["c",1,"Text"],["p",1,"text","1"],["p",1,"color","#000000"],["p",1,"background","#FFFFFF"],["p",1,"fontSize",40],["p",1,"onClick",true]$props,["i",0,1,0]]""")
         // on white, so a node that has faded out shows white and not whatever the window is
-        setContent { MaterialTheme { Box(Modifier.background(Color.White)) { renderer.Render(tree.node(1)!!) } } }
+        setContent { MaterialTheme(lightColorScheme(primary = primary)) { Box(Modifier.background(Color.White)) { renderer.Render(tree.node(1)!!) } } }
         waitForIdle()
         mainClock.autoAdvance = false
         block(tree)
@@ -37,11 +45,20 @@ class TextTransitionTest {
         assertTrue(problems.isEmpty(), problems.toString())
     }
 
-    /** The rows of the node that have ink on them, as first..last over its height. */
-    private fun ComposeUiTest.ink(): ClosedFloatingPointRange<Float>? {
-        val p = onNode(hasClickAction()).captureToImage().toPixelMap()
-        val rows = (0 until p.height).filter { y -> (0 until p.width).any { x -> p[x, y].red < 0.6f } }
+    // the first: a link in the text is tappable as well, and comes after the node it is in
+    private fun ComposeUiTest.pixels() = onAllNodes(hasClickAction()).onFirst().captureToImage().toPixelMap()
+
+    /** The rows of the node that have ink on them, as first..last over its height; ink is what is darker than [below]. */
+    private fun ComposeUiTest.ink(below: Float = 0.6f): ClosedFloatingPointRange<Float>? {
+        val p = pixels()
+        val rows = (0 until p.height).filter { y -> (0 until p.width).any { x -> p[x, y].red < below } }
         return if (rows.isEmpty()) null else rows.first().toFloat() / p.height..rows.last().toFloat() / p.height
+    }
+
+    /** The red of the node's darkest pixel: 0 for black ink at full opacity, 1 for none. */
+    private fun ComposeUiTest.darkest(): Float {
+        val p = pixels()
+        return (0 until p.width).minOf { x -> (0 until p.height).minOf { y -> p[x, y].red } }
     }
 
     private fun ComposeUiTest.shows(text: String) = onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
@@ -120,6 +137,33 @@ class TextTransitionTest {
     }
 
     @Test
+    fun aTextThatGoesBackHalfwayLeavesInTheNewDirection() = withText(roll) { tree ->
+        // from and back to a blank, so the only ink is the "1" that comes in and then has to leave
+        tree.apply("""[["p",1,"text","\u00a0"]]""")
+        mainClock.advanceTimeBy(2000)
+        tree.apply("""[["p",1,"text","1"]]""")
+        mainClock.advanceTimeBy(160)
+        tree.apply("""[["p",1,"text","\u00a0"],["p",1,"transition","rollDown"]]""")
+        // two frames for what is left of the way in; it fades as it goes, so faint ink counts
+        mainClock.advanceTimeBy(32)
+        val turned = ink(below = 0.95f)!!
+        mainClock.advanceTimeBy(64)
+        val leaving = ink(below = 0.95f)!!
+        assertTrue(leaving.start > turned.start, "rollDown leaves downwards: $leaving, was $turned")
+    }
+
+    @Test
+    fun aLinksNewColourDoesNotRoll() = withText("""$roll,["p",1,"markup",true],["p",1,"text","[1](t)"]""") { _ ->
+        val rest = ink()
+        primary = Color(0xFF400000)
+        repeat(8) {
+            mainClock.advanceTimeBy(48)
+            assertEquals(rest, ink())
+        }
+        assertEquals(0x40 / 255f, darkest(), 0.02f, "the new colour is shown")
+    }
+
+    @Test
     fun theColourChangesWhileItRolls() = withText(roll) { tree ->
         tree.apply("""[["p",1,"text","2"]]""")
         mainClock.advanceTimeBy(2000)
@@ -139,15 +183,25 @@ class TextTransitionTest {
 
     @Test
     fun animateOpacityFadesOverFrames() = withText(""",["p",1,"opacity",1],["p",1,"animateOpacity",true]""") { tree ->
-        fun darkest(): Float {
-            val p = onNode(hasClickAction()).captureToImage().toPixelMap()
-            return (0 until p.width).minOf { x -> (0 until p.height).minOf { y -> p[x, y].red } }
-        }
         assertTrue(darkest() < 0.1f)
         tree.apply("""[["p",1,"opacity",0]]""")
         mainClock.advanceTimeBy(64)
         val mid = darkest()
         assertTrue(mid > 0.05f && mid < 0.95f, "on its way: $mid")
+        mainClock.advanceTimeBy(2000)
+        assertTrue(darkest() > 0.98f)
+    }
+
+    @Test
+    fun aTransitionSetOrClearedKeepsTheFade() = withText(""",["p",1,"opacity",1],["p",1,"animateOpacity",true]""") { tree ->
+        tree.apply("""[["p",1,"opacity",0],["p",1,"transition","rollUp"]]""")
+        mainClock.advanceTimeBy(64)
+        val set = darkest()
+        assertTrue(set > 0.05f && set < 0.95f, "on its way after it was set: $set")
+        tree.apply("""[["p",1,"transition",null]]""")
+        mainClock.advanceTimeBy(32)
+        val cleared = darkest()
+        assertTrue(cleared > set && cleared < 0.95f, "still on its way after it was cleared: $cleared, was $set")
         mainClock.advanceTimeBy(2000)
         assertTrue(darkest() > 0.98f)
     }

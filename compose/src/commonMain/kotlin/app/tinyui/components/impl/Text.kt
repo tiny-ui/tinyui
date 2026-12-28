@@ -14,7 +14,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -67,11 +69,13 @@ internal fun TextComponent(scope: NodeScope) {
     }
     // what was on screen last, so that a `transition` set together with a new text still has the old one to roll out
     val last = remember { LastText(text) }
+    // composed once, outside the branches: it holds the opacity animation, which a `transition` set or cleared must not restart
+    val modifier = scope.modifier()
     when (val transition = scope.get<String>("transition")) {
-        null -> content(text, scope.modifier())
+        null -> content(text, modifier)
         else -> {
             val alignment = when (align) { "center" -> Alignment.TopCenter; "end" -> Alignment.TopEnd; else -> Alignment.TopStart }
-            RollingText(text, last.text, up = transition == "rollUp", alignment, scope.modifier(), content)
+            RollingText(text, last.text, up = transition == "rollUp", alignment, modifier, content)
         }
     }
     SideEffect { last.text = text }
@@ -94,6 +98,8 @@ private fun RollingText(
 ) {
     val state = remember { MutableTransitionState(from) }
     state.targetState = text
+    // read through a state: AnimatedContent keeps the spec of a text that comes back halfway, and with it the direction it captured
+    val rollUp by rememberUpdatedState(up)
     val motion = MaterialTheme.motionScheme
     val slide = motion.slowSpatialSpec<IntOffset>()
     val fade = motion.slowEffectsSpec<Float>()
@@ -101,14 +107,16 @@ private fun RollingText(
     rememberTransition(state, label = "text").AnimatedContent(
         modifier = modifier,
         transitionSpec = {
-            val enter = slideInVertically(slide) { if (up) it else -it } + fadeIn(fade)
-            val exit = slideOutVertically(slide) { if (up) -it else it } + fadeOut(fade)
+            val enter = slideInVertically(slide) { if (rollUp) it else -it } + fadeIn(fade)
+            val exit = slideOutVertically(slide) { if (rollUp) -it else it } + fadeOut(fade)
             enter togetherWith exit using SizeTransform { _, _ -> resize }
         },
         contentAlignment = alignment,
+        // the characters only: a link's new colour (the theme changed) is the same text, shown at once
+        contentKey = { it.text },
     ) { shown ->
         // the one on its way out is no longer content: a screen reader gets the new text only
-        content(shown, if (shown == text) Modifier else Modifier.clearAndSetSemantics {})
+        content(shown, if (shown.text == text.text) Modifier else Modifier.clearAndSetSemantics {})
     }
 }
 
