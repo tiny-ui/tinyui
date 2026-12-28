@@ -72,7 +72,7 @@ internal class NodeRenderer(
         override fun modifier(clickable: Boolean, clip: Boolean): Modifier {
             var m: Modifier = LocalChildModifier.current
             // before the size: it animates the size the node ends up with, a fixed size included
-            if (get<Boolean>("animateSize") == true) m = m.animateContentSize()
+            if (get<Boolean>("animateSize") == true) m = m.animateContentSize(MaterialTheme.motionScheme.slowSpatialSpec())
             when (val w = get<SizeValue>("width")) { is SizeValue.Fixed -> m = m.width(w.dp); SizeValue.Fill -> m = m.fillMaxWidth(); SizeValue.Wrap -> m = m.wrapContentWidth(); null -> {} }
             when (val h = get<SizeValue>("height")) { is SizeValue.Fixed -> m = m.height(h.dp); SizeValue.Fill -> m = m.fillMaxHeight(); SizeValue.Wrap -> m = m.wrapContentHeight(); null -> {} }
             // outside clip / background / border so those vanish too; the gesture below is skipped as well

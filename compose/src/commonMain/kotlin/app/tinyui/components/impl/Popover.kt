@@ -60,7 +60,8 @@ internal fun PopoverComponent(scope: NodeScope) {
         onDismissRequest = { if (scope.has("onDismiss")) scope.dispatch("onDismiss") },
         properties = PopupProperties(focusable = false),
     ) {
-        AnimatedVisibility(visibleState = visible, enter = fadeIn(), exit = fadeOut()) {
+        val fade = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+        AnimatedVisibility(visibleState = visible, enter = fadeIn(fade), exit = fadeOut(fade)) {
             Surface(
                 modifier = if (width != null) Modifier.width(width) else Modifier,
                 shape = MaterialTheme.shapes.medium,

@@ -6,7 +6,7 @@
         },
         "animateSize": {
             "kind": "boolean",
-            "doc": "animates its own size when its content grows or shrinks (Compose animateContentSize), e.g. a section that expands"
+            "doc": "animates its own size when its content grows or shrinks (Compose animateContentSize), at the host theme's speed, e.g. a section that expands"
         },
         "width": {
             "kind": "size",

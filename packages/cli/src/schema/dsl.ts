@@ -115,7 +115,7 @@ export function defineComponent(name: string, input: ComponentInput = {}): Compo
 /** The common layout props every `layout: true` component accepts; order = Modifier order (docs/components.md §2). */
 export const LAYOUT_PROPS: Record<string, PropDef> = {
     weight: number({ doc: "share of the parent's remaining main-axis space; only as a direct child of Row / Column" }),
-    animateSize: boolean({ doc: "animates its own size when its content grows or shrinks (Compose animateContentSize), e.g. a section that expands" }),
+    animateSize: boolean({ doc: "animates its own size when its content grows or shrinks (Compose animateContentSize), at the host theme's speed, e.g. a section that expands" }),
     width: size({ doc: "dp, or fill / wrap" }),
     height: size({ doc: "dp, or fill / wrap" }),
     invisible: boolean({ doc: "keeps its room but is not drawn, tapped or read (CSS visibility: hidden, Android INVISIBLE); for a node that should not take room, do not render it" }),
