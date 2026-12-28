@@ -142,7 +142,7 @@ Takes no children. Takes the [layout props](#layout-props).
 | `fontWeight` | `"normal" \| "medium" \| "semibold" \| "bold"` |  | 400 / 500 / 600 / 700 |
 | `maxLines` | `number` | `0` | 0 = unlimited |
 | `align` | `"start" \| "center" \| "end"` | `"start"` |  |
-| `transition` | `"rollUp" \| "rollDown"` |  | how the whole text changes when `text` does: the new one slides in from below (rollUp) or above (rollDown) while the old one slides out; unset, it is replaced at once. The speed is the host theme's |
+| `contentTransition` | `"rollUp" \| "rollDown"` |  | how the whole text changes when `text` does: the new one slides in from below (rollUp) or above (rollDown) while the old one slides out; unset, it is replaced at once. Keep it set: a text that changes together with it being set is replaced at once too. The speed is the host theme's |
 
 | Event | Payload |  |
 | --- | --- | --- |

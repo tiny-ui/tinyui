@@ -2,8 +2,6 @@ package app.tinyui.components.impl
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -13,7 +11,6 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -67,44 +64,37 @@ internal fun TextComponent(scope: NodeScope) {
             modifier = modifier,
         )
     }
-    // what was on screen last, so that a `transition` set together with a new text still has the old one to roll out
-    val last = remember { LastText(text) }
-    // composed once, outside the branches: it holds the opacity animation, which a `transition` set or cleared must not restart
+    // composed once, outside the branches: it holds the opacity animation, which a `contentTransition` set or cleared must not restart
     val modifier = scope.modifier()
-    when (val transition = scope.get<String>("transition")) {
+    when (val transition = scope.get<String>("contentTransition")) {
         null -> content(text, modifier)
         else -> {
             val alignment = when (align) { "center" -> Alignment.TopCenter; "end" -> Alignment.TopEnd; else -> Alignment.TopStart }
-            RollingText(text, last.text, up = transition == "rollUp", alignment, modifier, content)
+            RollingText(text, up = transition == "rollUp", alignment, modifier, content)
         }
     }
-    SideEffect { last.text = text }
 }
-
-private class LastText(var text: AnnotatedString)
 
 /**
  * [text] replacing the one before it by sliding, Compose's own counter example for `AnimatedContent` (docs/animation.md §4.1).
- * [from] is what to start from the first time this is composed. Clipped to the node: `SizeTransform` clips by default.
+ * The first text composed here does not slide. Clipped to the node: `SizeTransform` clips by default.
  */
 @Composable
 private fun RollingText(
     text: AnnotatedString,
-    from: AnnotatedString,
     up: Boolean,
     alignment: Alignment,
     modifier: Modifier,
     content: @Composable (AnnotatedString, Modifier) -> Unit,
 ) {
-    val state = remember { MutableTransitionState(from) }
-    state.targetState = text
     // read through a state: AnimatedContent keeps the spec of a text that comes back halfway, and with it the direction it captured
     val rollUp by rememberUpdatedState(up)
     val motion = MaterialTheme.motionScheme
     val slide = motion.slowSpatialSpec<IntOffset>()
     val fade = motion.slowEffectsSpec<Float>()
     val resize = motion.slowSpatialSpec<IntSize>()
-    rememberTransition(state, label = "text").AnimatedContent(
+    AnimatedContent(
+        targetState = text,
         modifier = modifier,
         transitionSpec = {
             val enter = slideInVertically(slide) { if (rollUp) it else -it } + fadeIn(fade)
@@ -112,6 +102,7 @@ private fun RollingText(
             enter togetherWith exit using SizeTransform { _, _ -> resize }
         },
         contentAlignment = alignment,
+        label = "text",
         // the characters only: a link's new colour (the theme changed) is the same text, shown at once
         contentKey = { it.text },
     ) { shown ->

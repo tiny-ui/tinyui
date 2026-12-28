@@ -22,8 +22,8 @@
 | 尺寸 | `animateSize` | `animateContentSize` | 已有 |
 | 透明度 | `animateOpacity` | `animateFloatAsState` | **这次加** |
 | 颜色、位移、旋转等其他数值 prop | 各自的 `animateXxx` | `animate*AsState` | 等第一个需要的页面 |
-| 节点自己显示的内容：`Text` 的文字 | `transition` | `AnimatedContent` | **这次加** |
-| 同上：`Icon` 的图标等 | `transition` | `AnimatedContent` | 等第一个需要的页面 |
+| 节点自己显示的内容：`Text` 的文字 | `contentTransition` | `AnimatedContent` | **这次加** |
+| 同上：`Icon` 的图标等 | `contentTransition` | `AnimatedContent` | 等第一个需要的页面 |
 | 一块内容出现、消失 | 容器组件 | `AnimatedVisibility` | 等第一个需要的页面 |
 | 一块内容换成另一块 | 容器组件 | `AnimatedContent` | 等第一个需要的页面 |
 | 列表行增删、换位 | `LazyColumn` 的 prop | `Modifier.animateItem` | 等第一个需要的页面 |
@@ -43,10 +43,10 @@
 
 ## 4. 这次加的两个 prop
 
-### 4.1 `Text` 的 `transition`
+### 4.1 `Text` 的 `contentTransition`
 
 ```tsx
-<Text text={count()} transition={up() ? "rollUp" : "rollDown"} />
+<Text text={count()} contentTransition={up() ? "rollUp" : "rollDown"} />
 ```
 
 | 值 | 效果 |
@@ -55,7 +55,9 @@
 | `rollUp` | 新文字从下方滑入，旧文字向上滑出，同时淡入淡出 |
 | `rollDown` | 方向相反 |
 
-- `text` 变化时才播，按那一刻的 `transition` 决定方向；同一批更新里先后改两个 prop 没有区别（一条消息原子生效，[patch-protocol.md](./patch-protocol.md) §5）。只改 `transition` 不播；从不设改成设、同时改了文字，会从屏幕上的旧文字开始播
+- `text` 变化时才播，按那一刻的 `contentTransition` 决定方向；同一批更新里先后改两个 prop 没有区别（一条消息原子生效，[patch-protocol.md](./patch-protocol.md) §5）。只改 `contentTransition` 不播
+- 要一直写着，与 `animateOpacity` 相同（§4.2）：和 `text` 在同一批更新里才设上，那一次直接换成新文字，下一次才播
+- 只看字符：文字没变，`markup` 链接的颜色随宿主主题变了，直接显示新颜色
 - 对**整段文字**生效，滑出的部分按节点自己的边界裁掉
 - 新旧文字宽度不同时，节点宽度跟着过渡
 - `color`、`style` 等作用于新旧两份文字；它们自己变化时没有过渡
@@ -90,7 +92,7 @@ function RollingNumber(props: { text: string; up: boolean; changed: Set<number>;
                     <Text
                         text={char()}
                         style="headlineSmall"
-                        transition={props.up ? "rollUp" : "rollDown"}
+                        contentTransition={props.up ? "rollUp" : "rollDown"}
                         color={props.changed.has(place(i())) ? props.tint : "onSurface"}
                     />
                 )}
@@ -120,6 +122,7 @@ function RollingNumber(props: { text: string; up: boolean; changed: Set<number>;
 | 写法 | 为什么不选 |
 |---|---|
 | CSS 式的 `transition: opacity 200ms ease` | 要过桥一门小语言，时长散落在各页面，与「主题值不过桥」冲突。React Native Reanimated 4 走的是这条路，它的样式本来就是 CSS 写法 |
+| 叫 `transition` | 与 CSS 的 `transition` 重名而意思不同，也容易和以后容器组件的进场、退场混在一起；SwiftUI 同样把这两件事分成 `contentTransition` 与 `transition` |
 | 一个 `animate` 开关管所有 prop | 只想让透明度渐变时，背景色也跟着变慢；以后框架给更多 prop 加动画，老页面的表现会悄悄改变 |
 | 开放 `duration`、`easing` | 约定 2。真有一档不合适时，加 `fast` / `slow` 这样的档位名，不加毫秒数 |
 | 单独的 `RollingText` 组件 | `Text` 的字体、颜色、对齐、行数要再声明一遍，同一件事两种写法 |
@@ -130,10 +133,10 @@ function RollingNumber(props: { text: string; up: boolean; changed: Set<number>;
 
 - **滚动的快慢**：M3 `standard` 的 `slowSpatialSpec` 是弹簧，按参数算约 0.3 秒走完 99%。触发这次需求的设计稿要的是 0.52 秒，会明显快一些。先按主题档位实现，上机对比后再定要不要改成固定时长
 - **逐字符拼出来的字距**：一个字符一个 `Text` 没有字符间的字距调整，和整段文字切换时可能差一点；数字不等宽的字体，滚动时后面的字符会左右移动
-- 多行、`maxLines` 与 `transition` 一起用时的布局
+- 多行、`maxLines` 与 `contentTransition` 一起用时的布局
 - iOS 开「减弱动态效果」时直接到终值：Compose 源码如此，没有上机看过
 
-已验证（`TextTransitionTest`，iOS 模拟器）：不设时直接换；设了逐帧滚动、停在原位；第一次出现不播；只改 `transition` 不播；中途再变停在最新值；播放期间读屏只有新文字；播放期间改颜色生效；`align="end"` 在固定宽度里靠右；`animateOpacity` 逐帧渐变。Android 模拟器上把动画时长缩放设为 0，两者都直接到终值。
+已验证（`TextTransitionTest`，iOS 模拟器）：不设时直接换；设了逐帧滚动、停在原位；第一次出现不播；只改 `contentTransition` 不播；和文字一起才设上的那一次不播；中途再变停在最新值；滚到一半反向时按新方向退场；链接颜色变化不播；播放期间读屏只有新文字；播放期间改颜色生效；`align="end"` 在固定宽度里靠右；`animateOpacity` 逐帧渐变，中途设置或清除 `contentTransition` 不打断。Android 模拟器上把动画时长缩放设为 0，两者都直接到终值。
 
 ## 9. 参考
 

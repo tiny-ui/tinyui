@@ -153,8 +153,8 @@ export interface TextProps extends LayoutProps {
     maxLines?: number;
     /** @default "start" */
     align?: "start" | "center" | "end";
-    /** how the whole text changes when `text` does: the new one slides in from below (rollUp) or above (rollDown) while the old one slides out; unset, it is replaced at once. The speed is the host theme's */
-    transition?: "rollUp" | "rollDown";
+    /** how the whole text changes when `text` does: the new one slides in from below (rollUp) or above (rollDown) while the old one slides out; unset, it is replaced at once. Keep it set: a text that changes together with it being set is replaced at once too. The speed is the host theme's */
+    contentTransition?: "rollUp" | "rollDown";
     onClick?: (e: TextClickPayload) => void;
     onLongPress?: (e: TextLongPressPayload) => void;
     onLinkClick?: (e: TextLinkClickPayload) => void;

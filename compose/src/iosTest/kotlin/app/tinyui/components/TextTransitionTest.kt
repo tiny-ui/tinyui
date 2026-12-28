@@ -21,7 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** `Text`'s `transition` and `animateOpacity` (docs/animation.md §4), rendered through the node tree like a page would. */
+/** `Text`'s `contentTransition` and `animateOpacity` (docs/animation.md §4), rendered through the node tree like a page would. */
 @OptIn(ExperimentalTestApi::class)
 class TextTransitionTest {
     private val registry = ComponentRegistry().registerBuiltins()
@@ -63,7 +63,7 @@ class TextTransitionTest {
 
     private fun ComposeUiTest.shows(text: String) = onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
 
-    private val roll = """,["p",1,"transition","rollUp"]"""
+    private val roll = """,["p",1,"contentTransition","rollUp"]"""
 
     @Test
     fun withoutATransitionTheTextIsReplacedAtOnce() = withText { tree ->
@@ -100,19 +100,20 @@ class TextTransitionTest {
     }
 
     @Test
-    fun aTransitionSetTogetherWithTheTextRolls() = withText { tree ->
+    fun aTransitionSetTogetherWithTheTextRollsFromTheNextChangeOn() = withText { tree ->
         val rest = ink()
-        tree.apply("""[["p",1,"text","1 "],["p",1,"transition","rollDown"]]""")
+        tree.apply("""[["p",1,"text","1 "],["p",1,"contentTransition","rollDown"]]""")
         mainClock.advanceTimeBy(100)
-        assertTrue(ink() != rest, "rolls from the text that was on screen")
-        mainClock.advanceTimeBy(2000)
-        assertEquals(rest, ink())
+        assertEquals(rest, ink(), "replaced at once, as with animateOpacity")
+        tree.apply("""[["p",1,"text","1"]]""")
+        mainClock.advanceTimeBy(100)
+        assertTrue(ink() != rest, "the next one rolls")
     }
 
     @Test
     fun aTransitionAloneDoesNotRoll() = withText { tree ->
         val rest = ink()
-        tree.apply("""[["p",1,"transition","rollDown"]]""")
+        tree.apply("""[["p",1,"contentTransition","rollDown"]]""")
         mainClock.advanceTimeBy(100)
         assertEquals(rest, ink())
     }
@@ -129,7 +130,7 @@ class TextTransitionTest {
     fun aChangeHalfwayEndsAtTheLatest() = withText(roll) { tree ->
         tree.apply("""[["p",1,"text","2"]]""")
         mainClock.advanceTimeBy(100)
-        tree.apply("""[["p",1,"text","3"],["p",1,"transition","rollDown"]]""")
+        tree.apply("""[["p",1,"text","3"],["p",1,"contentTransition","rollDown"]]""")
         mainClock.advanceTimeBy(100)
         tree.apply("""[["p",1,"text","1"]]""")
         mainClock.advanceTimeBy(2000)
@@ -143,7 +144,7 @@ class TextTransitionTest {
         mainClock.advanceTimeBy(2000)
         tree.apply("""[["p",1,"text","1"]]""")
         mainClock.advanceTimeBy(160)
-        tree.apply("""[["p",1,"text","\u00a0"],["p",1,"transition","rollDown"]]""")
+        tree.apply("""[["p",1,"text","\u00a0"],["p",1,"contentTransition","rollDown"]]""")
         // two frames for what is left of the way in; it fades as it goes, so faint ink counts
         mainClock.advanceTimeBy(32)
         val turned = ink(below = 0.95f)!!
@@ -194,11 +195,11 @@ class TextTransitionTest {
 
     @Test
     fun aTransitionSetOrClearedKeepsTheFade() = withText(""",["p",1,"opacity",1],["p",1,"animateOpacity",true]""") { tree ->
-        tree.apply("""[["p",1,"opacity",0],["p",1,"transition","rollUp"]]""")
+        tree.apply("""[["p",1,"opacity",0],["p",1,"contentTransition","rollUp"]]""")
         mainClock.advanceTimeBy(64)
         val set = darkest()
         assertTrue(set > 0.05f && set < 0.95f, "on its way after it was set: $set")
-        tree.apply("""[["p",1,"transition",null]]""")
+        tree.apply("""[["p",1,"contentTransition",null]]""")
         mainClock.advanceTimeBy(32)
         val cleared = darkest()
         assertTrue(cleared > set && cleared < 0.95f, "still on its way after it was cleared: $cleared, was $set")
