@@ -32,6 +32,7 @@ object BuiltinSchemas {
             "align" to PropSpec.Enum(values = setOf("start", "center", "end", "stretch"), default = "start", required = false, initial = false),
             "justify" to PropSpec.Enum(values = setOf("start", "center", "end", "spaceBetween"), default = "start", required = false, initial = false),
             "scroll" to PropSpec.Bool(default = false, required = false, initial = false),
+            "label" to PropSpec.Str(default = null, required = false, initial = false),
         ),
         events = mapOf(
             "onClick" to emptyMap(),
@@ -69,6 +70,7 @@ object BuiltinSchemas {
             "color" to PropSpec.ColorSpec(default = null, required = false, initial = false),
             "fontSize" to PropSpec.Sp(default = null, required = false, initial = false),
             "fontWeight" to PropSpec.Enum(values = setOf("normal", "medium", "semibold", "bold"), default = null, required = false, initial = false),
+            "tabularNums" to PropSpec.Bool(default = false, required = false, initial = false),
             "maxLines" to PropSpec.Num(default = 0.0, required = false, initial = false),
             "align" to PropSpec.Enum(values = setOf("start", "center", "end"), default = "start", required = false, initial = false),
             "contentTransition" to PropSpec.Enum(values = setOf("rollUp", "rollDown"), default = null, required = false, initial = false),

@@ -115,9 +115,9 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 
 | 组件 | prop | 事件 | 命令 | children |
 |---|---|---|---|---|
-| `Column` / `Row` | `gap`（只隔开占版面的子节点，schema `layout: false` 的 `Menu` / `Popover` / `BottomSheet` / `Option` / `BackHandler` / `IndexBar` 不计；先扣掉全部 `gap`，剩下的空间才按 `weight` 分）、`align`（交叉轴 start / center / end / stretch）、`justify`（主轴 start / center / end / spaceBetween；spaceBetween 同样不计浮层）、`scroll`（沿主轴滚动；`padding` 在滚动内容之外，不随内容滚） | `onClick`、`onLongPress` | | 是 |
+| `Column` / `Row` | `gap`（只隔开占版面的子节点，schema `layout: false` 的 `Menu` / `Popover` / `BottomSheet` / `Option` / `BackHandler` / `IndexBar` 不计；先扣掉全部 `gap`，剩下的空间才按 `weight` 分）、`align`（交叉轴 start / center / end / stretch）、`justify`（主轴 start / center / end / spaceBetween；spaceBetween 同样不计浮层）、`scroll`（沿主轴滚动；`padding` 在滚动内容之外，不随内容滚）；`Row` 另有 `label`（读屏念它，不念里面的内容，见下） | `onClick`、`onLongPress` | | 是 |
 | `Box` | `align`（九宫格） | `onClick`、`onLongPress` | | 是 |
-| `Text` | `text`（必填）、`style`（M3 文字样式名，§6）、`color`、`fontSize`、`fontWeight`（normal / medium / semibold / bold，即 400 / 500 / 600 / 700，2026-11-26 加 semibold；设了就覆盖 `style` 的对应字段，不设则跟 `style`）、`maxLines`（0 = 不限，超出省略号）、`align`、`contentTransition`（rollUp / rollDown，`text` 变化时新旧文字上下滑动，[animation.md](./animation.md) §4.1）、`markup`（设了才读 `text` 里的行内标记：`**文案**` 粗体、`[文案](id)` 链接；缺省照原样显示） | `onClick`、`onLongPress`、`onLinkClick{id}`（点了 `[文案](id)` 链接；链接只在设了 `markup` 时才有） | | |
+| `Text` | `text`（必填）、`style`（M3 文字样式名，§6）、`color`、`fontSize`、`fontWeight`（normal / medium / semibold / bold，即 400 / 500 / 600 / 700，2026-11-26 加 semibold；设了就覆盖 `style` 的对应字段，不设则跟 `style`）、`tabularNums`（数字等宽，见下）、`maxLines`（0 = 不限，超出省略号）、`align`、`contentTransition`（rollUp / rollDown，`text` 变化时新旧文字上下滑动，[animation.md](./animation.md) §4.1）、`markup`（设了才读 `text` 里的行内标记：`**文案**` 粗体、`[文案](id)` 链接；缺省照原样显示） | `onClick`、`onLongPress`、`onLinkClick{id}`（点了 `[文案](id)` 链接；链接只在设了 `markup` 时才有） | | |
 | `Button` | `text`、`enabled`、`variant`（filled / outlined / text） | `onClick` | | 可选：有 children 就当标签渲染、忽略 `text`（按钮内放加载指示或图标；2026-09-17 加） |
 | `RadioButton` | `selected`（必填）、`enabled` | `onClick` | | |
 | `Checkbox` | `checked`（必填）、`enabled` | `onClick` | | |
@@ -150,6 +150,10 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 `Text` 的行内标记（2026-11-03 加 `**粗体**`，注册流程触发：协议句里的链接半粗、激活提示里的邮箱与分钟数加粗）：设了 `markup` 的 `Text` 读 `[文案](id)` 链接与 `**文案**` 粗体，就是 SwiftUI `Text` 读的那个 Markdown 子集，扁平、不嵌套，落单的标记按字面显示；粗体标记是恰好两个星号，更长的一串（脱敏数据 `135 **** 4263`）是内容，整串按字面显示，也可以出现在粗体里面（`**135 **** 4263**`）。选字符串内标记而不是拆成多个节点，是为了翻译：译者拿整句，加粗位置随语序走。渲染走 Compose 的 `AnnotatedString`：粗体是 `SpanStyle(fontWeight)`，链接是 `LinkAnnotation` + `TextLinkStyles`。链接长什么样归宿主（§6 `TinyUIDefaults.textLinks`），页面只写语义；文案里字面量 `**` 目前不支持转义，需要时再加。
 
 `markup` 缺省是关的（2026-11-10 改，登录流程触发：脱敏邮箱 `ab********cd@x.io` 里成对的星号被读成粗体标记，显示时少了一半）：页面上大部分文字是**数据**（姓名、脱敏的邮箱或手机号、用户输入过的内容），里面的 `**` 与 `[…](…)` 是内容；带标记的**文案**只是少数几句，由它们声明。缺省读标记的话，漏掉声明是静默的，只在数据恰好带成对星号时才错；缺省不读，漏掉声明是文案里露出 `**`，开发时就看得到。读不读只由 `markup` 决定，不看绑了哪些事件：只给 `onLinkClick` 不设 `markup`，方括号按字面显示、事件不会来；设了 `markup` 没给 `onLinkClick`，链接照样渲染，点了没有反应，同没绑 `onClick` 的按钮。此前粗体不用声明、链接看有没有 `onLinkClick`，两种标记两套规则，也都没有随正式版本发布过。它是整个 `Text` 的开关，不是转义：一句带标记的文案里插进数据（`**{email}**`）时，数据里的标记仍会被读。
+
+`Text` 的 `tabularNums`（2026-12-28 加，数字滚动触发）让每个数字一样宽：不少字体的 `1` 比别的数字窄，数值一变后面的字符就左右移动，上下几行的数字也对不齐。名字取自 CSS 的 `font-variant-numeric: tabular-nums`（React Native 同名，SwiftUI 叫 `monospacedDigit()`，Flutter 叫 `FontFeature.tabularFigures()`）。实现是给文字样式加上 OpenType 的 `tnum`，宿主样式里已有的字体特性保留；字体没有这个特性时不起作用。缺省关：正文里的数字按字体原样排更好看。
+
+`Row` 的 `label`（2026-12-28 加，同上）是读屏念的整行文字，设了就不再念里面的内容，用在一段文字由几个节点拼成的时候：逐字符拼的金额，不设会被一个字符一个字符地念。行上的 `onClick`、`role`、`selected` 照常。里面的内容读屏够不着了，所以这样的行里不要放按钮、链接。只加在 `Row` 上，`Column`、`Box` 等有页面需要再加。
 
 `Checkbox` 与 `RadioButton` 同一模式（2026-10-28 加）：只报点击，勾没勾是页面状态。勾选框的颜色与边线粗细归宿主（§6 `TinyUIDefaults.checkbox`），尺寸是 M3 定的。勾选框带一句文案时，把两者包进 `<Row role="checkbox" selected={…} onClick={…}>`，整行一个读屏节点，`Checkbox` 本身不给 `onClick`。
 

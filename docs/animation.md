@@ -88,12 +88,13 @@
 function RollingNumber(props: { text: string; up: boolean; changed: Set<number>; tint: string }) {
     const place = (i: number) => props.text.length - i;
     return (
-        <Row>
+        <Row label={props.text}>
             <For each={[...props.text]} key={(_, i) => place(i)}>
                 {(char, i) => (
                     <Text
                         text={char()}
                         style="headlineSmall"
+                        tabularNums
                         contentTransition={props.up ? "rollUp" : "rollDown"}
                         color={props.changed.has(place(i())) ? props.tint : "onSurface"}
                     />
@@ -107,7 +108,8 @@ function RollingNumber(props: { text: string; up: boolean; changed: Set<number>;
 - **key 从右往左数**：`999.99` 变成 `1,000.10` 时个位仍然对着个位
 - 停留一段时间后恢复常规颜色：页面用定时器清空 `changed`
 - 位数变多时，新出现的字符是新节点，直接出现，不滚
-- **读屏会逐个字符读**。只在动画期间这样拼，其余时间显示一个完整的 `Text` 或输入框
+- **`tabularNums` 让数字等宽**：不设的话，`1` 比较窄的字体里，一位数字变了，后面的字符会左右移动
+- **`label` 让读屏念整个数**，不设会一个字符一个字符地念
 
 没有把它做成框架组件：哪些位算变了、用什么颜色、颜色留多久都是业务规则，放在页面里能随热下发改。第二个页面也要时再考虑收进来。
 
@@ -133,7 +135,7 @@ function RollingNumber(props: { text: string; up: boolean; changed: Set<number>;
 
 ## 8. 待定、待验证
 
-- **逐字符拼出来的字距**：一个字符一个 `Text` 没有字符间的字距调整，和整段文字切换时可能差一点；数字不等宽的字体，滚动时后面的字符会左右移动
+- **逐字符拼出来的字距**：一个字符一个 `Text` 没有字符间的字距调整，和整段文字切换时可能差一点。iOS 系统字体加 `tabularNums` 后量过，`1,234.50` 两种写法一样宽；宿主自带的字体没有量过
 - iOS 开「减弱动态效果」时直接到终值：Compose 源码如此，没有上机看过
 
 **滚动的快慢已定**：跟主题档位，不改成固定时长。M3 `standard` 的 `slowSpatialSpec` 约 0.3 秒走完 99%，触发这次需求的设计稿要的是 0.52 秒，会快一些；宿主想要更慢，换自己的 `motionScheme`。

@@ -22,6 +22,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -45,7 +46,8 @@ internal fun TextComponent(scope: NodeScope) {
     val text = remember(raw, links, markup) {
         shownText(raw, markup, links) { id -> if (scope.has("onLinkClick")) scope.dispatch("onLinkClick", payload("id", id)) }
     }
-    val style = scope.get<String>("style")?.let { Theme.textStyle(MaterialTheme.typography, it) } ?: LocalTextStyle.current
+    val base = scope.get<String>("style")?.let { Theme.textStyle(MaterialTheme.typography, it) } ?: LocalTextStyle.current
+    val style = if (scope.get<Boolean>("tabularNums") == true) withTabularNums(base) else base
     val color = scope.color("color") ?: Color.Unspecified
     val fontSize = scope["fontSize"] ?: TextUnit.Unspecified
     val fontWeight = when (scope.get<String>("fontWeight")) { "normal" -> FontWeight.Normal; "medium" -> FontWeight.Medium; "semibold" -> FontWeight.SemiBold; "bold" -> FontWeight.Bold; else -> null }
@@ -108,6 +110,10 @@ private fun RollingText(
         content(shown, if (shown.text == text.text) Modifier else Modifier.clearAndSetSemantics {})
     }
 }
+
+/** [style] with digits of equal width, on top of the font features the host already set. */
+internal fun withTabularNums(style: TextStyle): TextStyle =
+    style.copy(fontFeatureSettings = listOfNotNull(style.fontFeatureSettings, "tnum").joinToString())
 
 /**
  * What a `Text` shows for [text]: every character as given, or, with [markup], its marks read ([markedText]). Off is the
