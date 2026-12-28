@@ -130,7 +130,7 @@ const [change, setChange] = signal<{ text: string; up: boolean } | null>(null);
 
 `when` 为真时内容淡入并展开，为假时淡出并收起，播完后内容真的拆掉、不再占位。没有别的 prop：没有动画种类，没有时长，没有「播完了」的回调（约定 2、3）。
 
-`when` 和 children 的写法与 `Show` 相同，所以要加动画时把 `Show` 换成 `AnimatedShow`，里面不用改。`Show`、`Keyed` 本身不加动画参数：它们的语义是条件一变旧内容立即拆掉，effect 和定时器同时停；加了动画，拆的时机就要看参数。
+`when` 和 children 的写法与 `Show` 相同，所以要加动画时一般把 `Show` 换成 `AnimatedShow` 就行，注意 §6.2 末尾那条和 §6.4 的限制。`Show`、`Keyed` 本身不加动画参数：它们的语义是条件一变旧内容立即拆掉，effect 和定时器同时停；加了动画，拆的时机就要看参数。
 
 ### 6.2 行为
 
@@ -162,10 +162,16 @@ const [change, setChange] = signal<{ text: string; up: boolean } | null>(null);
 
 目标是页面感觉不到多了一层节点：
 
-- **`gap` 跟着内容一起展开、收起。** Compose 的 `spacedBy` 在这里有个老问题：内容收没了，它两边的间距还在，拆掉的那一刻下面的东西跳一下。我们的 `gap` 是自己画的（`SpacedChildren`），可以按内容露出的比例缩放：每段间距乘以后面那个子节点露出的比例，再乘以它前面露出最多的那个子节点的比例。内容在开头、中间、结尾都不跳
+- **`gap` 跟着内容一起展开、收起。** Compose 的 `spacedBy` 在这里有个老问题：内容收没了，它两边的间距还在，拆掉的那一刻下面的东西跳一下。我们的 `gap` 是自己画的（`SpacedChildren`），可以按内容露出的比例缩放：每段间距乘以后面那个子节点露出的比例，再乘以它前面露出最多的那个子节点的比例。内容在开头、中间、结尾，沿排列方向都不跳
 - **内容的 `weight` 照常生效**，父容器对齐设成 `stretch` 时也照常拉伸：`Row` / `Column` 越过 `AnimatedShow` 去读里面那个节点。`AnimatedShow` 自己不接受布局 prop，要设就设在内容上，和 `Show` 一样只有一处能写
 
-这几种情况做不到平滑，内容拆掉时会跳一下：内容设了 `weight`（它的尺寸由父容器分配，收不起来，只有淡入淡出）；父容器是 `justify="spaceBetween"`，而消失的是第一个或最后一个。
+这几种情况做不到平滑，内容出现或拆掉时会跳一下：
+
+- **内容是 `Row` 里最高的，或 `Column` 里最宽的**。`Row` 里只横向收起，高度一直保持到拆掉，容器的高度那一刻才变小；`Column` 的宽度同理。Compose 的缺省也是这样。要避开就给容器设固定的高度（宽度），或者把它放到 `Column` 里纵向收起
+- 内容设了 `weight`：它的尺寸由父容器分配，收不起来，只有淡入淡出
+- 父容器是 `justify="spaceBetween"`，而消失的是第一个或最后一个
+
+父组件要认子节点类型的地方不能用，仍然用 `Show`：`Select` / `Menu` / `Tabs` / `IndexBar` 的 `Option`、`TabPager` 的 `Tab`、`LazyColumn` 的 `SectionHeader` 与 `IndexBar`。它们只看直接子节点，隔着 `AnimatedShow` 认不出来；`Show` 不是节点，所以没有这个问题。
 
 `AnimatedShow` 不能直接当 `LazyColumn` 的行：收没了的行仍然是一行，两边的间距也在。行的增删归 `LazyColumn` 自己的 prop（§2，还没做）；用在行的里面没有问题。直接放在 `LazyColumn` 下时按 E5 上报，内容照常显示。
 
@@ -194,7 +200,7 @@ const [change, setChange] = signal<{ text: string; up: boolean } | null>(null);
 
 ### 6.7 已验证
 
-`AnimatedShowTest`（iOS 模拟器）：内容在开头、中间、结尾，以及两个连着、全是 `AnimatedShow` 时，容器尺寸逐帧变化，拆掉前后一样大；刚打开时不播；退场中途反向从原位转回；为真又立刻变假、退场时离开组合再回来、系统关掉动画，都会报 `onHidden`；退场期间点不到、读屏读不到；叠在 `Box` 里时不挡后面的点击；内容的 `weight`、`stretch` 照常生效；看不见之后几帧内就拆。
+`AnimatedShowTest`（iOS 模拟器）：内容在开头、中间、结尾，以及两个连着、全是 `AnimatedShow` 时，容器沿排列方向的尺寸逐帧变化，拆掉前后一样大；刚打开时不播；退场中途反向从原位转回；为真又立刻变假、退场时离开组合再回来、系统关掉动画，都会报 `onHidden`；退场期间点不到、读屏读不到；叠在 `Box` 里时不挡后面的点击；内容的 `weight`、`stretch` 照常生效；看不见之后几帧内就拆。
 
 上机看过（Android 模拟器，示例 App 里的临时页面）：`Column` 和 `Row` 里进出时，后面的内容平滑移动，拆掉时不跳；连点几下中途反向，内容没有重建。
 
