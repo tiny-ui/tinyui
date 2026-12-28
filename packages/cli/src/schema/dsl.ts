@@ -120,6 +120,7 @@ export const LAYOUT_PROPS: Record<string, PropDef> = {
     height: size({ doc: "dp, or fill / wrap" }),
     invisible: boolean({ doc: "keeps its room but is not drawn, tapped or read (CSS visibility: hidden, Android INVISIBLE); for a node that should not take room, do not render it" }),
     opacity: number({ doc: "0 to 1, the node and its subtree drawn at that alpha, background and border included (CSS opacity); it still takes room and taps" }),
+    animateOpacity: boolean({ doc: "fades to a new `opacity` instead of jumping to it, at the host theme's speed" }),
     cornerRadius: dp({ doc: "clips background and content" }),
     background: color(),
     borderWidth: dp({ doc: "drawn inside the corner radius; color defaults to the outline token" }),

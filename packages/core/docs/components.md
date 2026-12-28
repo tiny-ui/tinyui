@@ -25,6 +25,7 @@ Every component takes these besides its own, except the ones marked *no layout p
 | `height` | `number \| "fill" \| "wrap"` |  | dp, or fill / wrap |
 | `invisible` | `boolean` |  | keeps its room but is not drawn, tapped or read (CSS visibility: hidden, Android INVISIBLE); for a node that should not take room, do not render it |
 | `opacity` | `number` |  | 0 to 1, the node and its subtree drawn at that alpha, background and border included (CSS opacity); it still takes room and taps |
+| `animateOpacity` | `boolean` |  | fades to a new `opacity` instead of jumping to it, at the host theme's speed |
 | `cornerRadius` | `number` dp |  | clips background and content |
 | `background` | `ColorValue` |  |  |
 | `borderWidth` | `number` dp |  | drawn inside the corner radius; color defaults to the outline token |
@@ -141,6 +142,7 @@ Takes no children. Takes the [layout props](#layout-props).
 | `fontWeight` | `"normal" \| "medium" \| "semibold" \| "bold"` |  | 400 / 500 / 600 / 700 |
 | `maxLines` | `number` | `0` | 0 = unlimited |
 | `align` | `"start" \| "center" \| "end"` | `"start"` |  |
+| `transition` | `"rollUp" \| "rollDown"` |  | how the whole text changes when `text` does: the new one slides in from below (rollUp) or above (rollDown) while the old one slides out; unset, it is replaced at once. The speed is the host theme's |
 
 | Event | Payload |  |
 | --- | --- | --- |

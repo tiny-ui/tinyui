@@ -10,6 +10,7 @@ export default defineComponent("Text", {
         fontWeight: enumOf(["normal", "medium", "semibold", "bold"], { doc: "400 / 500 / 600 / 700" }),
         maxLines: number({ doc: "0 = unlimited", default: 0 }),
         align: enumOf(["start", "center", "end"], { default: "start" }),
+        transition: enumOf(["rollUp", "rollDown"], { doc: "how the whole text changes when `text` does: the new one slides in from below (rollUp) or above (rollDown) while the old one slides out; unset, it is replaced at once. The speed is the host theme's" }),
     },
     events: {
         onClick: {},

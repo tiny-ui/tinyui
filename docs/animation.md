@@ -1,6 +1,6 @@
 # 动画
 
-- 状态：草案（2026-12-28），等评审，未实现。定稿后 prop 清单进 [components.md](./components.md) §2、§3，本文讲分类、约定与取舍
+- 状态：已定并实现（2026-12-28）。prop 清单在 [components.md](./components.md) §2、§3，本文讲分类、约定与取舍
 - 来源：[ADR-004](./adr-004-events-and-input-ownership.md)（逐帧状态留 Kotlin）、[ADR-003](./adr-003-kotlin-node-tree-and-registry.md)（节点即重组单元）、[components.md](./components.md) §6（主题的具体值不过桥）
 - 读者：要给组件加动画的人，和要在页面里用动画的人
 
@@ -55,7 +55,7 @@
 | `rollUp` | 新文字从下方滑入，旧文字向上滑出，同时淡入淡出 |
 | `rollDown` | 方向相反 |
 
-- `text` 变化时才播，按那一刻的 `transition` 决定方向；同一批更新里先后改两个 prop 没有区别（一条消息原子生效，[patch-protocol.md](./patch-protocol.md) §5）。只改 `transition` 不播
+- `text` 变化时才播，按那一刻的 `transition` 决定方向；同一批更新里先后改两个 prop 没有区别（一条消息原子生效，[patch-protocol.md](./patch-protocol.md) §5）。只改 `transition` 不播；从不设改成设、同时改了文字，会从屏幕上的旧文字开始播
 - 对**整段文字**生效，滑出的部分按节点自己的边界裁掉
 - 新旧文字宽度不同时，节点宽度跟着过渡
 - `color`、`style` 等作用于新旧两份文字；它们自己变化时没有过渡
@@ -70,6 +70,8 @@
 ```
 
 公共布局 prop，与 `animateSize` 同类：`opacity` 变化时渐变到新值，用 `slowEffectsSpec`。
+
+要一直写着，不要和 `opacity` 在同一批更新里才打开，那一次会直接跳过去。
 
 `opacity` 的语义不变：到 0 之后仍然占位、仍然能点、读屏仍然读得到。要让它让出位置，那是「出现、消失」，等 §2 的容器组件；在那之前用 `Show` 直接去掉。
 
@@ -128,10 +130,10 @@ function RollingNumber(props: { text: string; up: boolean; changed: Set<number>;
 
 - **滚动的快慢**：M3 `standard` 的 `slowSpatialSpec` 是弹簧，按参数算约 0.3 秒走完 99%。触发这次需求的设计稿要的是 0.52 秒，会明显快一些。先按主题档位实现，上机对比后再定要不要改成固定时长
 - **逐字符拼出来的字距**：一个字符一个 `Text` 没有字符间的字距调整，和整段文字切换时可能差一点；数字不等宽的字体，滚动时后面的字符会左右移动
-- **退场的旧文字怎么从读屏里去掉**：`AnimatedContent` 播放期间两份都在，旧的那份要清空语义
-- `align="end"`、多行、`maxLines` 与 `transition` 一起用时的布局
+- 多行、`maxLines` 与 `transition` 一起用时的布局
+- 关闭系统动画时直接到终值：Compose 源码如此，没有上机看过
 
-实现时要有的测试：不设时直接换；设了时中途两份都在、结束后只剩新的；第一次出现不播；中途再变到达最新值；读屏只有新值；动画缩放为 0 时直接到终值。
+已验证（`TextTransitionTest`，iOS 模拟器）：不设时直接换；设了逐帧滚动、停在原位；第一次出现不播；只改 `transition` 不播；中途再变停在最新值；播放期间读屏只有新文字；播放期间改颜色生效；`align="end"` 在固定宽度里靠右；`animateOpacity` 逐帧渐变。
 
 ## 9. 参考
 

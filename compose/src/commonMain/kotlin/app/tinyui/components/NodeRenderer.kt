@@ -1,6 +1,7 @@
 package app.tinyui.components
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -59,7 +61,14 @@ internal class NodeRenderer(
             val invisible = get<Boolean>("invisible") == true
             if (invisible) m = m.invisible()
             // outside clip / background / border, so they fade with the content (CSS opacity); taps are unaffected
-            get<Double>("opacity")?.let { if (it < 1.0) m = m.alpha(it.toFloat().coerceIn(0f, 1f)) }
+            val opacity = get<Double>("opacity")?.toFloat()?.coerceIn(0f, 1f) ?: 1f
+            if (get<Boolean>("animateOpacity") == true) {
+                val shown = animateFloatAsState(opacity, MaterialTheme.motionScheme.slowEffectsSpec(), label = "opacity")
+                // read in the layer block: a frame redraws the layer, nothing recomposes. Clipped when faded, as Modifier.alpha does
+                m = m.graphicsLayer { alpha = shown.value; this.clip = shown.value < 1f }
+            } else if (opacity < 1f) {
+                m = m.alpha(opacity)
+            }
             val shape = get<Dp>("cornerRadius")?.let { RoundedCornerShape(it) } ?: RectangleShape
             if (clip && shape != RectangleShape) m = m.clip(shape)
             // the shape as well as the clip: a component that draws cornerRadius itself is not clipped (clip = false)

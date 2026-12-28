@@ -1,11 +1,24 @@
 package app.tinyui.components.impl
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -15,6 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
 import app.tinyui.components.LocalTinyUIDefaults
 import app.tinyui.components.NodeScope
@@ -31,17 +46,70 @@ internal fun TextComponent(scope: NodeScope) {
     val text = remember(raw, links, markup) {
         shownText(raw, markup, links) { id -> if (scope.has("onLinkClick")) scope.dispatch("onLinkClick", payload("id", id)) }
     }
-    Text(
-        text = text,
-        style = scope.get<String>("style")?.let { Theme.textStyle(MaterialTheme.typography, it) } ?: LocalTextStyle.current,
-        color = scope.color("color") ?: Color.Unspecified,
-        fontSize = scope["fontSize"] ?: TextUnit.Unspecified,
-        fontWeight = when (scope.get<String>("fontWeight")) { "normal" -> FontWeight.Normal; "medium" -> FontWeight.Medium; "semibold" -> FontWeight.SemiBold; "bold" -> FontWeight.Bold; else -> null },
-        maxLines = maxLines,
-        overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
-        textAlign = when (scope.get<String>("align")) { "center" -> TextAlign.Center; "end" -> TextAlign.End; else -> TextAlign.Start },
-        modifier = scope.modifier(),
-    )
+    val style = scope.get<String>("style")?.let { Theme.textStyle(MaterialTheme.typography, it) } ?: LocalTextStyle.current
+    val color = scope.color("color") ?: Color.Unspecified
+    val fontSize = scope["fontSize"] ?: TextUnit.Unspecified
+    val fontWeight = when (scope.get<String>("fontWeight")) { "normal" -> FontWeight.Normal; "medium" -> FontWeight.Medium; "semibold" -> FontWeight.SemiBold; "bold" -> FontWeight.Bold; else -> null }
+    val align = scope.get<String>("align")
+    val textAlign = when (align) { "center" -> TextAlign.Center; "end" -> TextAlign.End; else -> TextAlign.Start }
+    val content = @Composable { shown: AnnotatedString, modifier: Modifier ->
+        Text(
+            text = shown,
+            style = style,
+            color = color,
+            fontSize = fontSize,
+            fontWeight = fontWeight,
+            maxLines = maxLines,
+            overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
+            textAlign = textAlign,
+            modifier = modifier,
+        )
+    }
+    // what was on screen last, so that a `transition` set together with a new text still has the old one to roll out
+    val last = remember { LastText(text) }
+    when (val transition = scope.get<String>("transition")) {
+        null -> content(text, scope.modifier())
+        else -> {
+            val alignment = when (align) { "center" -> Alignment.TopCenter; "end" -> Alignment.TopEnd; else -> Alignment.TopStart }
+            RollingText(text, last.text, up = transition == "rollUp", alignment, scope.modifier(), content)
+        }
+    }
+    SideEffect { last.text = text }
+}
+
+private class LastText(var text: AnnotatedString)
+
+/**
+ * [text] replacing the one before it by sliding, Compose's own counter example for `AnimatedContent` (docs/animation.md §4.1).
+ * [from] is what to start from the first time this is composed. Clipped to the node: `SizeTransform` clips by default.
+ */
+@Composable
+private fun RollingText(
+    text: AnnotatedString,
+    from: AnnotatedString,
+    up: Boolean,
+    alignment: Alignment,
+    modifier: Modifier,
+    content: @Composable (AnnotatedString, Modifier) -> Unit,
+) {
+    val state = remember { MutableTransitionState(from) }
+    state.targetState = text
+    val motion = MaterialTheme.motionScheme
+    val slide = motion.slowSpatialSpec<IntOffset>()
+    val fade = motion.slowEffectsSpec<Float>()
+    val resize = motion.slowSpatialSpec<IntSize>()
+    rememberTransition(state, label = "text").AnimatedContent(
+        modifier = modifier,
+        transitionSpec = {
+            val enter = slideInVertically(slide) { if (up) it else -it } + fadeIn(fade)
+            val exit = slideOutVertically(slide) { if (up) -it else it } + fadeOut(fade)
+            enter togetherWith exit using SizeTransform { _, _ -> resize }
+        },
+        contentAlignment = alignment,
+    ) { shown ->
+        // the one on its way out is no longer content: a screen reader gets the new text only
+        content(shown, if (shown == text) Modifier else Modifier.clearAndSetSemantics {})
+    }
 }
 
 /**
