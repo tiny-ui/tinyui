@@ -101,6 +101,8 @@ export interface RowProps extends LayoutProps {
      * @default false
      */
     scroll?: boolean;
+    /** what a screen reader says for the whole row, instead of its content: for a text put together from pieces. The content is out of its reach then, so put no button in such a row */
+    label?: string;
     onClick?: (e: RowClickPayload) => void;
     onLongPress?: (e: RowLongPressPayload) => void;
     children?: Children;
@@ -146,6 +148,11 @@ export interface TextProps extends LayoutProps {
     fontSize?: number;
     /** 400 / 500 / 600 / 700 */
     fontWeight?: "normal" | "medium" | "semibold" | "bold";
+    /**
+     * digits of equal width (CSS font-variant-numeric: tabular-nums), so a number does not shift as it changes and columns line up. No effect with a font that lacks the feature
+     * @default false
+     */
+    tabularNums?: boolean;
     /**
      * 0 = unlimited
      * @default 0

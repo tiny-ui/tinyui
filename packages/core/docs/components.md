@@ -80,6 +80,7 @@ Takes children. Takes the [layout props](#layout-props).
 | `align` | `"start" \| "center" \| "end" \| "stretch"` | `"start"` | cross axis; stretch gives every child without its own height the height of the tallest one |
 | `justify` | `"start" \| "center" \| "end" \| "spaceBetween"` | `"start"` | main axis |
 | `scroll` | `boolean` | `false` | scrolls along the main axis; padding stays outside the scrolling content |
+| `label` | `string` |  | what a screen reader says for the whole row, instead of its content: for a text put together from pieces. The content is out of its reach then, so put no button in such a row |
 
 | Event | Payload |  |
 | --- | --- | --- |
@@ -140,6 +141,7 @@ Takes no children. Takes the [layout props](#layout-props).
 | `color` | `ColorValue` |  |  |
 | `fontSize` | `number` sp |  |  |
 | `fontWeight` | `"normal" \| "medium" \| "semibold" \| "bold"` |  | 400 / 500 / 600 / 700 |
+| `tabularNums` | `boolean` | `false` | digits of equal width (CSS font-variant-numeric: tabular-nums), so a number does not shift as it changes and columns line up. No effect with a font that lacks the feature |
 | `maxLines` | `number` | `0` | 0 = unlimited |
 | `align` | `"start" \| "center" \| "end"` | `"start"` |  |
 | `contentTransition` | `"rollUp" \| "rollDown"` |  | how the whole text changes when `text` does: the new one slides in from below (rollUp) or above (rollDown) while the old one slides out; unset, it is replaced at once. Keep it set: a text that changes together with it being set is replaced at once too. The speed is the host theme's |

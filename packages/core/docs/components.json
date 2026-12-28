@@ -227,6 +227,10 @@
                     "kind": "boolean",
                     "default": false,
                     "doc": "scrolls along the main axis; padding stays outside the scrolling content"
+                },
+                "label": {
+                    "kind": "string",
+                    "doc": "what a screen reader says for the whole row, instead of its content: for a text put together from pieces. The content is out of its reach then, so put no button in such a row"
                 }
             },
             "events": {
@@ -318,6 +322,11 @@
                         "semibold",
                         "bold"
                     ]
+                },
+                "tabularNums": {
+                    "kind": "boolean",
+                    "default": false,
+                    "doc": "digits of equal width (CSS font-variant-numeric: tabular-nums), so a number does not shift as it changes and columns line up. No effect with a font that lacks the feature"
                 },
                 "maxLines": {
                     "kind": "number",

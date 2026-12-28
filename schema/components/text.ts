@@ -8,6 +8,7 @@ export default defineComponent("Text", {
         color: color(),
         fontSize: sp(),
         fontWeight: enumOf(["normal", "medium", "semibold", "bold"], { doc: "400 / 500 / 600 / 700" }),
+        tabularNums: boolean({ default: false, doc: "digits of equal width (CSS font-variant-numeric: tabular-nums), so a number does not shift as it changes and columns line up. No effect with a font that lacks the feature" }),
         maxLines: number({ doc: "0 = unlimited", default: 0 }),
         align: enumOf(["start", "center", "end"], { default: "start" }),
         contentTransition: enumOf(["rollUp", "rollDown"], { doc: "how the whole text changes when `text` does: the new one slides in from below (rollUp) or above (rollDown) while the old one slides out; unset, it is replaced at once. Keep it set: a text that changes together with it being set is replaced at once too. The speed is the host theme's" }),
