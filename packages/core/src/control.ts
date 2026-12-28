@@ -1,4 +1,4 @@
-// For / Show / Keyed / BottomSheet / PullToRefresh: docs/runtime-api.md §4; slot mechanics in node.ts.
+// For / Show / Keyed / AnimatedShow / BottomSheet / PullToRefresh: docs/runtime-api.md §4; slot mechanics in node.ts.
 import { disposeOwner, effect, onCleanup, signal, untrack, type Owner } from "./reactive.ts";
 import { CONTROL, forward, h, ref, renderInOwner, Slot, thunk, type Children, type Node, type Props } from "./node.ts";
 import type { LayoutProps, PullToRefreshCommands } from "./generated/components.ts";
@@ -131,6 +131,47 @@ export const Keyed: Control<<T>(props: KeyedProps<T>) => Node> = Object.assign(f
     onCleanup(() => { if (current) disposeOwner(current.owner); });
     return slot as unknown as Node;
 }, { [CONTROL]: true as const });
+
+export interface AnimatedShowProps<T> {
+    /** Truthy fades and grows the content in, falsy the other way; what is there when the page opens does not play. */
+    when: T;
+    /**
+     * Gets `when` as an accessor: it follows the value while that is truthy, and keeps the last such value while the
+     * content goes. Read this and not `when`'s own source: the content is still there when that has become empty.
+     */
+    children: (value: () => Truthy<T>) => Node;
+}
+
+/**
+ * `Show` with an animation both ways (docs/animation.md §6). The content outlives `when`: it is disposed when the native
+ * side has hidden it. Shown again before that, it is the same content, turning back from where it is.
+ */
+export function AnimatedShow<T>(props: AnimatedShowProps<T>): Node {
+    const render = props.children;
+    if (typeof render !== "function") throw new Error("<AnimatedShow> children must be a function: {(value) => <Content />}");
+    const slot = new Slot();
+    let current: { owner: Owner; node: number } | null = null;
+    const [value, setValue] = signal<unknown>(undefined);
+    effect(() => {
+        const when = props.when;
+        if (!when) return;
+        untrack(() => {
+            setValue(() => when);
+            if (current) return;
+            current = renderInOwner(() => render(value as () => Truthy<T>), "<AnimatedShow> children");
+            slot.insert(current.node, 0);
+        });
+    });
+    onCleanup(() => { if (current) disposeOwner(current.owner); });
+    const hidden = (): void => {
+        // shown again while the event was on its way: the content stays
+        if (!current || props.when) return;
+        disposeOwner(current.owner);
+        slot.remove(current.node);
+        current = null;
+    };
+    return h("AnimatedShow", { visible: thunk(() => !!props.when), onHidden: hidden }, slot);
+}
 
 export interface BottomSheetProps<T = boolean> {
     /** Truthy slides the sheet in, falsy animates it out. Pass the data the sheet is about to get it as a snapshot in `children`. */

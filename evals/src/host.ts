@@ -161,14 +161,15 @@ export class Page {
     }
 
     /**
-     * Every node a user could see right now, in document order. Left out: `invisible` nodes, closed sheets, menus and
-     * popovers, the choices of a closed `Select`, and what is under the tabs of a `TabPager` that are not showing.
+     * Every node a user could see right now, in document order. Left out: `invisible` nodes, what an `AnimatedShow`
+     * is not showing, closed sheets, menus and popovers, the choices of a closed `Select`, and what is under the tabs of a `TabPager` that are not showing.
      */
     visible(): UINode[] {
         const out: UINode[] = [];
         const walk = (node: UINode) => {
             if (node.props["invisible"] === true) return;
             if (FLOATING.has(node.type) && node.props["open"] !== true) return;
+            if (node.type === "AnimatedShow" && node.props["visible"] !== true) return;
             if (node.type === "Option" && node.parent?.type === "Select") return;
             out.push(node);
             if (node.type === "Tab" && node.parent?.type === "TabPager" && this.showing(node.parent) !== node.props["value"]) return;

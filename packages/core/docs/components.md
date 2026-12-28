@@ -11,7 +11,7 @@ What each component takes, generated from the schema the TSX types and the nativ
 - An event handler gets one object with the fields listed.
 - A command goes through a ref: `const field = ref<TextFieldCommands>()`, `<TextField ref={field} />`, then `field.cmd("setText", { text: "" })`.
 
-`Column` · `Row` · `Box` · `Text` · `Button` · `RadioButton` · `TextField` · `LazyColumn` · `Spacer` · `Icon` · `Loading` · `BottomSheet` · `Divider` · `Checkbox` · `CodeField` · `Select` · `Option` · `Popover` · `TopAppBar` · `BackHandler` · `Menu` · `Tabs` · `SectionHeader` · `IndexBar` · `Image` · `TabPager` · `Tab` · `PullToRefresh`
+`Column` · `Row` · `Box` · `Text` · `Button` · `RadioButton` · `TextField` · `LazyColumn` · `Spacer` · `Icon` · `Loading` · `BottomSheet` · `Divider` · `Checkbox` · `CodeField` · `Select` · `Option` · `Popover` · `TopAppBar` · `BackHandler` · `Menu` · `Tabs` · `SectionHeader` · `IndexBar` · `Image` · `TabPager` · `Tab` · `PullToRefresh` · `AnimatedShow`
 
 ## Layout props
 
@@ -1059,6 +1059,39 @@ export default function Example(props: { load: () => Promise<string[]> }) {
                 </For>
             </LazyColumn>
         </PullToRefresh>
+    );
+}
+```
+
+## AnimatedShow
+
+The node behind `AnimatedShow`: fades its one child in and out and grows and shrinks it, along the axis of the `Row` or `Column` it is in. Pages use the `AnimatedShow` component of tinyui-core, which builds the child and takes it away once it is hidden.
+
+Takes children. *No layout props.*
+
+| Prop | Type | Default |  |
+| --- | --- | --- | --- |
+| `visible` | `boolean` | **required** | true shows the child, false hides it; not animated when the node first appears |
+
+| Event | Payload |  |
+| --- | --- | --- |
+| `onHidden` |  |  |
+
+```tsx
+import { AnimatedShow, Button, Column, signal, Text } from "tinyui-core";
+
+export default function Example(props: { save: () => Promise<string> }) {
+    // what to tell the user; null while there is nothing to tell
+    const [notice, setNotice] = signal<{ text: string } | null>(null);
+    return (
+        <Column width="fill" padding={16} gap={12}>
+            <AnimatedShow when={notice()}>
+                {/* read `n`, not `notice()`: the text is still there while it fades out, and `notice()` is null by then */}
+                {(n) => <Text text={n().text} color="primary" />}
+            </AnimatedShow>
+            <Button text="Save" onClick={async () => setNotice({ text: await props.save() })} />
+            <Button text="Dismiss" variant="text" onClick={() => setNotice(null)} />
+        </Column>
     );
 }
 ```

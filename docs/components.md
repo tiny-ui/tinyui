@@ -32,7 +32,7 @@ defineComponent("TextField", {
     events: { onChange: { text: field.string() } },
     commands: { setText: { text: field.string() }, focus: {} },
     children: false,   // 是否接受 children
-    layout: true,      // 是否接受公共布局 prop，默认 true；false 即不占父容器版面（Menu / Popover / BottomSheet / Option / BackHandler / IndexBar），Row / Column 的 gap 不计它
+    layout: true,      // 是否接受公共布局 prop，默认 true；false 即不占父容器版面（Menu / Popover / BottomSheet / Option / BackHandler / IndexBar），Row / Column 的 gap 不计它。AnimatedShow 也是 false，但占不占、占多少看它的内容
 });
 ```
 
@@ -141,6 +141,7 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 | `TabPager` | `initialValue`（起始栏的 `value`，只在挂载时读）、`scrollable`（缺省 false：标签等分；true 时标签按文字定宽、标签栏可横向滚动）、`swipe`（缺省 true） | `onChange{value}` | `select{value}` | 是：`Tab` |
 | `Tab` | `value`（必填）、`text`（必填）；不接受布局 prop；只在 `TabPager` 的直接 children 里起作用 | | | 是：这一栏的内容 |
 | `PullToRefresh` | `enabled`（缺省 true） | `onRefresh`（处理函数返回 Promise，落定时指示器收起） | | 是：滚动的内容 |
+| `AnimatedShow` | `when`（必填，真值即显示）；不接受布局 prop，内容的 `weight` 等照常对外面的 `Row` / `Column` 生效；播放与限制见 [animation.md](./animation.md) §6 | | | 一个函数：返回要显示的内容，参数同 `Show` |
 | `Divider` | `thickness`（dp，默认 1）、`color`（默认 `outlineVariant`）、`dash`（dp，虚线每段的长度；0 = 实线）、`dashGap`（dp，段间距；0 = 与 `dash` 等长） | | | |
 
 `align="stretch"`（2026-11-02 加，注册流程触发：验证码输入框与「重新发送」等高）与 CSS `align-items: stretch`、Flutter `CrossAxisAlignment.stretch` 同义：占版面、且没设交叉轴尺寸的子节点撑满容器的交叉轴（Row 撑高、Column 撑宽）；设了 `height` / `width` 的子节点（含 `wrap`）保持自己的，和 CSS 一样。**一个 M3 的边角**（2026-11-03 记，2026-11-21 修）：stretch 靠 intrinsic 测量问子节点「最矮多矮」，M3 `OutlinedTextField` 内部的 `defaultMinSize(56dp)` 在 intrinsic 里无条件答 56，宿主经 `TinyUIDefaults.textField.minHeight` 给的更矮高度盖不过它（正常测量盖得过）。单行输入框（含 `Select`）的框高是一行字加上下内边距，这个值框架算得出来：它低于 56 时，M3 答的就是它自己的下限，框架在 intrinsic 的回答里扣掉多出来的那一截，所以 `TextField` 所在的行可以用 stretch 让旁边的按钮和它等高。多行输入框的高度随内容长，M3 的回答原样保留；带 `supportingText` 的也原样保留（2026-11-24 修：框加下面一行提示已经高过 56，M3 答的就是真实高度，再扣会把提示文字裁掉 8dp）。容器的交叉轴是固定值或 `fill` 时只是撑满；否则容器先按子节点定自己的尺寸——Row 取最高的子节点（Compose `IntrinsicSize.Min`），Column 取最宽的（`IntrinsicSize.Max`）——这要对整棵子树做固有尺寸测量，多测一遍，所以缺省仍是 `start`，不像 CSS 那样默认拉伸。回答不了固有尺寸的组件（schema `intrinsics: false`，内置是 `LazyColumn` 与 `TabPager`；宿主组件基于 `SubcomposeLayout` 的也要这样声明）在子树里时，问它会让整页崩溃，所以框架放弃拉伸、按 E5 上报（`NodeScope.reportProblem`），页面仍画出来；给容器一个固定交叉轴尺寸就不需要测量。宽高都固定的节点由尺寸直接作答、内容不会被问，所以放在这样的盒子里的 `LazyColumn` 不算（只固定一个轴不够：嵌套的 Row 分配空间时会问子节点的固有宽度）。子树是逐层读的，任何一层后来插进这样的组件，容器都会重新检查。

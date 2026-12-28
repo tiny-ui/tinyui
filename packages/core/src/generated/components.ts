@@ -660,6 +660,17 @@ export interface PullToRefreshProps extends LayoutProps {
     children?: Children;
 }
 
+export interface AnimatedShowHiddenPayload {
+}
+
+/** The node behind `AnimatedShow`: fades its one child in and out and grows and shrinks it, along the axis of the `Row` or `Column` it is in. Pages use the `AnimatedShow` component of tinyui-core, which builds the child and takes it away once it is hidden. */
+export interface AnimatedShowProps {
+    /** true shows the child, false hides it; not animated when the node first appears */
+    visible: boolean;
+    onHidden?: (e: AnimatedShowHiddenPayload) => void;
+    children?: Children;
+}
+
 export interface IntrinsicElements {
     Column: ColumnProps;
     Row: RowProps;
@@ -689,6 +700,7 @@ export interface IntrinsicElements {
     TabPager: TabPagerProps;
     Tab: TabProps;
     PullToRefresh: PullToRefreshProps;
+    AnimatedShow: AnimatedShowProps;
 }
 
 export const Column = "Column";
@@ -719,3 +731,4 @@ export const Image = "Image";
 export const TabPager = "TabPager";
 export const Tab = "Tab";
 export const PullToRefresh = "PullToRefresh";
+export const AnimatedShow = "AnimatedShow";

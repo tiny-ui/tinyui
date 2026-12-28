@@ -34,7 +34,7 @@ JS                                   桥                          Kotlin
 
 - JS 不做整树 diff，Kotlin 不做任何比对：两边都只处理"真正变了的那几个属性"（详见 [ADR-001](./adr-001-reactivity-model.md)）
 - 每次 K 入口结束前先排空微任务（Promise 回调在同一次宿主调用内跑完），再 flush
-- 结构变化只发生在 `For`（keyed reconcile，限于单个父节点的子列表）、`Show`、`Keyed`（值一换就重建）和 `BottomSheet` 的内容（每次打开重建）里
+- 结构变化只发生在 `For`（keyed reconcile，限于单个父节点的子列表）、`Show`、`Keyed`（值一换就重建）、`AnimatedShow`（播完退场才拆）和 `BottomSheet` 的内容（每次打开重建）里
 - 文本输入、滚动位置等高频交互状态**默认留在 Kotlin 侧自治**，JS 只收 `onChange` 通知，需要改时发命令（`x` op）而非回写 prop——避免受控组件跨桥往返造成的输入卡顿（详见 [ADR-004](./adr-004-events-and-input-ownership.md)）
 
 ## 决策索引
@@ -133,7 +133,7 @@ app.tinyui.dev          开发服务的宿主侧（dev-server.md）：DevPackage
 | [page-hosting.md](./page-hosting.md) | 页面的三种用法：整页、弹层、嵌入；各自什么时候用、宿主与页面各做什么；嵌入（tab 内容区等）的约定 | 已对齐（2026-12-01） |
 | [tab-pager.md](./tab-pager.md) | 标签页 `TabPager`：标签栏加可滑动的内容区（`TabLayout` + `ViewPager` 那一套）；写法、接口、状态归属，与 `Tabs` 的分工，以后的纯 `Pager` | 已定并实现（2026-12-03） |
 | [pull-to-refresh.md](./pull-to-refresh.md) | 下拉刷新 `PullToRefresh`：包住滚动内容的容器，`onRefresh` 返回 Promise；「刷新中」为什么不做成受控 prop | 已定并实现（2026-12-07） |
-| [animation.md](./animation.md) | 动画：按「节点还在不在」分成 prop 与容器组件两类，时长取宿主主题的动效档位；第一批是 `Text` 的 `contentTransition` 与公共 prop `animateOpacity` | 已定并实现（2026-12-28） |
+| [animation.md](./animation.md) | 动画：按「节点还在不在」分成 prop 与容器组件两类，时长取宿主主题的动效档位；`Text` 的 `contentTransition`、公共 prop `animateOpacity`、出现与消失的 `AnimatedShow` | 已定并实现（2026-12-28） |
 | [js-runtime.html](./js-runtime.html) | **JS 层总览**：七样运行时对象、四个时期、响应式闭环、一个页面的一生、规则表。先读这份（浏览器打开） | 已定（2026-09-16） |
 | [runtime-api.md](./runtime-api.md) | `tinyui-core` v1 的 API 定义、页面模块契约、桥入口 | 已定（2026-09-16） |
 | [jsx-transform.md](./jsx-transform.md) | CLI 的 JSX 变换：thunk 包裹规则、编译期报错、source map | 已定（2026-09-16） |

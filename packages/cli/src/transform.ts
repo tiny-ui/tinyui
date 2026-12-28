@@ -106,7 +106,7 @@ function coreImports(file: string, source: string, program: AnyNode): Pick<Ctx, 
 }
 
 /**
- * A component, a page and the render function of `Show` / `For` / `Keyed` / `BottomSheet` must each give back
+ * A component, a page and the render function of `Show` / `For` / `Keyed` / `AnimatedShow` / `BottomSheet` must each give back
  * exactly one node; the runtime finds out only when it mounts them. Any function returning JSX is one of those: JSX
  * is accepted nowhere else a function's result could go (§3, children positions).
  */
@@ -120,10 +120,10 @@ function visitFunction(ctx: Ctx, fn: AnyNode) {
         const slot = node.type === "JSXFragment" ? "Fragment" : slotName(ctx, (node["openingElement"] as AnyNode)["name"] as AnyNode);
         if (slot === undefined) continue;
         const what = node.type === "JSXFragment" ? "<>…</> is several nodes" : `<${slot}> places its content in the parent's children and is not a node itself`;
-        fail(ctx, node, `${what}; a component, a page and the render function of Show / For / Keyed / BottomSheet return exactly one node: wrap it in a container such as <Column>`, "oneNode");
+        fail(ctx, node, `${what}; a component, a page and the render function of Show / For / Keyed / AnimatedShow / BottomSheet return exactly one node: wrap it in a container such as <Column>`, "oneNode");
     }
     for (const { node, what } of others) {
-        fail(ctx, node, `this function returns JSX, but ${what} here; a component, a page and the render function of Show / For / Keyed / BottomSheet return exactly one node on every path: show or hide a part with <Show>, a list with <For>`, "oneNode");
+        fail(ctx, node, `this function returns JSX, but ${what} here; a component, a page and the render function of Show / For / Keyed / AnimatedShow / BottomSheet return exactly one node on every path: show or hide a part with <Show>, a list with <For>`, "oneNode");
     }
 }
 
