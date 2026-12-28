@@ -18,6 +18,8 @@ export interface LayoutProps {
     invisible?: boolean;
     /** 0 to 1, the node and its subtree drawn at that alpha, background and border included (CSS opacity); it still takes room and taps */
     opacity?: number;
+    /** fades to a new `opacity` instead of jumping to it, at the host theme's speed */
+    animateOpacity?: boolean;
     /** clips background and content */
     cornerRadius?: number;
     background?: ColorValue;
@@ -151,6 +153,8 @@ export interface TextProps extends LayoutProps {
     maxLines?: number;
     /** @default "start" */
     align?: "start" | "center" | "end";
+    /** how the whole text changes when `text` does: the new one slides in from below (rollUp) or above (rollDown) while the old one slides out; unset, it is replaced at once. Keep it set: a text that changes together with it being set is replaced at once too. The speed is the host theme's */
+    contentTransition?: "rollUp" | "rollDown";
     onClick?: (e: TextClickPayload) => void;
     onLongPress?: (e: TextLongPressPayload) => void;
     onLinkClick?: (e: TextLinkClickPayload) => void;

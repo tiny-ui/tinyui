@@ -198,6 +198,7 @@ object LayoutProps {
         "height" to PropSpec.Size(default = null),
         "invisible" to PropSpec.Bool(default = null),
         "opacity" to PropSpec.Num(default = null),
+        "animateOpacity" to PropSpec.Bool(default = null),
         "cornerRadius" to PropSpec.Dp(default = null),
         "background" to PropSpec.ColorSpec(default = null),
         "borderWidth" to PropSpec.Dp(default = null),

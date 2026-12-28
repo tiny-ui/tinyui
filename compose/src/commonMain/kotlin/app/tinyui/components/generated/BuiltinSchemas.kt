@@ -71,6 +71,7 @@ object BuiltinSchemas {
             "fontWeight" to PropSpec.Enum(values = setOf("normal", "medium", "semibold", "bold"), default = null, required = false, initial = false),
             "maxLines" to PropSpec.Num(default = 0.0, required = false, initial = false),
             "align" to PropSpec.Enum(values = setOf("start", "center", "end"), default = "start", required = false, initial = false),
+            "contentTransition" to PropSpec.Enum(values = setOf("rollUp", "rollDown"), default = null, required = false, initial = false),
         ),
         events = mapOf(
             "onClick" to emptyMap(),
