@@ -65,7 +65,7 @@ h(Text, { text: thunk(() => ("Count: " + count())), color: thunk(() => (theme.pr
 | `{...props}` 展开属性 | 展开会立刻求值 getter，丢失响应式 | 显式列出属性 |
 | children 里的表达式：`{cond && <A/>}`、`{cond ? <A/> : <B/>}`、`{list.map(...)}`、`{value}` | children 创建后不可变（runtime-api.md §3.1） | `<Show>` / `<For>`；文本走 `text` prop。三元与 `&&` 的分支是 JSX 时，报错直接给出对应的 `<Show>` 写法 |
 | 非空白的 JSXText：`<Text>hi</Text>` | 同上 | `<Text text="hi" />` |
-| 函数返回的 JSX 的根是 `<Show>` / `<For>` / `<Keyed>` / `<>…</>`（含 `?:`、`&&` 的各个分支） | 页面、组件和 `Show` / `For` / `Keyed` / `BottomSheet` 的渲染函数都要返回恰好一个节点，这几样放进的是父节点的 children，自己不是节点（runtime-api.md §3.1） | 外面包一层容器，如 `<Column>` |
+| 函数返回的 JSX 的根是 `<Show>` / `<For>` / `<Keyed>` / `<>…</>`（含 `?:`、`&&` 的各个分支） | 页面、组件和 `Show` / `For` / `Keyed` / `AnimatedShow` / `BottomSheet` 的渲染函数都要返回恰好一个节点，这几样放进的是父节点的 children，自己不是节点（runtime-api.md §3.1） | 外面包一层容器，如 `<Column>` |
 | 返回 JSX 的函数在别的路径上返回字面量（`null`、`false`、字符串…）、数组、`cond && <A />`，或裸 `return;` | 同上：这些都不是一个节点 | 条件用 `<Show>`，多个节点包进一个容器 |
 | `async` 函数返回 JSX | 组件同步构建，`async` 组件返回的是 Promise | `resource()` 取数据，`<Show>` 显示 |
 | `import { thunk } from "tinyui-core"`、`import * as ui` 后的 `ui.thunk(…)`（`import type` 不算） | `thunk` 由本 pass 插入，手写的会再被包一层 | 直接写表达式，`text={count()}` |
@@ -76,7 +76,7 @@ h(Text, { text: thunk(() => ("Count: " + count())), color: thunk(() => (theme.pr
 
 例外：
 
-- children 里恰好一个箭头 / 函数表达式（`For` / `Show` / `Keyed` / `BottomSheet` 的渲染函数）合法，原样传为 `children`
+- children 里恰好一个箭头 / 函数表达式（`For` / `Show` / `Keyed` / `AnimatedShow` / `BottomSheet` 的渲染函数）合法，原样传为 `children`
 - `{props.children}`（一个标识符上名为 `children` 的属性访问；`props["children"]`、`make().children`、`a.b.children` 和带运算的写法都不算）合法：组件把自己收到的 children 转交给内置节点（runtime-api.md §3.1）
 
 ## 4. 元素类型

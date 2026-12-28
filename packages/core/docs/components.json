@@ -1173,6 +1173,25 @@
             "layout": true,
             "intrinsics": true,
             "example": "import { For, LazyColumn, PullToRefresh, signal, Text } from \"tinyui-core\";\nimport { ui } from \"tinyui-native\";\n\nexport default function Example(props: { load: () => Promise<string[]> }) {\n    const [rows, setRows] = signal<string[]>([]);\n    // the indicator stays until this settles; the rows on screen stay until the new ones are here\n    async function refresh() {\n        try {\n            setRows(await props.load());\n        } catch {\n            // a failure is this handler's to show\n            void ui.toast(\"Could not refresh\");\n        }\n    }\n    return (\n        <PullToRefresh width=\"fill\" height=\"fill\" onRefresh={refresh}>\n            <LazyColumn width=\"fill\" height=\"fill\">\n                <For each={rows()} key={(row) => row}>\n                    {(row) => <Text text={row()} width=\"fill\" padding={16} />}\n                </For>\n            </LazyColumn>\n        </PullToRefresh>\n    );\n}\n"
+        },
+        {
+            "name": "AnimatedShow",
+            "doc": "The node behind `AnimatedShow`: fades its one child in and out and grows and shrinks it, along the axis of the `Row` or `Column` it is in. Pages use the `AnimatedShow` component of tinyui-core, which builds the child and takes it away once it is hidden.",
+            "props": {
+                "visible": {
+                    "kind": "boolean",
+                    "required": true,
+                    "doc": "true shows the child, false hides it; not animated when the node first appears"
+                }
+            },
+            "events": {
+                "onHidden": {}
+            },
+            "commands": {},
+            "children": true,
+            "layout": false,
+            "intrinsics": true,
+            "example": "import { AnimatedShow, Button, Column, signal, Text } from \"tinyui-core\";\n\nexport default function Example(props: { save: () => Promise<string> }) {\n    // what to tell the user; null while there is nothing to tell\n    const [notice, setNotice] = signal<{ text: string } | null>(null);\n    return (\n        <Column width=\"fill\" padding={16} gap={12}>\n            <AnimatedShow when={notice()}>\n                {/* read `n`, not `notice()`: the text is still there while it fades out, and `notice()` is null by then */}\n                {(n) => <Text text={n().text} color=\"primary\" />}\n            </AnimatedShow>\n            <Button text=\"Save\" onClick={async () => setNotice({ text: await props.save() })} />\n            <Button text=\"Dismiss\" variant=\"text\" onClick={() => setNotice(null)} />\n        </Column>\n    );\n}\n"
         }
     ]
 }

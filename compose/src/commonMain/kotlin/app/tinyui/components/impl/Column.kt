@@ -3,9 +3,7 @@ package app.tinyui.components.impl
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -24,7 +22,7 @@ internal fun ComponentRegistry.ColumnComponent(scope: NodeScope) {
         verticalArrangement = if (scope.get<String>("justify") == "spaceBetween") spaceBetween(scope) else verticalArrangement(scope["justify"]),
         horizontalAlignment = when (scope.get<String>("align")) { "center" -> Alignment.CenterHorizontally; "end" -> Alignment.End; else -> Alignment.Start },
     ) {
-        SpacedChildren(scope, spacer = { Spacer(Modifier.height(it)) }) { child ->
+        SpacedChildren(scope, ShowAxis.Vertical) { child ->
             val weight = if (scroll) Modifier else weightOf(child)?.let { Modifier.weight(it) } ?: Modifier
             if (stretch != Stretch.None && stretches(child, "width")) weight.fillMaxWidth() else weight
         }

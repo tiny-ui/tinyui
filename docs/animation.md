@@ -1,6 +1,6 @@
 # 动画
 
-- 状态：已定并实现（2026-12-28）。prop 清单在 [components.md](./components.md) §2、§3，本文讲分类、约定与取舍
+- 状态：已定并实现（2026-12-28，同日加 §6 `AnimatedShow`）。prop 清单在 [components.md](./components.md) §2、§3，本文讲分类、约定与取舍
 - 来源：[ADR-004](./adr-004-events-and-input-ownership.md)（逐帧状态留 Kotlin）、[ADR-003](./adr-003-kotlin-node-tree-and-registry.md)（节点即重组单元）、[components.md](./components.md) §6（主题的具体值不过桥）
 - 读者：要给组件加动画的人，和要在页面里用动画的人
 
@@ -24,7 +24,7 @@
 | 颜色、位移、旋转等其他数值 prop | 各自的 `animateXxx` | `animate*AsState` | 等第一个需要的页面 |
 | 节点自己显示的内容：`Text` 的文字 | `contentTransition` | `AnimatedContent` | **这次加** |
 | 同上：`Icon` 的图标等 | `contentTransition` | `AnimatedContent` | 等第一个需要的页面 |
-| 一块内容出现、消失 | 容器组件 | `AnimatedVisibility` | 等第一个需要的页面 |
+| 一块内容出现、消失 | 容器组件 `AnimatedShow` | `AnimatedVisibility` | 已有（§6） |
 | 一块内容换成另一块 | 容器组件 | `AnimatedContent` | 等第一个需要的页面 |
 | 列表行增删、换位 | `LazyColumn` 的 prop | `Modifier.animateItem` | 等第一个需要的页面 |
 | 跟手、多段编排 | 专门的 Kotlin 组件 | `Animatable` | 先例 `IndexBar` |
@@ -77,7 +77,7 @@
 
 动画的状态由节点持有（`NodeRenderer.Render`），不在组件调用的 `modifier()` 里：组件在不同分支里各调一次 `modifier()` 也不会打断渐变，宿主注册的组件同样如此。
 
-`opacity` 的语义不变：到 0 之后仍然占位、仍然能点；读屏会跳过它，这是 Compose 对全透明节点的处理，两端相同。能点而读屏找不到的东西不要留在页面上：淡出后不该再点的，同时去掉 `onClick`。要让它让出位置，那是「出现、消失」，等 §2 的容器组件；在那之前用 `Show` 直接去掉。
+`opacity` 的语义不变：到 0 之后仍然占位、仍然能点；读屏会跳过它，这是 Compose 对全透明节点的处理，两端相同。能点而读屏找不到的东西不要留在页面上：淡出后不该再点的，同时去掉 `onClick`。要让它让出位置，那是「出现、消失」，用 §6 的 `AnimatedShow`。
 
 ## 5. 例子：只滚变了的数位
 
@@ -113,13 +113,96 @@ function RollingNumber(props: { text: string; up: boolean; changed: Set<number>;
 
 没有把它做成框架组件：哪些位算变了、用什么颜色、颜色留多久都是业务规则，放在页面里能随热下发改。第二个页面也要时再考虑收进来。
 
-## 6. 以后加容器组件时
+## 6. 出现、消失：`AnimatedShow`
 
-现在不做，先记下约束，免得到时走偏：
+### 6.1 写法
 
-- **`Show`、`Keyed` 不加动画参数**。它们现在的语义是条件一变旧内容立即拆掉，effect 和定时器同时停；加了动画，拆的时机就要看参数
-- 旧内容留到什么时候拆，照 `BottomSheet`：children 是函数，收到当时的值；退场期间保留，不会读到已经置空的数据
-- 与 `BottomSheet` 不同的一点要另外定：出现、消失的一块占布局，退场播完必须真的移除，这需要 Kotlin 告诉 JS 播完了
+```tsx
+// 金额刚才变了多少；null 就是没有要显示的
+const [change, setChange] = signal<{ text: string; up: boolean } | null>(null);
+
+<AnimatedShow when={change()}>
+    {(c) => <Text text={c().text} color={c().up ? "primary" : "error"} />}
+</AnimatedShow>
+```
+
+`setChange({ text: "+1.27", up: true })` 时标签出现，`setChange(null)` 时标签消失。`c()` 是 `change()` 最后一个真值，标签淡出时它还是 `+1.27`。
+
+`when` 为真时内容淡入并展开，为假时淡出并收起，播完后内容真的拆掉、不再占位。没有别的 prop：没有动画种类，没有时长，没有「播完了」的回调（约定 2、3）。
+
+`when` 和 children 的写法与 `Show` 相同，所以要加动画时一般把 `Show` 换成 `AnimatedShow` 就行，注意 §6.2 末尾那条和 §6.4 的限制。`Show`、`Keyed` 本身不加动画参数：它们的语义是条件一变旧内容立即拆掉，effect 和定时器同时停；加了动画，拆的时机就要看参数。
+
+### 6.2 行为
+
+| 情况 | 行为 |
+|---|---|
+| 页面刚打开时 `when` 就为真 | 直接显示，不播（约定 4）。`LazyColumn` 的行滚出去再滚回来也不播 |
+| 为真期间值变了 | 内容不重建，`c()` 跟着变，与 `Show` 相同 |
+| 退场期间 | 内容还在，`c()` 停在最后一个真值；effect 和定时器继续跑，播完才停 |
+| 退场中途又变为真 | 从当前位置转回来（约定 5），内容不重建，里面的状态还在，`c()` 换成新值 |
+| 退场播完后再变为真 | 内容重新建，状态从头开始 |
+| 正在退场的内容 | 读屏读不到（约定 7），也点不到，免得正在消失的按钮被点第二次 |
+| 系统关掉了动画 | 直接出现、直接拆掉 |
+
+**内容里要读参数 `c()`，不要读外面的 `change()`。** 这是和 `Show` 唯一不同、需要页面注意的地方：退场时内容还活着，而 `change()` 已经是空的，`change()!.text` 会抛错。`BottomSheet` 有同样的要求。
+
+### 6.3 动画
+
+按父容器定方向，与 Compose 的缺省相同，页面不选：
+
+| 父容器 | 进场 | 退场 |
+|---|---|---|
+| `Column` | 淡入 + 纵向展开 | 淡出 + 纵向收起 |
+| `Row` | 淡入 + 横向展开 | 淡出 + 横向收起 |
+| 其他 | 淡入 + 两个方向展开 | 淡出 + 两个方向收起 |
+
+尺寸用 `slowSpatialSpec`，透明度用 `slowEffectsSpec`（约定 2）。
+
+### 6.4 布局
+
+目标是页面感觉不到多了一层节点：
+
+- **`gap` 跟着内容一起展开、收起。** Compose 的 `spacedBy` 在这里有个老问题：内容收没了，它两边的间距还在，拆掉的那一刻下面的东西跳一下。我们的 `gap` 是自己画的（`SpacedChildren`），可以按内容露出的比例缩放：每段间距乘以后面那个子节点露出的比例，再乘以它前面露出最多的那个子节点的比例。内容在开头、中间、结尾，沿排列方向都不跳
+- **内容的 `weight` 照常生效**，父容器对齐设成 `stretch` 时也照常拉伸：`Row` / `Column` 越过 `AnimatedShow` 去读里面那个节点。`AnimatedShow` 自己不接受布局 prop，要设就设在内容上，和 `Show` 一样只有一处能写
+
+这几种情况做不到平滑，内容出现或拆掉时会跳一下：
+
+- **内容是 `Row` 里最高的，或 `Column` 里最宽的**。`Row` 里只横向收起，高度一直保持到拆掉，容器的高度那一刻才变小；`Column` 的宽度同理。Compose 的缺省也是这样。要避开就给容器设固定的高度（宽度），或者把它放到 `Column` 里纵向收起
+- 内容设了 `weight`：它的尺寸由父容器分配，收不起来，只有淡入淡出
+- 父容器是 `justify="spaceBetween"`，而消失的是第一个或最后一个
+
+父组件要认子节点类型的地方不能用，仍然用 `Show`：`Select` / `Menu` / `Tabs` / `IndexBar` 的 `Option`、`TabPager` 的 `Tab`、`LazyColumn` 的 `SectionHeader` 与 `IndexBar`。它们只看直接子节点，隔着 `AnimatedShow` 认不出来；`Show` 不是节点，所以没有这个问题。
+
+`AnimatedShow` 不能直接当 `LazyColumn` 的行：收没了的行仍然是一行，两边的间距也在。行的增删归 `LazyColumn` 自己的 prop（§2，还没做）；用在行的里面没有问题。直接放在 `LazyColumn` 下时按 E5 上报，内容照常显示。
+
+### 6.5 实现
+
+`AnimatedShow` 与 `BottomSheet`、`PullToRefresh` 同类：`tinyui-core` 里的一个组件，包着一个同名节点。桥协议不变，每次出现、消失各多一两条消息，动画的每一帧都在 Kotlin。
+
+1. `when` 变为真：JS 建内容、插进节点，节点的 `visible` 设为 true。退场中途变回来时内容还在，只改 `visible`
+2. `when` 变为假：JS 只把 `visible` 设为 false，内容留着
+3. Kotlin 播完退场，发事件 `onHidden`
+4. JS 收到后，**`when` 仍为假才拆内容**；这时又变为真了就忽略这条事件
+
+`onHidden` 按状态发，不按「动画刚结束」这个时刻发：只要 `visible` 为 false、没有动画在播、内容还在，就发。这样两种情况不会漏拆：为真又立刻变假，还没来得及画第一帧；退场时页面切到了后台标签，不在组合里，回来时补发。
+
+有一种极少见的情况不处理：`onHidden` 在路上时，`when` 变为真又变为假，JS 会拿旧事件拆掉内容，第二次退场被截短。最后的状态是对的，只是少播半秒不到的动画，不值得为它给事件加编号。
+
+节点组件用 `AnimatedVisibility` 和 `MutableTransitionState`，初始值取第一次组合时的 `visible`，所以刚打开和滚回来都不播。在 `Row` / `Column` 里，这份状态由容器建、交给子节点用，间距和内容因此是同一段动画。
+
+### 6.6 没做的
+
+| 不做 | 原因 |
+|---|---|
+| `fallback` | 一块换成另一块是另一种动画（`AnimatedContent`），等第一个需要的页面 |
+| 选动画种类（滑入、缩放）、只淡入淡出不收起 | 等第一个需要的页面。只要淡出、不让出位置，用 `opacity` + `animateOpacity` |
+| 列表行的增删 | `LazyColumn` 的 prop，见 §2 |
+
+### 6.7 已验证
+
+`AnimatedShowTest`（iOS 模拟器）：内容在开头、中间、结尾，以及两个连着、全是 `AnimatedShow` 时，容器沿排列方向的尺寸逐帧变化，拆掉前后一样大；刚打开时不播；退场中途反向从原位转回；为真又立刻变假、退场时离开组合再回来、系统关掉动画，都会报 `onHidden`；退场期间点不到、读屏读不到；叠在 `Box` 里时不挡后面的点击；内容的 `weight`、`stretch` 照常生效；看不见之后几帧内就拆。
+
+上机看过（Android 模拟器，示例 App 里的临时页面）：`Column` 和 `Row` 里进出时，后面的内容平滑移动，拆掉时不跳；连点几下中途反向，内容没有重建。
 
 ## 7. 没选的写法
 

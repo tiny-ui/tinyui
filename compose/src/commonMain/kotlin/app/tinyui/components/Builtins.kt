@@ -2,6 +2,7 @@ package app.tinyui.components
 
 import app.tinyui.components.generated.BuiltinSchemas
 import app.tinyui.components.impl.BackHandlerComponent
+import app.tinyui.components.impl.AnimatedShowComponent
 import app.tinyui.components.impl.BottomSheetComponent
 import app.tinyui.components.impl.BoxComponent
 import app.tinyui.components.impl.ButtonComponent
@@ -63,4 +64,5 @@ fun ComponentRegistry.registerBuiltins(): ComponentRegistry = apply {
     register(BuiltinSchemas.TabPager) { scope -> TabPagerComponent(scope) }
     register(BuiltinSchemas.Tab) { scope -> TabComponent(scope) }
     register(BuiltinSchemas.PullToRefresh) { scope -> PullToRefreshComponent(scope) }
+    register(BuiltinSchemas.AnimatedShow) { scope -> AnimatedShowComponent(scope) }
 }

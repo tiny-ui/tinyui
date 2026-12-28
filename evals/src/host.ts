@@ -382,6 +382,12 @@ export class Page {
             fn();
             await drain();
             this.#bridge.flush();
+            // nothing is animated here: what an `AnimatedShow` hides is gone at once, and the page takes it away as on a phone
+            const hidden = [...this.#nodes.values()].filter((n) => n.type === "AnimatedShow" && n.props["visible"] !== true && n.children.length > 0);
+            if (hidden.length === 0) return;
+            for (const n of hidden) this.#bridge.dispatch(n.id, "onHidden", "{}");
+            await drain();
+            this.#bridge.flush();
         } catch (e) {
             const err = e as Error;
             this.errors.push(`E2: ${err.stack ?? err.message}`);

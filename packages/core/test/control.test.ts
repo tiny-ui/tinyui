@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { bridge } from "./host-stub.ts";
 import { drain, mount, tinyui, transaction, unmount } from "./helpers.ts";
-import { BottomSheet, Button, Column, For, h, Keyed, onCleanup, PullToRefresh, Show, signal, Text, thunk, type Children } from "../src/index.ts";
+import { AnimatedShow, BottomSheet, Button, Column, For, h, Keyed, onCleanup, PullToRefresh, Show, signal, Text, thunk, type Children } from "../src/index.ts";
 
 const g = globalThis as Record<string, unknown>;
 afterEach(() => unmount());
@@ -183,6 +183,56 @@ describe("Keyed", () => {
         mount(() => h(Column, null, h(Keyed, { by: undefined }, () => h(Text, { text: "only" }))));
         assert.deepEqual(bridge.ops(), [["c", 1, "Text"], ["p", 1, "text", "only"], ["c", 2, "Column"], ["i", 2, 1, 0], ["i", 0, 2, 0]]);
         unmount();
+    });
+});
+
+describe("AnimatedShow", () => {
+    const show = (props: Record<string, unknown>, render: (value: never) => unknown) =>
+        h(Column, null, h(AnimatedShow as never, props, render as never));
+    const hidden = (node: number) => transaction(() => tinyui().dispatch(node, "onHidden", "{}"));
+
+    it("keeps the content, and the value it reads, until the node has hidden it", () => {
+        const log: string[] = [];
+        mount(() => {
+            const [user, setUser] = signal<{ name: string } | null>(null);
+            g["__setUser"] = setUser;
+            return show({ when: thunk(() => user()) }, (u: () => { name: string }) => {
+                onCleanup(() => log.push("disposed"));
+                return h(Text, { text: thunk(() => u().name) });
+            });
+        });
+        const setUser = g["__setUser"] as (v: unknown) => void;
+        assert.deepEqual(bridge.ops(), [["c", 1, "AnimatedShow"], ["p", 1, "visible", false], ["p", 1, "onHidden", true], ["c", 2, "Column"], ["i", 2, 1, 0], ["i", 0, 2, 0]]);
+        assert.deepEqual(transaction(() => setUser({ name: "a" })), [["c", 3, "Text"], ["p", 3, "text", "a"], ["i", 1, 3, 0], ["p", 1, "visible", true]]);
+        assert.deepEqual(transaction(() => setUser({ name: "b" })), [["p", 3, "text", "b"]], "a new value: the same content");
+        assert.deepEqual(transaction(() => setUser(null)), [["p", 1, "visible", false]]);
+        assert.deepEqual(log, []);
+        assert.deepEqual(hidden(1), [["r", 3]]);
+        assert.deepEqual(log, ["disposed"]);
+        assert.deepEqual(hidden(1), [], "nothing left to take away");
+        assert.deepEqual(transaction(() => setUser({ name: "c" })), [["c", 4, "Text"], ["p", 4, "text", "c"], ["i", 1, 4, 0], ["p", 1, "visible", true]], "content built anew");
+        unmount();
+        assert.deepEqual(log, ["disposed", "disposed"]);
+    });
+
+    it("turns back to the same content, and ignores a report that comes too late", () => {
+        mount(() => {
+            const [text, setText] = signal("a");
+            g["__setText"] = setText;
+            return show({ when: thunk(() => text()) }, (t: () => string) => h(Text, { text: thunk(() => t()) }));
+        });
+        const setText = g["__setText"] as (v: string) => void;
+        assert.deepEqual(bridge.ops().slice(0, 5), [["c", 1, "Text"], ["p", 1, "text", "a"], ["c", 2, "AnimatedShow"], ["p", 2, "visible", true], ["p", 2, "onHidden", true]]);
+        transaction(() => setText(""));
+        assert.deepEqual(transaction(() => setText("b")), [["p", 2, "visible", true], ["p", 1, "text", "b"]]);
+        assert.deepEqual(hidden(2), [], "shown again by now");
+        assert.deepEqual(transaction(() => setText("")), [["p", 2, "visible", false]]);
+        assert.deepEqual(hidden(2), [["r", 1]]);
+        unmount();
+    });
+
+    it("rejects static children", () => {
+        assert.throws(() => mount(() => h(Column, null, h(AnimatedShow as never, { when: true }, h(Text, { text: "static" })))), /children must be a function/);
     });
 });
 

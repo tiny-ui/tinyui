@@ -21,6 +21,7 @@
 | 结构 | `For` | keyed 列表 |
 | | `Show` | 条件分支 |
 | | `Keyed` | 值一换就整块重建 |
+| | `AnimatedShow` | 出现、消失带动画的 `Show`（§4.5） |
 | | `BottomSheet` | 弹层：内容每次打开重建 |
 | | `PullToRefresh` | 下拉刷新：`onRefresh` 返回的 Promise 落定时收起指示器（[pull-to-refresh.md](./pull-to-refresh.md)） |
 | 命令 | `ref()` → `Ref`，`ref.cmd(name, args?)` | 对节点发一次性动作 |
@@ -70,7 +71,7 @@ function effect(fn: () => void): void
 - 创建时**立即同步跑一次**（收集依赖）；此后每当任一依赖变化，在本事务的 flush 阶段重跑
 - 重跑前先解绑全部旧依赖、执行本 effect 登记的 `onCleanup`，再重新收集。条件分支切换后不残留过期订阅
 - 调度：待重跑的 effect 进 FIFO 队列，flush 按入队顺序跑；跑的过程中新入队的在同一次 flush 内继续跑；已被 dispose 的跳过。同一个 effect 在一次 flush 里被重跑超过 100 次视为更新环，抛 E2
-- **必须在同步渲染期内创建**：即在 `mount`、`For` 建行、`Show` 切分支、`Keyed` / `BottomSheet` 建内容、或另一个 effect 的执行期间。此外（异步回调、handler、`.then`）调用直接抛错（ADR-001 §3.7）
+- **必须在同步渲染期内创建**：即在 `mount`、`For` 建行、`Show` 切分支、`Keyed` / `AnimatedShow` / `BottomSheet` 建内容、或另一个 effect 的执行期间。此外（异步回调、handler、`.then`）调用直接抛错（ADR-001 §3.7）
 - 归属：创建时登记到当前 owner（根 / 行 / 分支）；在另一个 effect 执行期间创建的 effect 归属同一个 owner，不归属外层 effect（effect 不拥有 effect）
 
 ### 2.4 `onCleanup`
@@ -131,7 +132,7 @@ type Children = Node | undefined | Children[]    // 组件收到的 props.childr
 
 内置 / 宿主节点的 prop 类型集是封闭的，因为它们全部要变成 patch、函数不过桥；这个限制**只在这里**。
 
-children 展平（数组、`Fragment`、`null` / `false` 忽略）后按顺序发 `i`。**children 在创建后不可变**：结构变化只经 `For` / `Show` / `Keyed`，以及 `BottomSheet` 的内容（§4.4）。
+children 展平（数组、`Fragment`、`null` / `false` 忽略）后按顺序发 `i`。**children 在创建后不可变**：结构变化只经 `For` / `Show` / `Keyed`，以及 `BottomSheet`（§4.4）与 `AnimatedShow`（§4.5）的内容。
 
 **业务组件**（`type` 为函数）：把 props 里 `thunk` 包过的项转成 getter 属性、其余原样复制（**任何值都合法，含函数、对象、数组**：render prop、格式化函数都是普通用法，它们不过桥）、children 放进 `props.children`，调用一次 `type(props)`，返回值原样作为本节点。组件函数：
 
@@ -254,6 +255,27 @@ interface BottomSheetProps<T = boolean> {
 - `children` 不是函数时抛 E2
 
 这是 `For` / `Show` / `Keyed` 之外又一处开作用域的地方（ADR-001「作用域只开在结构边界」）。放在运行时而不是让页面用 `Show` 拼：「条件为假时留着、下次为真时换新」不是 `Show` 的语义，而每个弹层都需要它。
+
+### 4.5 `AnimatedShow`
+
+```tsx
+<AnimatedShow when={notice()}>
+    {(n) => <Text text={n().text} />}
+</AnimatedShow>
+```
+
+```ts
+interface AnimatedShowProps<T> {
+    when: T                                       // 编译器包成 thunk；真值即显示
+    children: (value: () => Truthy<T>) => Node
+}
+```
+
+- 它是一个组件，返回同名的内置节点（动画与布局见 [animation.md](./animation.md) §6），所以能写在任何要一个节点的位置，不像 `Show` 只能放在内置节点的 children 里。节点的 `visible` 是 `!!props.when`，children 是一个长度 0 / 1 的槽位
+- `when` 由假变真时，没有内容就在新 owner 里调 `children(value)` + 发 `i`；上一份还没拆就接着用它
+- `value()` 是最后一个真值：`when` 换成另一个真值时它跟着变、内容不重建，变假时它不变
+- `when` 变假时什么都不拆。节点播完退场发 `onHidden`，这时 `when` 仍为假才 dispose 内容的 owner + 发 `r`；所在 owner dispose 时同样拆
+- `children` 不是函数时抛 E2
 
 ## 5. `ref` + `cmd`
 
