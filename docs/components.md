@@ -45,7 +45,7 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 | 顺序 | prop | 类型 | Modifier |
 |---|---|---|---|
 | 0 | `weight` | number | `weight(f)`，由父 `Row` / `Column` 施加（2026-09-17 加） |
-| 0.5 | `animateSize` | boolean | `animateContentSize()`：内容变多变少时自身尺寸做过渡动画，典型是展开收起的分组（2026-11-26 加）。在尺寸之前，动画的是最终尺寸 |
+| 0.5 | `animateSize` | boolean | `animateContentSize()`：内容变多变少时自身尺寸做过渡动画，典型是展开收起的分组（2026-11-26 加）。快慢取宿主主题（[animation.md](./animation.md) §3）。在尺寸之前，动画的是最终尺寸 |
 | 1 | `width` / `height` | size | `width(dp)` / `fillMaxWidth()` / `wrapContentWidth()` |
 | 1.5 | `invisible` | boolean | Compose 的 `Modifier.visible(false)`：照常测量、占位，但不放置，整棵子树因此不画、不被命中（触摸穿过去）；再清空子树语义（2026-11-02 加） |
 | 1.6 | `opacity` | number（0–1） | `alpha(f)`：节点连同子树按该透明度绘制，在 clip / background / border 之外，背景与边框一起变淡（CSS `opacity`）；仍占位、仍可点，置灰的不可用项要禁用点击请自己不挂 `onClick`（`onClick={ok() ? tap : undefined}`）；越界按 0–1 截断（2026-11-26 加） |

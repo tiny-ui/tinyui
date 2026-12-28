@@ -8,7 +8,7 @@ export type ColorValue = `#${string}` | ColorToken;
 export interface LayoutProps {
     /** share of the parent's remaining main-axis space; only as a direct child of Row / Column */
     weight?: number;
-    /** animates its own size when its content grows or shrinks (Compose animateContentSize), e.g. a section that expands */
+    /** animates its own size when its content grows or shrinks (Compose animateContentSize), at the host theme's speed, e.g. a section that expands */
     animateSize?: boolean;
     /** dp, or fill / wrap */
     width?: number | "fill" | "wrap";

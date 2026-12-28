@@ -20,7 +20,7 @@ Every component takes these besides its own, except the ones marked *no layout p
 | Prop | Type | Default |  |
 | --- | --- | --- | --- |
 | `weight` | `number` |  | share of the parent's remaining main-axis space; only as a direct child of Row / Column |
-| `animateSize` | `boolean` |  | animates its own size when its content grows or shrinks (Compose animateContentSize), e.g. a section that expands |
+| `animateSize` | `boolean` |  | animates its own size when its content grows or shrinks (Compose animateContentSize), at the host theme's speed, e.g. a section that expands |
 | `width` | `number \| "fill" \| "wrap"` |  | dp, or fill / wrap |
 | `height` | `number \| "fill" \| "wrap"` |  | dp, or fill / wrap |
 | `invisible` | `boolean` |  | keeps its room but is not drawn, tapped or read (CSS visibility: hidden, Android INVISIBLE); for a node that should not take room, do not render it |
