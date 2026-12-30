@@ -302,6 +302,7 @@ object BuiltinSchemas {
         type = "Select",
         props = mapOf(
             "value" to PropSpec.Str(default = null, required = false, initial = false),
+            "selectedIcon" to PropSpec.IconSpec(required = false, initial = false),
             "placeholder" to PropSpec.Str(default = "", required = false, initial = false),
             "label" to PropSpec.Str(default = null, required = false, initial = false),
             "enabled" to PropSpec.Bool(default = true, required = false, initial = false),
@@ -386,6 +387,8 @@ object BuiltinSchemas {
         type = "Menu",
         props = mapOf(
             "open" to PropSpec.Bool(default = null, required = true, initial = false),
+            "value" to PropSpec.Str(default = null, required = false, initial = false),
+            "selectedIcon" to PropSpec.IconSpec(required = false, initial = false),
         ),
         events = mapOf(
             "onSelect" to mapOf("value" to FieldSpec.Str),

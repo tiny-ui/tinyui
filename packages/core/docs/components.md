@@ -588,6 +588,7 @@ Takes children. Takes the [layout props](#layout-props).
 | Prop | Type | Default |  |
 | --- | --- | --- | --- |
 | `value` | `string` |  | value of the chosen Option; unset or unmatched shows the placeholder (not `selected`, the common selectable-container prop) |
+| `selectedIcon` | `string` icon |  | icon before the chosen Option in the open menu, such as a check, on top of M3's highlight; the other options keep its room, so the texts line up |
 | `placeholder` | `string` | `""` |  |
 | `label` | `string` |  |  |
 | `enabled` | `boolean` | `true` |  |
@@ -743,13 +744,15 @@ export default function Example() {
 
 ## Menu
 
-M3 dropdown menu next to its parent, which is the anchor; the items are its `Option` children. Shown while `open`; a pick (`onSelect`) or a tap outside (`onDismiss`) has already closed it when reported, and it stays closed until `open` goes false and true again.
+M3 dropdown menu next to its parent, which is the anchor; the items are its `Option` children. Shown while `open`; a pick or a tap outside has already closed it when reported, and it stays closed until `open` goes false and true again. `onDismiss` reports both, so that is the one place to set `open` false; a pick reports `onSelect` first. With `value` it is a choice of one that shows the current pick; without, a list of actions.
 
 Takes children. *No layout props.*
 
 | Prop | Type | Default |  |
 | --- | --- | --- | --- |
 | `open` | `boolean` | **required** |  |
+| `value` | `string` |  | value of the chosen Option, highlighted as M3 does; a value that no Option has highlights none (such as "" while nothing is chosen). Unset, the items are actions and none is ever chosen |
+| `selectedIcon` | `string` icon |  | icon before the chosen Option, such as a check, on top of the highlight; the other options keep its room, so the texts line up. Only with `value` |
 
 | Event | Payload |  |
 | --- | --- | --- |
@@ -758,6 +761,7 @@ Takes children. *No layout props.*
 
 ```tsx
 import { Icon, Menu, Option, Row, signal, Text } from "tinyui-core";
+import check from "@material-symbols/svg-400/outlined/check.svg";
 import arrowDown from "@material-symbols/svg-400/outlined/keyboard_arrow_down.svg";
 
 export default function Example() {
@@ -768,7 +772,7 @@ export default function Example() {
         <Row role="button" align="center" gap={4} padding={8} onClick={() => setOpen(true)}>
             <Text text={`Sort: ${sort()}`} style="labelLarge" />
             <Icon icon={arrowDown} size={20} />
-            <Menu open={open()} onDismiss={() => setOpen(false)} onSelect={(e) => { setOpen(false); setSort(e.value); }}>
+            <Menu open={open()} value={sort()} selectedIcon={check} onDismiss={() => setOpen(false)} onSelect={(e) => setSort(e.value)}>
                 <Option value="newest" text="Newest first" />
                 <Option value="oldest" text="Oldest first" />
             </Menu>

@@ -55,7 +55,7 @@ export default function Form() {
                     <Icon icon={language} size={20} />
                     <Text text={lang()} style="labelLarge" />
                     <Icon icon={arrowDown} size={20} />
-                    <Menu open={menuOpen()} onDismiss={() => setMenuOpen(false)} onSelect={(e) => { setMenuOpen(false); setLang(e.value); }}>
+                    <Menu open={menuOpen()} value={lang()} selectedIcon={check} onDismiss={() => setMenuOpen(false)} onSelect={(e) => setLang(e.value)}>
                         <Option value="English" text="English" />
                         <Option value="中文" text="中文" />
                     </Menu>

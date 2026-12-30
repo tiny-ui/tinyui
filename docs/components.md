@@ -123,7 +123,7 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 | `Checkbox` | `checked`（必填）、`enabled` | `onClick` | | |
 | `TextField` | `initialText`、`autoFocus`（initial）、`placeholder`、`singleLine`、`variant`（outlined / plain）、`style`（同 `Text`）、`size`（`small`，见 §6）、`keyboard`、`grouping`、`secure`（缺省跟 `keyboard="password"`）、`error`、`supportingText`、`prefixText`、`prefixIcon`（`icon` 类型）、`trailingIconSize`（dp，同 `prefixIconSize`）、`prefixIconSize`（dp，不设用图标自带的 24dp）、`prefixBackground`（颜色）、`trailingIcon`（`icon` 类型）、`imeAction`（done / next）、`maxLength`（0 = 不限）、`autofill`（oneTimeCode；不设交给系统） | `onChange{text}`、`onCommit{text}`（IME 动作或失焦）、`onFocusChange{focused}`、`onTrailingClick`、`onPrefixClick` | `setText{text}`、`focus`、`blur` | |
 | `CodeField` | `autoFocus`（只认创建时的值）、`length`（1–12，默认 6）、`secure`、`enabled`、`error`、`autofill`（none / oneTimeCode） | `onChange{text}`、`onComplete{text}`（填满最后一格） | `setText{text}`、`focus`、`clear` | |
-| `Select` | `value`、`placeholder`、`label`、`enabled`、`size`（`small`，见 §6） | `onSelect{value}`、`onClick` | | 是：`Option` |
+| `Select` | `value`、`selectedIcon`（`icon` 类型，见 `Menu`）、`placeholder`、`label`、`enabled`、`size`（`small`，见 §6） | `onSelect{value}`、`onClick` | | 是：`Option` |
 | `Option` | `value`（必填）、`text`（必填）；不接受布局 prop；`Select`、`Menu`、`Tabs` 与 `IndexBar` 读它 | | | |
 | `Image` | `src`（必填：页面 import 的图片，或 https 地址）、`contentScale`（fit / crop / fill，默认 fit）、`label`（读屏文字；不设是装饰图）；宽高用布局 prop，必须给 | | | |
 | `LazyColumn` | `gap` | `onReachEnd`、`onScrollEnd{index}` | `scrollTo{index}` | 是，通常是一个 `<For>`；`SectionHeader` 是吸顶的行，`IndexBar` 不是行 |
@@ -136,7 +136,7 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 | `Popover` | `open`（必填）、`placement`（above / below，默认 below）、`matchAnchorWidth`；不接受布局 prop | `onDismiss`（点了弹层外面） | | 是：卡片的内容 |
 | `TopAppBar` | `title`、`backIcon`（`icon` 类型，设了才有返回按钮）、`backLabel`（返回按钮的读屏名）、`backIconSize`（dp，返回图标的尺寸；不设用图标自带的 24dp） | | | 是：右侧的操作 |
 | `BackHandler` | `enabled`（默认 true）；不接受布局 prop | `onBack` | | |
-| `Menu` | `open`（必填）；不接受布局 prop | `onSelect{value}`、`onDismiss`（点了菜单外面） | | 是：`Option` |
+| `Menu` | `open`（必填）、`value`（当前选中的 `Option` 的 value；不设就是动作菜单）、`selectedIcon`（`icon` 类型，选中项前的图标）；不接受布局 prop | `onSelect{value}`、`onDismiss`（菜单已自己关上：选中了一项或点了外面） | | 是：`Option` |
 | `Tabs` | `value`（选中的 `Option` 的 value；不设或对不上就一个都不选） | `onSelect{value}` | | 是：`Option` |
 | `TabPager` | `initialValue`（起始栏的 `value`，只在挂载时读）、`scrollable`（缺省 false：标签等分；true 时标签按文字定宽、标签栏可横向滚动）、`swipe`（缺省 true） | `onChange{value}` | `select{value}` | 是：`Tab` |
 | `Tab` | `value`（必填）、`text`（必填）；不接受布局 prop；只在 `TabPager` 的直接 children 里起作用 | | | 是：这一栏的内容 |
@@ -254,14 +254,16 @@ const [leaving, setLeaving] = signal(false);
 <BackHandler enabled={dirty()} onBack={async () => { if (await ui.confirm({ message: t("leave") })) navigation.pop(); }} />
 ```
 
-`Menu` 是锚在父节点上的 M3 下拉菜单（2026-10-29 加，注册流程的语言切换触发）。锚点规则同 `Popover`：放进触发它的那个节点里，触发器带 `gap` 也不会因它多出一份间距。菜单项是 `Option` children，与 `Select` 同一份数据写法；`Select` 是表单字段（输入框外观、显示选中值），`Menu` 是点了才出现的一组动作或选项，触发器长什么样由页面写。开关归页面，但选中一项或点外面时菜单当场收起再上报，与 `BottomSheet` 同一模式：之后要 `open` 先变 false 再变 true 才会再打开，所以两个事件里都把 `open` 置回 false。不做：图标、分组、勾选标记、子菜单。
+`Menu` 是锚在父节点上的 M3 下拉菜单（2026-10-29 加，注册流程的语言切换触发）。锚点规则同 `Popover`：放进触发它的那个节点里，触发器带 `gap` 也不会因它多出一份间距。菜单项是 `Option` children，与 `Select` 同一份数据写法；`Select` 是表单字段（输入框外观、显示选中值），`Menu` 是点了才出现的一组动作或选项，触发器长什么样由页面写。开关归页面，但选中一项或点外面时菜单当场收起再上报，与 `BottomSheet` 同一模式：之后要 `open` 先变 false 再变 true 才会再打开。两种收起都报 `onDismiss`，`open` 只在那里置回 false；选中时先报 `onSelect`（2026-12-30 改，原来选中不报 `onDismiss`，页面在 `onSelect` 里漏写就再也打不开）。页面自己把 `open` 置回 false 不报。
+
+设了 `value` 就是单选菜单（2026-12-30 加，首页余额的币种切换触发）：对上的那项由 M3 高亮，读屏念「已选中」，页面在 `onSelect` 里写回；对不上任何 `Option` 就一个都不选，比如还没选时的 `""`；`""` 不特殊，有 `Option` 的 value 是 `""`（如「全部」）时照样选中它。不设 `value` 是动作菜单，没有选中态。框架不内置对勾：要的话页面用 `selectedIcon` 传图标，画在选中项前面，其他项留出同样的空位，文字保持对齐。图标是整个菜单一个，不放在 `Option` 上：选中了谁已经由 `value` 说了。`Select` 展开的列表同样高亮当前项，也有 `selectedIcon`。不做：每项各自的图标、分组、子菜单。
 
 ```tsx
 const [open, setOpen] = signal(false);
 <Row role="button" onClick={() => setOpen(true)} align="center" gap={4}>
     <Icon icon={globe} size={20} />
     <Text text={languageName()} />
-    <Menu open={open()} onDismiss={() => setOpen(false)} onSelect={(e) => { setOpen(false); setLanguage(e.value); }}>
+    <Menu open={open()} value={language()} selectedIcon={check} onDismiss={() => setOpen(false)} onSelect={(e) => setLanguage(e.value)}>
         <Option value="en" text="English" />
         <Option value="zh" text="简体中文" />
     </Menu>
