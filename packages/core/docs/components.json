@@ -831,6 +831,10 @@
                     "kind": "string",
                     "doc": "value of the chosen Option; unset or unmatched shows the placeholder (not `selected`, the common selectable-container prop)"
                 },
+                "selectedIcon": {
+                    "kind": "icon",
+                    "doc": "icon before the chosen Option in the open menu, such as a check, on top of M3's highlight; the other options keep its room, so the texts line up"
+                },
                 "placeholder": {
                     "kind": "string",
                     "default": ""
@@ -963,11 +967,19 @@
         },
         {
             "name": "Menu",
-            "doc": "M3 dropdown menu next to its parent, which is the anchor; the items are its `Option` children. Shown while `open`; a pick (`onSelect`) or a tap outside (`onDismiss`) has already closed it when reported, and it stays closed until `open` goes false and true again.",
+            "doc": "M3 dropdown menu next to its parent, which is the anchor; the items are its `Option` children. Shown while `open`; a pick or a tap outside has already closed it when reported, and it stays closed until `open` goes false and true again. `onDismiss` reports both, so that is the one place to set `open` false; a pick reports `onSelect` first. With `value` it is a choice of one that shows the current pick; without, a list of actions.",
             "props": {
                 "open": {
                     "kind": "boolean",
                     "required": true
+                },
+                "value": {
+                    "kind": "string",
+                    "doc": "value of the chosen Option, highlighted as M3 does; unmatched highlights none (use \"\" while nothing is chosen). Unset, the items are actions and none is ever chosen"
+                },
+                "selectedIcon": {
+                    "kind": "icon",
+                    "doc": "icon before the chosen Option, such as a check, on top of the highlight; the other options keep its room, so the texts line up. Only with `value`"
                 }
             },
             "events": {
@@ -982,7 +994,7 @@
             "children": true,
             "layout": false,
             "intrinsics": true,
-            "example": "import { Icon, Menu, Option, Row, signal, Text } from \"tinyui-core\";\nimport arrowDown from \"@material-symbols/svg-400/outlined/keyboard_arrow_down.svg\";\n\nexport default function Example() {\n    const [open, setOpen] = signal(false);\n    const [sort, setSort] = signal(\"newest\");\n    return (\n        // the parent is the anchor: the menu drops from this Row\n        <Row role=\"button\" align=\"center\" gap={4} padding={8} onClick={() => setOpen(true)}>\n            <Text text={`Sort: ${sort()}`} style=\"labelLarge\" />\n            <Icon icon={arrowDown} size={20} />\n            <Menu open={open()} onDismiss={() => setOpen(false)} onSelect={(e) => { setOpen(false); setSort(e.value); }}>\n                <Option value=\"newest\" text=\"Newest first\" />\n                <Option value=\"oldest\" text=\"Oldest first\" />\n            </Menu>\n        </Row>\n    );\n}\n"
+            "example": "import { Icon, Menu, Option, Row, signal, Text } from \"tinyui-core\";\nimport check from \"@material-symbols/svg-400/outlined/check.svg\";\nimport arrowDown from \"@material-symbols/svg-400/outlined/keyboard_arrow_down.svg\";\n\nexport default function Example() {\n    const [open, setOpen] = signal(false);\n    const [sort, setSort] = signal(\"newest\");\n    return (\n        // the parent is the anchor: the menu drops from this Row\n        <Row role=\"button\" align=\"center\" gap={4} padding={8} onClick={() => setOpen(true)}>\n            <Text text={`Sort: ${sort()}`} style=\"labelLarge\" />\n            <Icon icon={arrowDown} size={20} />\n            <Menu open={open()} value={sort()} selectedIcon={check} onDismiss={() => setOpen(false)} onSelect={(e) => setSort(e.value)}>\n                <Option value=\"newest\" text=\"Newest first\" />\n                <Option value=\"oldest\" text=\"Oldest first\" />\n            </Menu>\n        </Row>\n    );\n}\n"
         },
         {
             "name": "Tabs",

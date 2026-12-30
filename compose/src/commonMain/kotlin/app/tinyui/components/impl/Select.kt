@@ -3,7 +3,6 @@ package app.tinyui.components.impl
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -17,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import app.tinyui.components.IconValue
 import app.tinyui.components.NodeScope
 import app.tinyui.components.textFieldStyle
 
@@ -35,7 +35,8 @@ internal fun SelectComponent(scope: NodeScope) {
     val pageOpens = scope.has("onClick")
     // disabled, or taken over by the page, while open: the menu goes, so nothing can be picked from it any more
     if ((!enabled || pageOpens) && expanded) expanded = false
-    val chosen = options.firstOrNull { it.first == selected }?.second ?: ""
+    val chosenIndex = options.indexOfFirst { it.first == selected }
+    val chosen = options.getOrNull(chosenIndex)?.second ?: ""
     val size = scope.get<String>("size")
     val style = textFieldStyle(size)
     val label = scope.get<String>("label")?.takeIf { it.isNotEmpty() }
@@ -55,9 +56,10 @@ internal fun SelectComponent(scope: NodeScope) {
             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled)// a floating label sits on the top border and adds to the height, so the box is no longer one line and its padding
                 .fillMaxWidth().fieldMinHeight(style, singleLine = label == null).smallFieldCap(style, size, singleLine = label == null),
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            for ((value, text) in options) {
-                DropdownMenuItem(text = { Text(text) }, enabled = enabled, onClick = { expanded = false; if (scope.has("onSelect")) scope.dispatch("onSelect", payload("value", value)) })
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, shape = menuShape, containerColor = menuColor) {
+            MenuOptions(options, chosenIndex, scope.get<IconValue>("selectedIcon"), enabled) { value ->
+                expanded = false
+                if (scope.has("onSelect")) scope.dispatch("onSelect", payload("value", value))
             }
         }
     }

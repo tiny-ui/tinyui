@@ -187,7 +187,7 @@ export class Page {
 
     /**
      * The user picks the choice labelled [text] in [container]: a tab of `Tabs` or `TabPager`, an item of an open
-     * `Menu`, a choice of a `Select`. The page hears the value it gave that choice.
+     * `Menu`, a choice of a `Select`. The page hears the value it gave that choice; a `Menu` then reports that it closed.
      */
     async choose(container: UINode, text: string): Promise<void> {
         const kind = container.type === "TabPager" ? "Tab" : "Option";
@@ -199,7 +199,13 @@ export class Page {
             this.#tabs.set(container.id, value);
             if (container.props["onChange"] === true) await this.fire(container, "onChange", { value });
         } else {
+            // both leave the real menu at once, whatever the page does with the first
+            const dismisses = container.type === "Menu" && container.props["onDismiss"] === true;
             await this.fire(container, "onSelect", { value });
+            if (dismisses) {
+                await this.#entry(() => this.#bridge.dispatch(container.id, "onDismiss", "{}"));
+                await this.#rest();
+            }
         }
     }
 
