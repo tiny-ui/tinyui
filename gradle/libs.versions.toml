@@ -1,6 +1,6 @@
 [versions]
 agp = "9.4.1"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 composeMultiplatform = "1.13.0"
 # 独立版本线，须与 composeMultiplatform 同代
 composeMaterial3 = "1.13.0"
@@ -11,22 +11,22 @@ android-minSdk = "24"
 android-compileSdk = "37"
 android-compileSdkMinor = "1"
 android-targetSdk = "37"
-androidxActivityCompose = "1.13.0"
+androidxActivityCompose = "1.13.1"
 # 与 composeMultiplatform 带来的 androidx.lifecycle 同版本
 androidxLifecycle = "2.11.0"
 # 与 composeMultiplatform 的 ui 依赖的同版本：BackHandler 接系统返回
 navigationevent = "1.1.0"
-androidxCore = "1.16.0"
+androidxCore = "1.20.0"
 kotlinxCoroutines = "1.11.0"
-kotlinxSerialization = "1.11.0"
+kotlinxSerialization = "1.13.0"
 quickjsKmp = "0.2.0"
 vanniktechMavenPublish = "0.37.0"
 binaryCompatibilityValidator = "0.18.2"
-okio = "3.18.2"
-ktor = "3.6.0"
+okio = "3.19.0"
+ktor = "3.6.3"
 # Image: loading, memory / disk cache, network through the ktor client the core already ships (docs/components.md §3)
-# 3.6.3 is built against an older Skiko than Compose 1.13 brings, hence the "Skiko dependencies" build warning; 3.7.0 matches but its klibs need Kotlin 2.5
-coil = "3.6.3"
+# built against one exact Skiko version: upgrade together with composeMultiplatform
+coil = "3.7.0"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
