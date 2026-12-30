@@ -81,6 +81,13 @@ class MenuTest {
         onNodeWithText("Dollar").assertIsNotSelected()
     }
 
+    /** An empty value is a value like any other: a filter's "All" can have it. */
+    @Test
+    fun anEmptyValueSelectsTheOptionThatHasIt() = menu(""",["p",2,"value",""]""", all = listOf("" to "All", "cny" to "Yuan")) {
+        onNodeWithText("All").assertIsSelected()
+        onNodeWithText("Yuan").assertIsNotSelected()
+    }
+
     /** Without `value` the items are actions: nothing says selected or not selected, and an icon has nobody to mark. */
     @Test
     fun withoutAValueTheItemsAreActions() = menu(""",["p",2,"selectedIcon","$icon"]""") {
@@ -145,6 +152,14 @@ class MenuTest {
         onNodeWithText("Dollar").performClick()
         waitForIdle()
         assertEquals(listOf("onSelect" to """{"value":"usd"}"""), dispatched)
+    }
+
+    @Test
+    fun selectWithAnEmptyValueMarksTheOptionThatHasIt() = select(""",["p",1,"value",""]""", all = listOf("" to "All", "cny" to "Yuan")) {
+        onNodeWithText("All").performClick()
+        waitForIdle()
+        onNode(hasText("All") and isSelected()).assertExists()
+        onNodeWithText("Yuan").assertIsNotSelected()
     }
 
     /** An unset `value` shows the placeholder, so the menu must not mark the option whose own value is empty. */

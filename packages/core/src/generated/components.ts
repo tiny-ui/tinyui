@@ -541,7 +541,7 @@ export interface MenuDismissPayload {
 /** M3 dropdown menu next to its parent, which is the anchor; the items are its `Option` children. Shown while `open`; a pick or a tap outside has already closed it when reported, and it stays closed until `open` goes false and true again. `onDismiss` reports both, so that is the one place to set `open` false; a pick reports `onSelect` first. With `value` it is a choice of one that shows the current pick; without, a list of actions. */
 export interface MenuProps {
     open: boolean;
-    /** value of the chosen Option, highlighted as M3 does; unmatched highlights none (use "" while nothing is chosen). Unset, the items are actions and none is ever chosen */
+    /** value of the chosen Option, highlighted as M3 does; a value that no Option has highlights none (such as "" while nothing is chosen). Unset, the items are actions and none is ever chosen */
     value?: string;
     /** icon before the chosen Option, such as a check, on top of the highlight; the other options keep its room, so the texts line up. Only with `value` */
     selectedIcon?: string;

@@ -751,7 +751,7 @@ Takes children. *No layout props.*
 | Prop | Type | Default |  |
 | --- | --- | --- | --- |
 | `open` | `boolean` | **required** |  |
-| `value` | `string` |  | value of the chosen Option, highlighted as M3 does; unmatched highlights none (use "" while nothing is chosen). Unset, the items are actions and none is ever chosen |
+| `value` | `string` |  | value of the chosen Option, highlighted as M3 does; a value that no Option has highlights none (such as "" while nothing is chosen). Unset, the items are actions and none is ever chosen |
 | `selectedIcon` | `string` icon |  | icon before the chosen Option, such as a check, on top of the highlight; the other options keep its room, so the texts line up. Only with `value` |
 
 | Event | Payload |  |

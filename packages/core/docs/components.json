@@ -975,7 +975,7 @@
                 },
                 "value": {
                     "kind": "string",
-                    "doc": "value of the chosen Option, highlighted as M3 does; unmatched highlights none (use \"\" while nothing is chosen). Unset, the items are actions and none is ever chosen"
+                    "doc": "value of the chosen Option, highlighted as M3 does; a value that no Option has highlights none (such as \"\" while nothing is chosen). Unset, the items are actions and none is ever chosen"
                 },
                 "selectedIcon": {
                     "kind": "icon",
