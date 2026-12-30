@@ -77,6 +77,7 @@
 | 流式响应 / SSE、上传下载、请求缓存 | ADR-007 §3.1 | 第一个需要的页面。WebSocket 已完成（2026-12-17，第一个需要订阅服务端推送的页面触发，[native-api.md](./native-api.md) §18；文本帧、不带宿主身份），同时加了 `setInterval`（[runtime-api.md](./runtime-api.md) §7） |
 | 会话之外的身份模型（多账号等） | ADR-007 §3.5 | 出现这类宿主 |
 | ~~`weight`~~ / `alignSelf` 等需要父作用域的布局 prop | components.md §2 | `weight`、`border`、`Column` / `Row` 的 `scroll` 已加（2026-09-17，TrendingAI 订阅页触发）；`alignSelf` 等需求 |
+| 页面按可用宽度安排布局。2026-12-30 讨论，**未定**。场景：一排入口 4 个以内均分，超过 4 个横向滚动、一屏露出 4 个半。现状：`scroll` 的主轴上 `weight` 无效，页面也读不到宽度。讨论过的思路，可以组合：① `Row` 加「一屏露几个」的 prop：Kotlin 布局时算，同一帧算对；只管这一类场景。② `width` / `height` 支持份数 `"a/b"`：按容器分份并扣 `gap`，同一帧算对，不增加过桥；要区分主轴与交叉轴，并处理好 `AnimatedShow`、`stretch`；不能用来切换结构。③ 页面级 `viewport()`：读 `TinyUIPage` 的可用宽度，可切换结构；挂载要等首次布局，等待不能算进 5 秒的加载超时（否则误报 `E6`，会触发热下发回滚）；打开后宽度再变会晚一两帧。④ 读任意容器的宽度：最灵活；JS 在独立线程，要么晚一帧，要么让 UI 线程等 JS（与 ADR-002 冲突）。业界调研与性能评估见 [available-width.md](./available-width.md) | [#177](https://github.com/tiny-ui/tinyui/issues/177) | 待继续讨论 |
 
 ## 建议顺序与里程碑
 
