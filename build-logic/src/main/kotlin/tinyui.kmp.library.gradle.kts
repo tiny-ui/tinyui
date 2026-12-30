@@ -10,7 +10,11 @@ val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
 
 kotlin {
     android {
-        compileSdk = libs.findVersion("android-compileSdk").get().requiredVersion.toInt()
+        compileSdk {
+            version = release(libs.findVersion("android-compileSdk").get().requiredVersion.toInt()) {
+                minorApiLevel = libs.findVersion("android-compileSdkMinor").get().requiredVersion.toInt()
+            }
+        }
         minSdk = libs.findVersion("android-minSdk").get().requiredVersion.toInt()
         withHostTestBuilder {}
         compilations.configureEach {

@@ -61,6 +61,14 @@ kotlin.sourceSets.commonMain.dependencies {
 
 预发布版本可能只发在 Central 的 snapshot 仓库，见 §6。
 
+Android 模块的 `compileSdk` 须不低于 37.1（tinyui 带入的 Compose 1.13 的要求，低了构建报错；`minSdk`、`targetSdk` 不受影响）：
+
+```kotlin
+compileSdk { version = release(37) { minorApiLevel = 1 } }
+```
+
+接入 iOS 的工程，Kotlin 须不低于 2.5.0：tinyui 的 iOS 库由 2.5 编译，更旧的编译器读不了。
+
 ### 2.2 声明内置包
 
 ```kotlin
