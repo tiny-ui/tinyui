@@ -141,7 +141,7 @@ QuickJS 没有 `Intl`：复数、本地化数字与日期第一批不做，触�
 
 选 C，且不另建图标包：`tinyui build` 给 esbuild 加 `.svg` 加载器，页面直接 import SVG 文件（Material Symbols 用现成的 `@material-symbols/svg-400`，Apache 2.0；设计师给的 `.svg` 同样），构建期转成字符串 `"<viewBox>|<d>"`，描边图标（Lucide 这类 `fill="none"` + `stroke`）为 `"<viewBox>|<d>|<线宽>"`（prop 不过桥对象，patch-protocol.md §4）。渐变、位图、多色、`transform` 在构建期报错。少维护一个要跟上游、要发版的包，图标来源也不限一套。Kotlin 按字符串缓存解析结果。服务端 key 到图标的映射搬进页面，新 key 发包即可。多色与位图归 Image 管线。
 
-`Loading` 用 M3 Expressive 的 `LoadingIndicator`（实验 API，Compose 升级时框架跟进），只做不定进度。它只在 CMP material3 的 alpha 线上有（稳定版停在 1.9.x），所以 core 库依赖与 CMP 同代的 `material3` alpha（1.12.0-alpha03），宿主本来也须与 CMP 同代。
+`Loading` 用 M3 Expressive 的 `LoadingIndicator`（实验 API，Compose 升级时框架跟进），只做不定进度。core 库依赖与 CMP 同代的 `material3`（1.13.0 起有正式版，之前只在 alpha 线上有），宿主本来也须与 CMP 同代。
 
 同时为可点击容器补无障碍语义：公共 prop `role` 与 `selected`（components.md §2），订阅页的选档卡片由此成为读屏的一个"单选、已选中"节点，与原生版等价。
 
