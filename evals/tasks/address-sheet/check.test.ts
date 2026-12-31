@@ -37,9 +37,11 @@ test("Keep and a dismissal both close the sheet and remove nothing", async () =>
 
     await page.click(removeButtons(page)[2]!);
     assert.deepEqual(asking(page), ["Remove Parents?"], "the sheet asks about the address tapped this time");
-    await page.fire(page.one("BottomSheet"), "onDismiss");
-    assert.equal(page.all("BottomSheet").length, 0, "a dismissal closes the sheet");
+    await page.dismiss(page.one("BottomSheet"));
     assert.deepEqual(listed(page), NAMES);
+    // the sheet is gone by itself; a page that did not hear of it can never open it again
+    await page.click(removeButtons(page)[0]!);
+    assert.deepEqual(asking(page), ["Remove Home?"], "the sheet opens again after a dismissal");
     clean(page);
 });
 

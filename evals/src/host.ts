@@ -103,6 +103,8 @@ export class Page {
     #refreshing = new Set<number>();
     /** The open nodes of [MODAL], in the order they opened: the last one is on top. */
     #modals = new Set<UINode>();
+    /** Those the user closed while the page still says `open`: the real ones stay away until `open` goes false and true. */
+    #dismissed = new Set<UINode>();
     #queue: { name: string; cbId: number; args: Record<string, unknown> }[] = [];
     #timers: { cbId: number; at: number }[] = [];
     #now = 0;
@@ -170,7 +172,7 @@ export class Page {
         const out: UINode[] = [];
         const walk = (node: UINode) => {
             if (node.props["invisible"] === true) return;
-            if (FLOATING.has(node.type) && node.props["open"] !== true) return;
+            if (FLOATING.has(node.type) && !this.#showing(node)) return;
             if (node.type === "Option" && node.parent?.type === "Select") return;
             out.push(node);
             if (node.type === "Tab" && node.parent?.type === "TabPager" && this.showing(node.parent) !== node.props["value"]) return;
@@ -178,6 +180,11 @@ export class Page {
         };
         this.container.children.forEach(walk);
         return out;
+    }
+
+    /** Whether a floating node is up: the page opened it, and the user has not closed it since. */
+    #showing(node: UINode): boolean {
+        return node.props["open"] === true && !this.#dismissed.has(node);
     }
 
     /** The value of the tab a `TabPager` is on: where the user or the page's `select` command last took it, else where it started. */
@@ -195,7 +202,7 @@ export class Page {
         const kind = container.type === "TabPager" ? "Tab" : "Option";
         const choice = container.children.find((c) => c.type === kind && c.props["text"] === text);
         if (!choice) throw new Error(`${container.type} #${container.id} has no ${kind} labelled ${JSON.stringify(text)}. On screen:\n${this.dump()}`);
-        if (container.type === "Menu" && container.props["open"] !== true) throw new Error(`Menu #${container.id} is closed: a user cannot pick from it`);
+        if (container.type === "Menu" && !this.#showing(container)) throw new Error(`Menu #${container.id} is closed: a user cannot pick from it`);
         const value = choice.props["value"];
         if (container.type === "TabPager") {
             this.#tabs.set(container.id, value);
@@ -203,6 +210,7 @@ export class Page {
         } else {
             // both leave the real menu at once, whatever the page does with the first
             const dismisses = container.type === "Menu" && container.props["onDismiss"] === true;
+            if (container.type === "Menu") this.#dismissed.add(container);
             await this.fire(container, "onSelect", { value });
             if (dismisses) {
                 await this.#entry(() => this.#bridge.dispatch(container.id, "onDismiss", "{}"));
@@ -251,8 +259,20 @@ export class Page {
         if (!target || target.props[event] !== true) throw new Error(`${node.type} #${node.id} has no ${event} handler, so nothing would happen. On screen:\n${this.dump()}`);
         if (target.props["enabled"] === false) throw new Error(`${target.type} #${target.id} is disabled: a user cannot ${event} it`);
         const id = target.id;
+        if (event === "onDismiss" && MODAL.has(target.type)) this.#dismissed.add(target);
         await this.#entry(() => this.#bridge.dispatch(id, event, JSON.stringify(payload)));
         await this.#rest();
+    }
+
+    /**
+     * The user closes an open sheet, dialog or menu: a tap outside, a swipe, system back. It goes whatever the page does,
+     * then says so (`onDismiss`) if the page listens. A page that leaves `open` true cannot open it again.
+     */
+    async dismiss(node: UINode): Promise<void> {
+        if (!MODAL.has(node.type)) throw new Error(`${node.type} #${node.id} is not something a user can close`);
+        if (!this.#showing(node)) throw new Error(`${node.type} #${node.id} is closed already. On screen:\n${this.dump()}`);
+        if (node.props["onDismiss"] === true) await this.fire(node, "onDismiss");
+        else this.#dismissed.add(node);
     }
 
     /** A tap. */
@@ -287,7 +307,7 @@ export class Page {
         const visible = this.visible();
         const modal = [...this.#modals].filter((n) => visible.includes(n)).at(-1);
         if (modal) {
-            if (modal.props["onDismiss"] === true) await this.fire(modal, "onDismiss");
+            await this.dismiss(modal);
             return true;
         }
         const handler = visible.filter((n) => n.type === "BackHandler" && n.props["enabled"] !== false && n.props["onBack"] === true).at(-1);
@@ -466,10 +486,13 @@ export class Page {
             if (kind === "p") {
                 if (c === null) delete node.props[String(b)];
                 else node.props[String(b)] = c;
-                if (b === "open" && MODAL.has(node.type)) c === true ? this.#modals.add(node) : this.#modals.delete(node);
+                if (b === "open" && MODAL.has(node.type)) {
+                    if (c === true) this.#modals.add(node);
+                    else for (const set of [this.#modals, this.#dismissed]) set.delete(node);
+                }
             } else if (kind === "r") {
                 if (node.parent) node.parent.children.splice(node.parent.children.indexOf(node), 1);
-                const drop = (n: UINode) => { this.#nodes.delete(n.id); this.#modals.delete(n); n.children.forEach(drop); };
+                const drop = (n: UINode) => { this.#nodes.delete(n.id); this.#modals.delete(n); this.#dismissed.delete(n); n.children.forEach(drop); };
                 drop(node);
             } else if (kind === "x") {
                 const args = (c ?? {}) as Record<string, unknown>;
