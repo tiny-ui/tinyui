@@ -22,5 +22,12 @@
   "features.sheet.title": "A bottom sheet",
   "features.sheet.body": "Swipe down, tap outside or press back; or close it from here.",
   "features.sheet.close": "Close",
-  "features.sheet.note": "A note"
+  "features.sheet.note": "A note",
+  "features.dialog": "Contact us",
+  "features.dialog.title": "Contact us",
+  "features.dialog.body": "We answer on working days, usually within a few hours.",
+  "features.dialog.copy": "Copy the address",
+  "features.dialog.chat": "Chat with us",
+  "features.dialog.noMail": "No app to send mail with",
+  "features.dialog.close": "Close"
 }

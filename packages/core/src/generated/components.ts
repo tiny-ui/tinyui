@@ -370,6 +370,17 @@ export interface BottomSheetProps {
     children?: Children;
 }
 
+export interface DialogDismissPayload {
+}
+
+/** The node behind `Dialog`: an M3 dialog centred over the page, with content of the page's own, shown while `open`. Pages use the `Dialog` component of tinyui-core, which builds the content anew at every opening. For a plain-text question, `ui.alert` / `ui.confirm` of tinyui-native. */
+export interface DialogProps {
+    /** true shows it, false takes it away */
+    open: boolean;
+    onDismiss?: (e: DialogDismissPayload) => void;
+    children?: Children;
+}
+
 /** M3 horizontal divider: a full-width line. Inset it with paddingHorizontal. */
 export interface DividerProps extends LayoutProps {
     /** @default 1 */
@@ -690,6 +701,7 @@ export interface IntrinsicElements {
     Icon: IconProps;
     Loading: LoadingProps;
     BottomSheet: BottomSheetProps;
+    Dialog: DialogProps;
     Divider: DividerProps;
     Checkbox: CheckboxProps;
     CodeField: CodeFieldProps;
@@ -721,6 +733,7 @@ export const Spacer = "Spacer";
 export const Icon = "Icon";
 export const Loading = "Loading";
 export const BottomSheet = "BottomSheet";
+export const Dialog = "Dialog";
 export const Divider = "Divider";
 export const Checkbox = "Checkbox";
 export const CodeField = "CodeField";

@@ -168,7 +168,7 @@ export default function Profile(props: { user: User }) {
 
 ## Exactly one node
 
-A page, a component, and the function given to `Show`, `For`, `Keyed` or `BottomSheet` must each return **exactly one node**. `Show`, `For`, `Keyed` and a fragment `<>…</>` are not nodes: they place their content among the children of the node around them. Returning one of them, an array, `null`, or `cond && <A />` is a build error, or fails when the page opens.
+A page, a component, and the function given to `Show`, `For`, `Keyed`, `BottomSheet` or `Dialog` must each return **exactly one node**. `Show`, `For`, `Keyed` and a fragment `<>…</>` are not nodes: they place their content among the children of the node around them. Returning one of them, an array, `null`, or `cond && <A />` is a build error, or fails when the page opens.
 
 ```tsx wrong
 // ✗ the page root is a Show; the branch of the outer Show is another Show

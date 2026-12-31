@@ -22,7 +22,7 @@
 | | `Show` | 条件分支 |
 | | `Keyed` | 值一换就整块重建 |
 | | `AnimatedShow` | 出现、消失带动画的 `Show`（§4.5） |
-| | `BottomSheet` | 弹层：内容每次打开重建 |
+| | `BottomSheet`、`Dialog` | 弹层与居中的对话框：内容每次打开重建 |
 | | `PullToRefresh` | 下拉刷新：`onRefresh` 返回的 Promise 落定时收起指示器（[pull-to-refresh.md](./pull-to-refresh.md)） |
 | 命令 | `ref()` → `Ref`，`ref.cmd(name, args?)` | 对节点发一次性动作 |
 | 异步 | `resource(fetcher)` / `resource(source, fetcher)` | 同步期建 signal，异步期写；`load()` 可等待 |
@@ -71,7 +71,7 @@ function effect(fn: () => void): void
 - 创建时**立即同步跑一次**（收集依赖）；此后每当任一依赖变化，在本事务的 flush 阶段重跑
 - 重跑前先解绑全部旧依赖、执行本 effect 登记的 `onCleanup`，再重新收集。条件分支切换后不残留过期订阅
 - 调度：待重跑的 effect 进 FIFO 队列，flush 按入队顺序跑；跑的过程中新入队的在同一次 flush 内继续跑；已被 dispose 的跳过。同一个 effect 在一次 flush 里被重跑超过 100 次视为更新环，抛 E2
-- **必须在同步渲染期内创建**：即在 `mount`、`For` 建行、`Show` 切分支、`Keyed` / `AnimatedShow` / `BottomSheet` 建内容、或另一个 effect 的执行期间。此外（异步回调、handler、`.then`）调用直接抛错（ADR-001 §3.7）
+- **必须在同步渲染期内创建**：即在 `mount`、`For` 建行、`Show` 切分支、`Keyed` / `AnimatedShow` / `BottomSheet` / `Dialog` 建内容、或另一个 effect 的执行期间。此外（异步回调、handler、`.then`）调用直接抛错（ADR-001 §3.7）
 - 归属：创建时登记到当前 owner（根 / 行 / 分支）；在另一个 effect 执行期间创建的 effect 归属同一个 owner，不归属外层 effect（effect 不拥有 effect）
 
 ### 2.4 `onCleanup`
@@ -132,7 +132,7 @@ type Children = Node | undefined | Children[]    // 组件收到的 props.childr
 
 内置 / 宿主节点的 prop 类型集是封闭的，因为它们全部要变成 patch、函数不过桥；这个限制**只在这里**。
 
-children 展平（数组、`Fragment`、`null` / `false` 忽略）后按顺序发 `i`。**children 在创建后不可变**：结构变化只经 `For` / `Show` / `Keyed`，以及 `BottomSheet`（§4.4）与 `AnimatedShow`（§4.5）的内容。
+children 展平（数组、`Fragment`、`null` / `false` 忽略）后按顺序发 `i`。**children 在创建后不可变**：结构变化只经 `For` / `Show` / `Keyed`，以及 `BottomSheet`、`Dialog`（§4.4）与 `AnimatedShow`（§4.5）的内容。
 
 **业务组件**（`type` 为函数）：把 props 里 `thunk` 包过的项转成 getter 属性、其余原样复制（**任何值都合法，含函数、对象、数组**：render prop、格式化函数都是普通用法，它们不过桥）、children 放进 `props.children`，调用一次 `type(props)`，返回值原样作为本节点。组件函数：
 
@@ -155,7 +155,7 @@ handler 签名 `(payload: P) => void`，`P` 是该事件 schema 声明的扁平�
 
 - 条件里读到的状态变了会重新求值，派发时调用的总是最新的那个函数
 - 只有「有 ↔ 无」变化时才发 `["p", id, name, true / false]`，换一个函数不过桥。标记为 `false` 的节点与从没有过 handler 的一样：不响应触摸、没有按压反馈、读屏不报可点
-- 内置的 `BottomSheet`、`PullToRefresh` 的 `onDismiss` / `onRefresh` 同样跟着变
+- 内置的 `BottomSheet`、`Dialog`、`PullToRefresh` 的 `onDismiss` / `onRefresh` 同样跟着变
 
 ### 3.3 `Fragment`
 
@@ -231,7 +231,7 @@ interface KeyedProps<T> {
 
 与 `Show` 的分工：`Show` 管有没有，值换了内容跟着更新、不重建；`Keyed` 管是不是同一个，不管有没有。两件事分开，是因为合在一起（按真假显示、又按值重建）时 key 恰好是假值就什么都不显示。业界同样分开的有 Svelte 的 `{#key}` 与 Compose 的 `key()`；React / Vue 的 `key` 属性靠整树比对，这里没有那一层。
 
-### 4.4 `BottomSheet`
+### 4.4 `BottomSheet` 与 `Dialog`
 
 ```tsx
 <BottomSheet open={account()} onDismiss={() => setAccount(null)}>
@@ -246,7 +246,15 @@ interface BottomSheetProps<T = boolean> {
     maxHeightFraction?: number                    // 高度上限占窗口的比例，(0, 1]；不设用宿主的（components.md §6）
     children: (value: Truthy<T>) => Node
 }
+
+interface DialogProps<T = boolean> {              // 2026-12-31 加
+    open: T
+    onDismiss?: () => void
+    children: (value: Truthy<T>) => Node
+}
 ```
+
+两者只有外观不同，内容怎么建、怎么拆是同一份代码，下面以 `BottomSheet` 说：
 
 - 它是一个组件，返回同名的内置节点（外观与收起行为见 [components.md](./components.md) §3）；节点的 `open` 是 `!!props.open`，children 是一个长度 0 / 1 的槽位
 - `open` 变成一个真值、且与上一次读到的值 `!==` 时建内容：dispose 上一份的 owner + 发 `r`，在新 owner 里调 `children(value)` + 发 `i`，`value` 是这一刻的 `open`。由假变真、由一份数据换成另一份都算；`true` 到 `true`、同一个对象不算

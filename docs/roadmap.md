@@ -67,7 +67,7 @@
 | i18n 的复数、本地化数字与日期的文字字段（月份名、星期等，原生侧实现） | ADR-007 §3.2 | 第一个需要复数、本地数字或文字日期字段的页面。数字日期字段与时区已完成（2026-10-12，第一个需要的业务页面触发）：`TinyUIHost.timeZone` + J2 `i18n.zoneOffset` + JS `i18n.formatDate`，见 [native-api.md](./native-api.md) §8 |
 | 框架远程配置 / 功能开关服务（可能是托管实例的付费功能） | ADR-007 §3.3 | 第二个 App 没有自己的配置后端又需要功能开关 |
 | 大数据存储（SQLite / 文件 API） | ADR-007 §3.4 | 第一个要缓存大量数据的页面 |
-| 声明式 `Dialog` | ADR-007 §3.6 | 第一个需要自定义内容对话框的页面。`BottomSheet` 已完成（2026-10-12，第一个需要的业务页面触发，[components.md](./components.md) §3） |
+| `Dialog` 的第二批：禁止点遮罩关闭、全屏、宿主级 `DialogStyle`。声明式 `Dialog` 本身已完成（2026-12-31，#175 触发），`BottomSheet` 已完成（2026-10-12，第一个需要的业务页面触发），见 [components.md](./components.md) §3 | ADR-007 §3.6 | 第一个需要其中某项的页面 |
 | 分享、震动、选图等通用能力（均按"框架默认实现、宿主可接管"） | ADR-007 §3.6 | 第一个需要的页面。剪贴板写入已完成（2026-10-12，第一个需要的业务页面触发，[native-api.md](./native-api.md) §15；只写不读，宿主不接管） |
 | 加密的其余算法（OAEP、`sha256`、`hmac`、对称加密） | native-api.md §16 | 第一个需要的页面。RSA PKCS#1 v1.5 公钥加密已完成（2026-10-28，注册流程触发：`crypto.rsaEncrypt`） |
 | `KtorChannel` 把 http `tags` 转成 ktor `attributes`，宿主的 ktor 插件可读 | native-api.md §6 | 第一个用 `KtorChannel` 又要读 tags 的宿主（现有宿主都自写通道）。`tags` 本身已完成（2026-10-28，注册流程触发） |

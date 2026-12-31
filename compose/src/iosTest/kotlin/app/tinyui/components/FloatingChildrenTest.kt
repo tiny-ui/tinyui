@@ -49,6 +49,20 @@ class FloatingChildrenTest {
     @Test
     fun gapIgnoresAnOpenMenu() = assertRowWidth(menuOpen = true)
 
+    /** An open `Dialog` between two boxes in a Column with gap 4 takes no room: 20 + 4 + 20. */
+    @Test
+    fun gapIgnoresAnOpenDialog() = runComposeUiTest {
+        tree.apply(
+            """[["c",1,"Column"],["p",1,"gap",4],["c",2,"Box"],["p",2,"width",20],["p",2,"height",20],["c",3,"Dialog"],["p",3,"open",true],["c",5,"Text"],["p",5,"text","Hi"],""" +
+                """["c",4,"Box"],["p",4,"width",20],["p",4,"height",20],["i",0,1,0],["i",1,2,0],["i",1,3,1],["i",1,4,2],["i",3,5,0]]""",
+        )
+        setContent { MaterialTheme { Box(Modifier.testTag("column")) { renderer.Render(tree.node(1)!!) } } }
+        waitForIdle()
+        assertTrue(problems.isEmpty(), problems.toString())
+        onNodeWithText("Hi").assertExists()
+        onNodeWithTag("column").assertHeightIsEqualTo(44.dp)
+    }
+
     /** A `BackHandler` first in a Column with gap 4 takes no room either: the first box gets no leading gap, height is 20 + 4 + 20. */
     @Test
     fun gapIgnoresABackHandlerInFirstPlace() = runComposeUiTest {

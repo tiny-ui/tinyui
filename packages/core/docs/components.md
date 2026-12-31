@@ -11,7 +11,7 @@ What each component takes, generated from the schema the TSX types and the nativ
 - An event handler gets one object with the fields listed.
 - A command goes through a ref: `const field = ref<TextFieldCommands>()`, `<TextField ref={field} />`, then `field.cmd("setText", { text: "" })`.
 
-`Column` · `Row` · `Box` · `Text` · `Button` · `RadioButton` · `TextField` · `LazyColumn` · `Spacer` · `Icon` · `Loading` · `BottomSheet` · `Divider` · `Checkbox` · `CodeField` · `Select` · `Option` · `Popover` · `TopAppBar` · `BackHandler` · `Menu` · `Tabs` · `SectionHeader` · `IndexBar` · `Image` · `TabPager` · `Tab` · `PullToRefresh` · `AnimatedShow`
+`Column` · `Row` · `Box` · `Text` · `Button` · `RadioButton` · `TextField` · `LazyColumn` · `Spacer` · `Icon` · `Loading` · `BottomSheet` · `Dialog` · `Divider` · `Checkbox` · `CodeField` · `Select` · `Option` · `Popover` · `TopAppBar` · `BackHandler` · `Menu` · `Tabs` · `SectionHeader` · `IndexBar` · `Image` · `TabPager` · `Tab` · `PullToRefresh` · `AnimatedShow`
 
 ## Layout props
 
@@ -466,6 +466,44 @@ export default function Example(props: { onDelete: () => void }) {
                     </Column>
                 )}
             </BottomSheet>
+        </Column>
+    );
+}
+```
+
+## Dialog
+
+The node behind `Dialog`: an M3 dialog centred over the page, with content of the page's own, shown while `open`. Pages use the `Dialog` component of tinyui-core, which builds the content anew at every opening. For a plain-text question, `ui.alert` / `ui.confirm` of tinyui-native.
+
+Takes children. *No layout props.*
+
+| Prop | Type | Default |  |
+| --- | --- | --- | --- |
+| `open` | `boolean` | **required** | true shows it, false takes it away |
+
+| Event | Payload |  |
+| --- | --- | --- |
+| `onDismiss` |  |  |
+
+```tsx
+import { Button, Column, Dialog, signal, Text } from "tinyui-core";
+
+export default function Example(props: { email: string; onChat: () => void }) {
+    const [open, setOpen] = signal(false);
+    return (
+        <Column padding={16}>
+            <Button text="Contact us" variant="outlined" onClick={() => setOpen(true)} />
+            {/* the content is a function: it is built anew at every opening. It brings its own padding, and scrolls when it is taller than the screen */}
+            <Dialog open={open()} onDismiss={() => setOpen(false)}>
+                {() => (
+                    <Column width="fill" padding={24} gap={16} scroll>
+                        <Text text="Contact us" style="headlineSmall" />
+                        <Text text={props.email} color="onSurfaceVariant" />
+                        <Button text="Chat with us" width="fill" onClick={() => { setOpen(false); props.onChat(); }} />
+                        <Button text="Close" width="fill" variant="text" onClick={() => setOpen(false)} />
+                    </Column>
+                )}
+            </Dialog>
         </Column>
     );
 }

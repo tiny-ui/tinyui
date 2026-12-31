@@ -8,6 +8,13 @@ declare module "tinyui-native" {
         "features.copied": never;
         "features.copy": never;
         "features.count": "count";
+        "features.dialog": never;
+        "features.dialog.body": never;
+        "features.dialog.chat": never;
+        "features.dialog.close": never;
+        "features.dialog.copy": never;
+        "features.dialog.noMail": never;
+        "features.dialog.title": never;
         "features.locale": "locale";
         "features.open": never;
         "features.plan.annual": never;

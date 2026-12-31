@@ -9,6 +9,7 @@ import app.tinyui.components.impl.ButtonComponent
 import app.tinyui.components.impl.CheckboxComponent
 import app.tinyui.components.impl.CodeFieldComponent
 import app.tinyui.components.impl.ColumnComponent
+import app.tinyui.components.impl.DialogComponent
 import app.tinyui.components.impl.DividerComponent
 import app.tinyui.components.impl.IconComponent
 import app.tinyui.components.impl.ImageComponent
@@ -53,6 +54,7 @@ fun ComponentRegistry.registerBuiltins(): ComponentRegistry = apply {
     register(BuiltinSchemas.Image) { scope -> ImageComponent(scope) }
     register(BuiltinSchemas.Loading) { scope -> LoadingComponent(scope) }
     register(BuiltinSchemas.BottomSheet) { scope -> BottomSheetComponent(scope) }
+    register(BuiltinSchemas.Dialog) { scope -> DialogComponent(scope) }
     register(BuiltinSchemas.Popover) { scope -> PopoverComponent(scope) }
     register(BuiltinSchemas.TopAppBar) { scope -> TopAppBarComponent(scope) }
     register(BuiltinSchemas.BackHandler) { scope -> BackHandlerComponent(scope) }

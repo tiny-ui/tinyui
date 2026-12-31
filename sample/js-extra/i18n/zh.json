@@ -22,5 +22,12 @@
   "features.sheet.title": "底部弹层",
   "features.sheet.body": "下滑、点外面或按返回都能关；也可以在这里关。",
   "features.sheet.close": "关闭",
-  "features.sheet.note": "备注"
+  "features.sheet.note": "备注",
+  "features.dialog": "联系客服",
+  "features.dialog.title": "联系客服",
+  "features.dialog.body": "工作日内回复，通常几小时之内。",
+  "features.dialog.copy": "复制地址",
+  "features.dialog.chat": "在线客服",
+  "features.dialog.noMail": "没有可以发邮件的应用",
+  "features.dialog.close": "关闭"
 }

@@ -101,6 +101,8 @@ export class Page {
     #fields = new Map<number, string>();
     #tabs = new Map<number, unknown>();
     #refreshing = new Set<number>();
+    /** The open nodes of [MODAL], in the order they opened: the last one is on top. */
+    #modals = new Set<UINode>();
     #queue: { name: string; cbId: number; args: Record<string, unknown> }[] = [];
     #timers: { cbId: number; at: number }[] = [];
     #now = 0;
@@ -161,8 +163,8 @@ export class Page {
     }
 
     /**
-     * Every node a user could see right now, in document order. Left out: `invisible` nodes, closed sheets, menus and
-     * popovers, the choices of a closed `Select`, and what is under the tabs of a `TabPager` that are not showing.
+     * Every node a user could see right now, in document order. Left out: `invisible` nodes, closed sheets, dialogs,
+     * menus and popovers, the choices of a closed `Select`, and what is under the tabs of a `TabPager` that are not showing.
      */
     visible(): UINode[] {
         const out: UINode[] = [];
@@ -277,11 +279,18 @@ export class Page {
     }
 
     /**
-     * The user presses system back. True when the page took it: an enabled `BackHandler` is listening (the last one,
-     * of several) and its `onBack` ran. False when nothing in the page holds it back: the host closes the page.
+     * The user presses system back. True when the page took it: an open sheet, dialog or menu closes, the one opened
+     * last if there are several, and says so (`onDismiss`); else an enabled `BackHandler` is listening (the last one, of
+     * several) and its `onBack` ran. False when nothing in the page holds it back: the host closes the page.
      */
     async back(): Promise<boolean> {
-        const handler = this.visible().filter((n) => n.type === "BackHandler" && n.props["enabled"] !== false && n.props["onBack"] === true).at(-1);
+        const visible = this.visible();
+        const modal = [...this.#modals].filter((n) => visible.includes(n)).at(-1);
+        if (modal) {
+            if (modal.props["onDismiss"] === true) await this.fire(modal, "onDismiss");
+            return true;
+        }
+        const handler = visible.filter((n) => n.type === "BackHandler" && n.props["enabled"] !== false && n.props["onBack"] === true).at(-1);
         if (!handler) return false;
         await this.fire(handler, "onBack");
         return true;
@@ -457,9 +466,10 @@ export class Page {
             if (kind === "p") {
                 if (c === null) delete node.props[String(b)];
                 else node.props[String(b)] = c;
+                if (b === "open" && MODAL.has(node.type)) c === true ? this.#modals.add(node) : this.#modals.delete(node);
             } else if (kind === "r") {
                 if (node.parent) node.parent.children.splice(node.parent.children.indexOf(node), 1);
-                const drop = (n: UINode) => { this.#nodes.delete(n.id); n.children.forEach(drop); };
+                const drop = (n: UINode) => { this.#nodes.delete(n.id); this.#modals.delete(n); n.children.forEach(drop); };
                 drop(node);
             } else if (kind === "x") {
                 const args = (c ?? {}) as Record<string, unknown>;
@@ -476,7 +486,9 @@ export class Page {
 }
 
 /** Nodes that float over the page and exist in the tree while closed. */
-const FLOATING = new Set(["BottomSheet", "Popover", "Menu"]);
+const FLOATING = new Set(["BottomSheet", "Dialog", "Popover", "Menu"]);
+/** Those of them that system back closes before anything else hears of it. Not `Popover`: it never takes the focus. */
+const MODAL = new Set(["BottomSheet", "Dialog", "Menu"]);
 /** Nodes whose `text` is words on screen. */
 const TEXTUAL = new Set(["Text", "Button", "Option", "Tab"]);
 
