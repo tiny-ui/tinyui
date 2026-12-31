@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,13 +32,18 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
 import app.tinyui.components.LocalTinyUIDefaults
 import app.tinyui.components.NodeScope
 import app.tinyui.components.Theme
 
 @Composable
 internal fun TextComponent(scope: NodeScope) {
-    val maxLines = scope.get<Double>("maxLines")?.toInt()?.takeIf { it > 0 } ?: Int.MAX_VALUE
+    val minFontSize = scope.get<TextUnit>("minFontSize")?.takeIf { it.value > 0f }
+    // text that shrinks to fit is one line unless the page says otherwise: with no limit it would wrap and always fit
+    val lines = if (minFontSize != null && scope.node.props["maxLines"] == null) 1.0 else scope.get<Double>("maxLines")
+    val maxLines = lines?.toInt()?.takeIf { it > 0 } ?: Int.MAX_VALUE
     val raw = scope.get<String>("text") ?: ""
     // the host's link look, else M3's: the primary colour, the text's own weight
     val links = LocalTinyUIDefaults.current.textLinks ?: TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary))
@@ -50,6 +56,7 @@ internal fun TextComponent(scope: NodeScope) {
     val style = if (scope.get<Boolean>("tabularNums") == true) withTabularNums(base) else base
     val color = scope.color("color") ?: Color.Unspecified
     val fontSize = scope["fontSize"] ?: TextUnit.Unspecified
+    val autoSize = minFontSize?.let { shrinkToFit(it, if (fontSize.isSpecified) fontSize else style.fontSize) }
     val fontWeight = when (scope.get<String>("fontWeight")) { "normal" -> FontWeight.Normal; "medium" -> FontWeight.Medium; "semibold" -> FontWeight.SemiBold; "bold" -> FontWeight.Bold; else -> null }
     val align = scope.get<String>("align")
     val textAlign = when (align) { "center" -> TextAlign.Center; "end" -> TextAlign.End; else -> TextAlign.Start }
@@ -59,6 +66,7 @@ internal fun TextComponent(scope: NodeScope) {
             style = style,
             color = color,
             fontSize = fontSize,
+            autoSize = autoSize,
             fontWeight = fontWeight,
             maxLines = maxLines,
             overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
@@ -109,6 +117,17 @@ private fun RollingText(
         // the one on its way out is no longer content: a screen reader gets the new text only
         content(shown, if (shown.text == text.text) Modifier else Modifier.clearAndSetSemantics {})
     }
+}
+
+/**
+ * Compose's own search for the largest size that fits, from [min] to the size the text has anyway ([size]): it shrinks
+ * and never grows. Null when [size] is not above [min], where there is nothing to look for. The line height stays the
+ * style's, so a line keeps its height as its text shrinks (docs/components.md §3).
+ */
+internal fun shrinkToFit(min: TextUnit, size: TextUnit): TextAutoSize? {
+    // a style without a size is drawn at 14sp, Compose's own default
+    val max = if (size.isSpecified) size else 14.sp
+    return if (max.isSp && min < max) TextAutoSize.StepBased(minFontSize = min, maxFontSize = max) else null
 }
 
 /** [style] with digits of equal width, on top of the font features the host already set. */

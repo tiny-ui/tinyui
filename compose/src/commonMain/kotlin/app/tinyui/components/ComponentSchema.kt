@@ -193,6 +193,7 @@ class ComponentSchema(
 object LayoutProps {
     val specs: Map<String, PropSpec> = linkedMapOf(
         "weight" to PropSpec.Num(default = null),
+        "weightFill" to PropSpec.Bool(default = null),
         "animateSize" to PropSpec.Bool(default = null),
         "width" to PropSpec.Size(default = null),
         "height" to PropSpec.Size(default = null),

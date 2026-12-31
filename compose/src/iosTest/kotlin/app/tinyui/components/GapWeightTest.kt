@@ -51,4 +51,44 @@ class GapWeightTest {
         "Row", listOf(weight1, weight1), listOf(0f to 156f, 168f to 156f),
         extra = """,["c",9,"Menu"],["p",9,"open",true],["c",10,"Option"],["p",10,"value","en"],["p",10,"text","English"],["i",1,9,2],["i",9,10,0]""",
     )
+
+    /** Start and end of each text along the main axis of a [type] 324 long, gap 12: `[text][tail]`, the first with weight 1 and `weightFill` off, plus [extra] on it. */
+    private fun ends(type: String, text: String, extra: String = "", shown: Boolean = false): List<Pair<Float, Float>> {
+        val row = type == "Row"
+        val ends = ArrayList<Pair<Float, Float>>()
+        val tree = NodeTree(registry) { problems += it }
+        runComposeUiTest {
+            // the same texts, the first of them inside an AnimatedShow or not
+            val place = if (shown) """["c",4,"AnimatedShow"],["p",4,"visible",true],["i",4,2,0],["i",1,4,0]""" else """["i",1,2,0]"""
+            tree.apply(
+                """[["c",1,"$type"],["p",1,"${if (row) "width" else "height"}",324],["p",1,"gap",12],""" +
+                    """["c",2,"Text"],["p",2,"text","$text"],["p",2,"maxLines",${if (row) 1 else 0}],["p",2,"weight",1],["p",2,"weightFill",false]$extra,""" +
+                    """["c",3,"Text"],["p",3,"text","tail"],$place,["i",1,3,1],["i",0,1,0]]""",
+            )
+            setContent { MaterialTheme { Box { renderer.Render(tree.node(1)!!) } } }
+            waitForIdle()
+            assertTrue(problems.isEmpty(), problems.toString())
+            for (each in listOf(text, "tail")) {
+                val b = onNodeWithText(each).getBoundsInRoot()
+                ends += if (row) b.left.value to b.right.value else b.top.value to b.bottom.value
+            }
+        }
+        return ends
+    }
+
+    private val long = List(80) { "word" }.joinToString(" ")
+
+    /** With `weightFill={false}` the share is a limit: the next child comes right after a short one, and keeps its room after a long one. */
+    @Test
+    fun aShareThatIsNotFilledIsOnlyALimit() {
+        for (type in listOf("Row", "Column")) for (shown in listOf(false, true)) {
+            val (short, afterShort) = ends(type, "short", shown = shown)
+            assertTrue(short.second < 100f, "$type: $short is its own size")
+            assertEquals(short.second + 12f, afterShort.first, 0.5f, "$type, shown $shown")
+            // a text is cut to whole lines, so what is long in a Column is a height of its own
+            val (_, afterLong) = if (type == "Row") ends(type, long, shown = shown) else ends(type, "tall", """,["p",2,"height",1000]""", shown)
+            assertEquals(324f, afterLong.second, 0.5f, "$type, shown $shown: the tail is at the end, whole")
+            assertEquals(afterShort.second - afterShort.first, afterLong.second - afterLong.first, 0.5f, "$type, shown $shown")
+        }
+    }
 }

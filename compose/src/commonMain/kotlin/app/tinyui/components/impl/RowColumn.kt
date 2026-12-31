@@ -35,6 +35,9 @@ internal fun retainScrollState(): ScrollState = retain { ScrollState(0) }
 // a scrolling axis is unbounded, so there is no remaining space to share: weight is ignored there rather than collapsing the child to 0
 internal fun weightOf(child: UINode): Float? = (child.inFlow()?.props?.get("weight") as? Double)?.toFloat()?.takeIf { it > 0f }
 
+/** Whether [child] is as long as its share of the weight; with `weightFill={false}` that is only the most it may take. */
+internal fun fillsWeight(child: UINode): Boolean = child.inFlow()?.props?.get("weightFill") != false
+
 /**
  * How `align="stretch"` plays out (docs/components.md §3), as in CSS: every child that takes room and sets no size of
  * its own on the cross axis fills the container's. With a fixed or `fill` cross size that is just a fill; otherwise the

@@ -20,6 +20,7 @@ Every component takes these besides its own, except the ones marked *no layout p
 | Prop | Type | Default |  |
 | --- | --- | --- | --- |
 | `weight` | `number` |  | share of the parent's remaining main-axis space; only as a direct child of Row / Column |
+| `weightFill` | `boolean` |  | false makes the `weight` share a limit instead of a size: shorter content takes only its own room, so what follows sits right after it (Compose weight(fill = false)). Default true |
 | `animateSize` | `boolean` |  | animates its own size when its content grows or shrinks (Compose animateContentSize), at the host theme's speed, e.g. a section that expands |
 | `width` | `number \| "fill" \| "wrap"` |  | dp, or fill / wrap |
 | `height` | `number \| "fill" \| "wrap"` |  | dp, or fill / wrap |
@@ -140,9 +141,10 @@ Takes no children. Takes the [layout props](#layout-props).
 | `style` | `"displayLarge" \| "displayMedium" \| "displaySmall" \| "headlineLarge" \| "headlineMedium" \| "headlineSmall" \| "titleLarge" \| "titleMedium" \| "titleSmall" \| "bodyLarge" \| "bodyMedium" \| "bodySmall" \| "labelLarge" \| "labelMedium" \| "labelSmall"` |  | Material 3 text style; fontSize / fontWeight override its fields |
 | `color` | `ColorValue` |  |  |
 | `fontSize` | `number` sp |  |  |
+| `minFontSize` | `number` sp |  | a text too long for its line shrinks to fit, down to this size; unset, it never shrinks. `fontSize` (or the size of `style`) is the largest it gets, so for text as big as it can be, write a big one. `maxLines` is 1 unless set. What is still too long at this size ends in an ellipsis. In a Row, add `weight={1} weightFill={false}`, or a long text leaves no room for what follows it |
 | `fontWeight` | `"normal" \| "medium" \| "semibold" \| "bold"` |  | 400 / 500 / 600 / 700 |
 | `tabularNums` | `boolean` | `false` | digits of equal width (CSS font-variant-numeric: tabular-nums), so a number does not shift as it changes and columns line up. No effect with a font that lacks the feature |
-| `maxLines` | `number` | `0` | 0 = unlimited |
+| `maxLines` | `number` | `0` | 0 = unlimited; 1 when `minFontSize` is set and this is not |
 | `align` | `"start" \| "center" \| "end"` | `"start"` |  |
 | `contentTransition` | `"rollUp" \| "rollDown"` |  | how the whole text changes when `text` does: the new one slides in from below (rollUp) or above (rollDown) while the old one slides out; unset, it is replaced at once. Keep it set: a text that changes together with it being set is replaced at once too. The speed is the host theme's |
 
@@ -153,16 +155,21 @@ Takes no children. Takes the [layout props](#layout-props).
 | `onLinkClick` | `{ id: string }` | `id`: the `(id)` of the tapped link; links exist only with `markup` set |
 
 ```tsx
-import { Column, Text } from "tinyui-core";
+import { Column, Row, Text } from "tinyui-core";
 import { linking } from "tinyui-native";
 
 const LINKS: Record<string, string> = { terms: "https://example.com/terms", privacy: "https://example.com/privacy" };
 
-export default function Example(props: { total: string }) {
+export default function Example(props: { total: string; balance: string }) {
     return (
         <Column width="fill" padding={16} gap={8}>
             <Text text="Order placed" style="titleMedium" />
             <Text text={`Total ${props.total}`} style="bodyMedium" color="onSurfaceVariant" maxLines={1} />
+            {/* an amount is never to be cut: it shrinks, and weightFill={false} keeps the currency right after a short one and in view after a long one */}
+            <Row width="fill" gap={4} align="end">
+                <Text text={props.balance} style="headlineMedium" minFontSize={14} weight={1} weightFill={false} />
+                <Text text="CNY" />
+            </Row>
             <Text
                 markup style="bodySmall"
                 text="By paying you accept the [Terms](terms) and the [Privacy Policy](privacy). **No refunds.**"
