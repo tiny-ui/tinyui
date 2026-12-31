@@ -125,9 +125,23 @@ class TextMinFontSizeTest {
         text(short, """$min14,["p",1,"fontSize",20]""") { assertSize(20f, it.fontSize) }
     }
 
+    /** Not below the size it has: nothing to shrink, but still the one line the page asked for, whatever size the host's style has. */
     @Test
-    fun aSmallestSizeThatIsNoneChangesNothing() {
-        for (min in listOf("28", "40", "0", "-1")) text(short, """,["p",1,"minFontSize",$min]""") { assertSize(28f, it.fontSize, min) }
+    fun aSmallestSizeNotBelowItsOwnKeepsTheSizeAndTheLine() {
+        for (min in listOf(28, 40)) for (amount in listOf(short, long)) text(amount, """,["p",1,"minFontSize",$min]""") {
+            assertSize(28f, it.fontSize, "$min")
+            assertEquals(1, it.lineCount, "$min")
+            assertEquals(amount == long, it.cut, "$min")
+        }
+    }
+
+    /** No size at all: as if it were not set, wrapping included. */
+    @Test
+    fun aSmallestSizeOfZeroOrLessIsNotSet() {
+        for (min in listOf(0, -1)) text(long, """,["p",1,"minFontSize",$min]""") {
+            assertSize(28f, it.fontSize, "$min")
+            assertTrue(it.lineCount > 1, "$min: ${it.lineCount}")
+        }
     }
 
     @Test

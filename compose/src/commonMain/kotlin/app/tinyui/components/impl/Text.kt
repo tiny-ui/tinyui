@@ -41,7 +41,8 @@ import app.tinyui.components.Theme
 @Composable
 internal fun TextComponent(scope: NodeScope) {
     val minFontSize = scope.get<TextUnit>("minFontSize")?.takeIf { it.value > 0f }
-    // text that shrinks to fit is one line unless the page says otherwise: with no limit it would wrap and always fit
+    // text that shrinks to fit is one line unless the page says otherwise: with no limit it would wrap and always fit.
+    // Told by what the page wrote, not by whether there is room to shrink: that depends on the size the host gives the style
     val lines = if (minFontSize != null && scope.node.props["maxLines"] == null) 1.0 else scope.get<Double>("maxLines")
     val maxLines = lines?.toInt()?.takeIf { it > 0 } ?: Int.MAX_VALUE
     val raw = scope.get<String>("text") ?: ""
