@@ -45,6 +45,7 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 | 顺序 | prop | 类型 | Modifier |
 |---|---|---|---|
 | 0 | `weight` | number | `weight(f)`，由父 `Row` / `Column` 施加（2026-09-17 加） |
+| 0 | `weightFill` | boolean | `weight(f, fill = …)`，缺省 true；false 时分到的那一份只是上限（2026-12-31 加，见下） |
 | 0.5 | `animateSize` | boolean | `animateContentSize()`：内容变多变少时自身尺寸做过渡动画，典型是展开收起的分组（2026-11-26 加）。快慢取宿主主题（[animation.md](./animation.md) §3）。在尺寸之前，动画的是最终尺寸 |
 | 1 | `width` / `height` | size | `width(dp)` / `fillMaxWidth()` / `wrapContentWidth()` |
 | 1.5 | `invisible` | boolean | Compose 的 `Modifier.visible(false)`：照常测量、占位，但不放置，整棵子树因此不画、不被命中（触摸穿过去）；再清空子树语义（2026-11-02 加） |
@@ -107,6 +108,21 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 
 `weight` 需要父作用域：`Row` / `Column` 渲染 children 时按每个 child 的 `weight` 造 `Modifier.weight` 经 CompositionLocal 交给它，child 的 `modifier()` 把它放在最外层；其他容器把这个 local 重置为空，所以写在 `Box` / `LazyColumn` 的直接 child 上不生效、也不报错；`scroll` 开着的 `Column` / `Row` 主轴无界、没有剩余空间可分，其 child 的 `weight` 同样忽略（否则 Compose 会把它压成 0）。
 
+`weightFill={false}`（2026-12-31 加，[#173](https://github.com/tiny-ui/tinyui/issues/173) 触发：余额后面紧跟币种）让分到的那一份从「就这么大」变成「最多这么大」：内容短就只占内容的大小，后面的节点紧跟着它；内容长就停在上限，后面的节点照样有位置。长名字后面跟一个标签也是这样写：
+
+```tsx
+<Row gap={8} align="center">
+    <Text text={name()} maxLines={1} weight={1} weightFill={false} />
+    <Badge />
+</Row>
+```
+
+- 两个都不写时，`Row` 按顺序量子节点，前面的长文字会占满整行，**后面的节点被挤没**。内容短时看不出来，所以可能很长的文字要写上
+- 没用完的那一份不会让给别的节点（Compose 的规则）：同一行里再放一个 `weight={1}` 的占位，这段文字最多只有一半宽
+- 没写 `weight` 时不起作用
+
+没有用 `weight` 加 `width="wrap"` 表示这个意思：两个 prop 凑出第三种含义，读代码的人猜不到。也没有叫 `shrink`：CSS 的 `flex-shrink` 会先用掉空白再压缩内容，上面第二条说明它不是。
+
 不在首批的：`margin`（Compose 没有对应，用父容器的 `gap` / `padding`）、`alignSelf`、单边 `paddingTop` 等。
 
 ## 3. 内置组件
@@ -117,7 +133,7 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 |---|---|---|---|---|
 | `Column` / `Row` | `gap`（只隔开占版面的子节点，schema `layout: false` 的 `Menu` / `Popover` / `BottomSheet` / `Dialog` / `Option` / `BackHandler` / `IndexBar` 不计；先扣掉全部 `gap`，剩下的空间才按 `weight` 分）、`align`（交叉轴 start / center / end / stretch）、`justify`（主轴 start / center / end / spaceBetween；spaceBetween 同样不计浮层）、`scroll`（沿主轴滚动；`padding` 在滚动内容之外，不随内容滚）；`Row` 另有 `label`（读屏念它，不念里面的内容，见下） | `onClick`、`onLongPress` | | 是 |
 | `Box` | `align`（九宫格） | `onClick`、`onLongPress` | | 是 |
-| `Text` | `text`（必填）、`style`（M3 文字样式名，§6）、`color`、`fontSize`、`fontWeight`（normal / medium / semibold / bold，即 400 / 500 / 600 / 700，2026-11-26 加 semibold；设了就覆盖 `style` 的对应字段，不设则跟 `style`）、`tabularNums`（数字等宽，见下）、`maxLines`（0 = 不限，超出省略号）、`align`、`contentTransition`（rollUp / rollDown，`text` 变化时新旧文字上下滑动，[animation.md](./animation.md) §4.1）、`markup`（设了才读 `text` 里的行内标记：`**文案**` 粗体、`[文案](id)` 链接；缺省照原样显示） | `onClick`、`onLongPress`、`onLinkClick{id}`（点了 `[文案](id)` 链接；链接只在设了 `markup` 时才有） | | |
+| `Text` | `text`（必填）、`style`（M3 文字样式名，§6）、`color`、`fontSize`、`fontWeight`（normal / medium / semibold / bold，即 400 / 500 / 600 / 700，2026-11-26 加 semibold；设了就覆盖 `style` 的对应字段，不设则跟 `style`）、`minFontSize`（一行放不下时字号缩小，最小到这个值，见下）、`tabularNums`（数字等宽，见下）、`maxLines`（0 = 不限，超出省略号；设了 `minFontSize` 时缺省为 1）、`align`、`contentTransition`（rollUp / rollDown，`text` 变化时新旧文字上下滑动，[animation.md](./animation.md) §4.1）、`markup`（设了才读 `text` 里的行内标记：`**文案**` 粗体、`[文案](id)` 链接；缺省照原样显示） | `onClick`、`onLongPress`、`onLinkClick{id}`（点了 `[文案](id)` 链接；链接只在设了 `markup` 时才有） | | |
 | `Button` | `text`、`enabled`、`variant`（filled / outlined / text） | `onClick` | | 可选：有 children 就当标签渲染、忽略 `text`（按钮内放加载指示或图标；2026-09-17 加） |
 | `RadioButton` | `selected`（必填）、`enabled` | `onClick` | | |
 | `Checkbox` | `checked`（必填）、`enabled` | `onClick` | | |
@@ -154,6 +170,25 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 `markup` 缺省是关的（2026-11-10 改，登录流程触发：脱敏邮箱 `ab********cd@x.io` 里成对的星号被读成粗体标记，显示时少了一半）：页面上大部分文字是**数据**（姓名、脱敏的邮箱或手机号、用户输入过的内容），里面的 `**` 与 `[…](…)` 是内容；带标记的**文案**只是少数几句，由它们声明。缺省读标记的话，漏掉声明是静默的，只在数据恰好带成对星号时才错；缺省不读，漏掉声明是文案里露出 `**`，开发时就看得到。读不读只由 `markup` 决定，不看绑了哪些事件：只给 `onLinkClick` 不设 `markup`，方括号按字面显示、事件不会来；设了 `markup` 没给 `onLinkClick`，链接照样渲染，点了没有反应，同没绑 `onClick` 的按钮。此前粗体不用声明、链接看有没有 `onLinkClick`，两种标记两套规则，也都没有随正式版本发布过。它是整个 `Text` 的开关，不是转义：一句带标记的文案里插进数据（`**{email}**`）时，数据里的标记仍会被读。
 
 `Text` 的 `tabularNums`（2026-12-28 加，数字滚动触发）让每个数字一样宽：不少字体的 `1` 比别的数字窄，数值一变后面的字符就左右移动，上下几行的数字也对不齐。名字取自 CSS 的 `font-variant-numeric: tabular-nums`（React Native 同名，SwiftUI 叫 `monospacedDigit()`，Flutter 叫 `FontFeature.tabularFigures()`）。实现是给文字样式加上 OpenType 的 `tnum`，宿主样式里已有的字体特性保留；字体没有这个特性时不起作用。缺省关：正文里的数字按字体原样排更好看。
+
+`Text` 的 `minFontSize`（2026-12-31 加，[#173](https://github.com/tiny-ui/tinyui/issues/173) 触发：首页的余额要在一行里完整显示，金额大时字号变小）：一行放不下时缩小字号，最小到这个值；不设就不缩。底层是 Compose 的 `TextAutoSize.StepBased`，`minFontSize` 就是它的同名参数，`maxFontSize` 是这段文字本来的字号，步长用它的缺省值 0.25sp。
+
+```tsx
+<Row gap={4} align="end">
+    <Text text={balance()} fontSize={28} minFontSize={14} weight={1} weightFill={false} />
+    <Text text="CNY" />
+</Row>
+```
+
+- **上限是 `fontSize`**，没设就是 `style` 的字号；只缩小，不放大。想要「尽量大」的字（计算器、倒计时），把 `fontSize` 写成想要的最大值。因此没有 `maxFontSize`：两个上限还得规定谁说了算
+- **`maxLines` 缺省变成 1**：不限行数的文字会换行，没有「放不下」。写了 `maxLines={2}` 就是两行放不下才缩
+- **下限不小于原来的字号时不会缩，但仍是一行**，放不下就以省略号结尾。行数只看页面写了什么，不看字号比较的结果：`style` 的字号由宿主定，否则宿主把它调小，页面上的一行会突然变成两行。0 与负数当作没写
+- **缩到最小仍放不下，以省略号结尾**，不直接裁掉：少了几位的金额看起来仍像一个正常的金额。要保证金额完整，把下限设得够小
+- 行高不变（仍是 `style` 的），字变小时下面的内容不会移动
+- 旁边还有别的节点时要配 `weight={1} weightFill={false}`，否则长金额先占满整行，币种被挤没（§2）
+- 上下限都是 sp，跟着系统字体大小一起放大
+
+不用比例（SwiftUI 的 `minimumScaleFactor`、React Native 的 `minimumFontScale`）：设计稿给的是字号。
 
 `Row` 的 `label`（2026-12-28 加，同上）是读屏念的整行文字，设了就不再念里面的内容，用在一段文字由几个节点拼成的时候：逐字符拼的金额，不设会被一个字符一个字符地念。行上的 `onClick`、`role`、`selected` 照常。里面的内容读屏够不着了，所以这样的行里不要放按钮、链接。只加在 `Row` 上，`Column`、`Box` 等有页面需要再加。
 

@@ -8,6 +8,8 @@ export type ColorValue = `#${string}` | ColorToken;
 export interface LayoutProps {
     /** share of the parent's remaining main-axis space; only as a direct child of Row / Column */
     weight?: number;
+    /** false makes the `weight` share a limit instead of a size: shorter content takes only its own room, so what follows sits right after it (Compose weight(fill = false)). Default true */
+    weightFill?: boolean;
     /** animates its own size when its content grows or shrinks (Compose animateContentSize), at the host theme's speed, e.g. a section that expands */
     animateSize?: boolean;
     /** dp, or fill / wrap */
@@ -146,6 +148,8 @@ export interface TextProps extends LayoutProps {
     style?: "displayLarge" | "displayMedium" | "displaySmall" | "headlineLarge" | "headlineMedium" | "headlineSmall" | "titleLarge" | "titleMedium" | "titleSmall" | "bodyLarge" | "bodyMedium" | "bodySmall" | "labelLarge" | "labelMedium" | "labelSmall";
     color?: ColorValue;
     fontSize?: number;
+    /** a text too long for its line shrinks to fit, down to this size; unset, it never shrinks. `fontSize` (or the size of `style`) is the largest it gets, so for text as big as it can be, write a big one. `maxLines` is 1 unless set. What is still too long at this size ends in an ellipsis. In a Row, add `weight={1} weightFill={false}`, or a long text leaves no room for what follows it */
+    minFontSize?: number;
     /** 400 / 500 / 600 / 700 */
     fontWeight?: "normal" | "medium" | "semibold" | "bold";
     /**
@@ -154,7 +158,7 @@ export interface TextProps extends LayoutProps {
      */
     tabularNums?: boolean;
     /**
-     * 0 = unlimited
+     * 0 = unlimited; 1 when `minFontSize` is set and this is not
      * @default 0
      */
     maxLines?: number;

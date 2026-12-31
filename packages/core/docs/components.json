@@ -4,6 +4,10 @@
             "kind": "number",
             "doc": "share of the parent's remaining main-axis space; only as a direct child of Row / Column"
         },
+        "weightFill": {
+            "kind": "boolean",
+            "doc": "false makes the `weight` share a limit instead of a size: shorter content takes only its own room, so what follows sits right after it (Compose weight(fill = false)). Default true"
+        },
         "animateSize": {
             "kind": "boolean",
             "doc": "animates its own size when its content grows or shrinks (Compose animateContentSize), at the host theme's speed, e.g. a section that expands"
@@ -313,6 +317,10 @@
                 "fontSize": {
                     "kind": "sp"
                 },
+                "minFontSize": {
+                    "kind": "sp",
+                    "doc": "a text too long for its line shrinks to fit, down to this size; unset, it never shrinks. `fontSize` (or the size of `style`) is the largest it gets, so for text as big as it can be, write a big one. `maxLines` is 1 unless set. What is still too long at this size ends in an ellipsis. In a Row, add `weight={1} weightFill={false}`, or a long text leaves no room for what follows it"
+                },
                 "fontWeight": {
                     "kind": "enum",
                     "doc": "400 / 500 / 600 / 700",
@@ -331,7 +339,7 @@
                 "maxLines": {
                     "kind": "number",
                     "default": 0,
-                    "doc": "0 = unlimited"
+                    "doc": "0 = unlimited; 1 when `minFontSize` is set and this is not"
                 },
                 "align": {
                     "kind": "enum",
@@ -365,7 +373,7 @@
             "children": false,
             "layout": true,
             "intrinsics": true,
-            "example": "import { Column, Text } from \"tinyui-core\";\nimport { linking } from \"tinyui-native\";\n\nconst LINKS: Record<string, string> = { terms: \"https://example.com/terms\", privacy: \"https://example.com/privacy\" };\n\nexport default function Example(props: { total: string }) {\n    return (\n        <Column width=\"fill\" padding={16} gap={8}>\n            <Text text=\"Order placed\" style=\"titleMedium\" />\n            <Text text={`Total ${props.total}`} style=\"bodyMedium\" color=\"onSurfaceVariant\" maxLines={1} />\n            <Text\n                markup style=\"bodySmall\"\n                text=\"By paying you accept the [Terms](terms) and the [Privacy Policy](privacy). **No refunds.**\"\n                onLinkClick={(e) => void linking.openUrl(LINKS[e.id] ?? \"https://example.com\")}\n            />\n        </Column>\n    );\n}\n"
+            "example": "import { Column, Row, Text } from \"tinyui-core\";\nimport { linking } from \"tinyui-native\";\n\nconst LINKS: Record<string, string> = { terms: \"https://example.com/terms\", privacy: \"https://example.com/privacy\" };\n\nexport default function Example(props: { total: string; balance: string }) {\n    return (\n        <Column width=\"fill\" padding={16} gap={8}>\n            <Text text=\"Order placed\" style=\"titleMedium\" />\n            <Text text={`Total ${props.total}`} style=\"bodyMedium\" color=\"onSurfaceVariant\" maxLines={1} />\n            {/* an amount is never to be cut: it shrinks, and weightFill={false} keeps the currency right after a short one and in view after a long one */}\n            <Row width=\"fill\" gap={4} align=\"end\">\n                <Text text={props.balance} style=\"headlineMedium\" minFontSize={14} weight={1} weightFill={false} />\n                <Text text=\"CNY\" />\n            </Row>\n            <Text\n                markup style=\"bodySmall\"\n                text=\"By paying you accept the [Terms](terms) and the [Privacy Policy](privacy). **No refunds.**\"\n                onLinkClick={(e) => void linking.openUrl(LINKS[e.id] ?? \"https://example.com\")}\n            />\n        </Column>\n    );\n}\n"
         },
         {
             "name": "Button",

@@ -23,7 +23,7 @@ internal fun ComponentRegistry.ColumnComponent(scope: NodeScope) {
         horizontalAlignment = when (scope.get<String>("align")) { "center" -> Alignment.CenterHorizontally; "end" -> Alignment.End; else -> Alignment.Start },
     ) {
         SpacedChildren(scope, ShowAxis.Vertical) { child ->
-            val weight = if (scroll) Modifier else weightOf(child)?.let { Modifier.weight(it) } ?: Modifier
+            val weight = if (scroll) Modifier else weightOf(child)?.let { Modifier.weight(it, fill = fillsWeight(child)) } ?: Modifier
             if (stretch != Stretch.None && stretches(child, "width")) weight.fillMaxWidth() else weight
         }
     }

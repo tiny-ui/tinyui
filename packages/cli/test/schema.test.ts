@@ -89,7 +89,7 @@ describe("component reference", () => {
         assert.deepEqual((json.components[0]!["props"] as Record<string, unknown>)["inset"], { kind: "dp", default: 8, doc: "space around the text" });
         assert.equal(json.components[0]!["example"], examples.get("acme.Field"));
         assert.ok(!("example" in json.components[1]!), "no example was given for it");
-        assert.ok("weight" in json.layoutProps);
+        assert.ok("weight" in json.layoutProps && "weightFill" in json.layoutProps);
         assert.ok(json.colorTokens.includes("primary") && json.textStyles.includes("bodyMedium"));
     });
 

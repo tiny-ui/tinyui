@@ -28,7 +28,7 @@ internal fun ComponentRegistry.RowComponent(scope: NodeScope) {
         verticalAlignment = when (scope.get<String>("align")) { "center" -> Alignment.CenterVertically; "end" -> Alignment.Bottom; else -> Alignment.Top },
     ) {
         SpacedChildren(scope, ShowAxis.Horizontal) { child ->
-            val weight = if (scroll) Modifier else weightOf(child)?.let { Modifier.weight(it) } ?: Modifier
+            val weight = if (scroll) Modifier else weightOf(child)?.let { Modifier.weight(it, fill = fillsWeight(child)) } ?: Modifier
             if (stretch != Stretch.None && stretches(child, "height")) weight.fillMaxHeight() else weight
         }
     }
