@@ -1,9 +1,15 @@
-import { BottomSheet, Box, Button, Column, Divider, Icon, Loading, observable, RadioButton, Row, Show, signal, Text, TextField } from "tinyui-core";
+import { BottomSheet, Box, Button, Column, Dialog, Divider, Icon, Loading, observable, RadioButton, Row, Show, signal, Text, TextField } from "tinyui-core";
 import { analytics, cached, clipboard, http, i18n, linking, session, storage, ui } from "tinyui-native";
 import bolt from "@material-symbols/svg-400/outlined/bolt.svg";
+import check from "@material-symbols/svg-400/outlined/check.svg";
+import chevron from "@material-symbols/svg-400/outlined/chevron_right.svg";
+import copyIcon from "@material-symbols/svg-400/outlined/content_copy.svg";
+import agent from "@material-symbols/svg-400/outlined/support_agent.svg";
 import heart from "../assets/heart.svg";
 
 type Plan = "annual" | "monthly";
+
+const SUPPORT_EMAIL = "support@example.com";
 
 /** One page per framework capability of ADR-007, with no host capability of its own (docs/native-api.md). */
 export default function Features() {
@@ -11,6 +17,7 @@ export default function Features() {
     const [count, setCount] = signal(storage.get<number>("count") ?? 0);
     const state = observable({ plan: "annual" as Plan });
     const [sheet, setSheet] = signal(false);
+    const [support, setSupport] = signal(false);
     const openedAt = Date.now();
     const time = () => i18n.formatDate(openedAt, "yyyy-MM-dd HH:mm:ss");
     const [zen] = cached("zen", () => http.get<string>("https://api.github.com/zen").then((r) => r.body));
@@ -67,6 +74,7 @@ export default function Features() {
                 <Button text={t("features.copy")} variant="outlined" onClick={() => void copy()} />
                 <Button text={t("features.sheet")} variant="outlined" onClick={() => setSheet(true)} />
             </Row>
+            <Button text={t("features.dialog")} variant="outlined" onClick={() => setSupport(true)} />
             <BottomSheet open={sheet()} onDismiss={() => setSheet(false)}>
                 {() => (
                     <Column width="fill" paddingHorizontal={24} paddingVertical={16} gap={12}>
@@ -82,6 +90,9 @@ export default function Features() {
                     </Column>
                 )}
             </BottomSheet>
+            <Dialog open={support()} onDismiss={() => setSupport(false)}>
+                {() => <Support onClose={() => setSupport(false)} />}
+            </Dialog>
             <Show when={zen() !== undefined} fallback={() => <Box padding={8}><Loading /></Box>}>
                 {() => <Text text={t("features.zen", { text: zen() ?? "" })} style="bodySmall" color="onSurfaceVariant" />}
             </Show>
@@ -96,5 +107,48 @@ function PlanRow(p: { label: string; selected: boolean; onClick: () => void }) {
             <RadioButton selected={p.selected} />
             <Text text={p.label} />
         </Row>
+    );
+}
+
+/** What a dialog of plain text cannot hold: rows to tap, and an icon that answers. A new one at every opening, so `copied` starts over. */
+function Support(props: { onClose: () => void }) {
+    const t = i18n.t;
+    const [copied, setCopied] = signal(false);
+
+    async function mail() {
+        try {
+            await linking.openUrl(`mailto:${SUPPORT_EMAIL}`);
+        } catch {
+            void ui.toast(t("features.dialog.noMail"));
+        }
+    }
+
+    async function copy() {
+        await clipboard.setText(SUPPORT_EMAIL);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+    }
+
+    return (
+        <Column width="fill" paddingVertical={24} gap={16} align="center" scroll>
+            <Icon icon={agent} tint="primary" size={40} />
+            <Text text={t("features.dialog.title")} style="headlineSmall" />
+            <Box paddingHorizontal={24}>
+                <Text text={t("features.dialog.body")} style="bodyMedium" color="onSurfaceVariant" />
+            </Box>
+            <Column width="fill">
+                <Row width="fill" align="center" paddingHorizontal={24}>
+                    <Row weight={1} paddingVertical={12} role="button" onClick={() => void mail()}>
+                        <Text text={SUPPORT_EMAIL} color="primary" />
+                    </Row>
+                    <Icon icon={copied() ? check : copyIcon} label={t(copied() ? "features.copied" : "features.dialog.copy")} onClick={() => void copy()} />
+                </Row>
+                <Row width="fill" align="center" paddingHorizontal={24} paddingVertical={12} role="button" onClick={() => { props.onClose(); void ui.toast(t("features.dialog.chat")); }}>
+                    <Text text={t("features.dialog.chat")} weight={1} />
+                    <Icon icon={chevron} tint="onSurfaceVariant" />
+                </Row>
+            </Column>
+            <Button text={t("features.dialog.close")} variant="text" onClick={props.onClose} />
+        </Column>
     );
 }

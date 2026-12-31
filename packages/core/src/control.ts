@@ -1,4 +1,4 @@
-// For / Show / Keyed / AnimatedShow / BottomSheet / PullToRefresh: docs/runtime-api.md §4; slot mechanics in node.ts.
+// For / Show / Keyed / AnimatedShow / BottomSheet / Dialog / PullToRefresh: docs/runtime-api.md §4; slot mechanics in node.ts.
 import { disposeOwner, effect, onCleanup, signal, untrack, type Owner } from "./reactive.ts";
 import { CONTROL, forward, h, ref, renderInOwner, Slot, thunk, type Children, type Node, type Props } from "./node.ts";
 import type { LayoutProps, PullToRefreshCommands } from "./generated/components.ts";
@@ -193,8 +193,37 @@ export interface BottomSheetProps<T = boolean> {
  * Closing keeps the content for the hide animation: it is disposed at the next opening or with the page.
  */
 export function BottomSheet<T>(props: BottomSheetProps<T>): Node {
+    const content = contentPerOpening("BottomSheet", props);
+    // bound whenever the page passes it, even unset at first: a later value must still reach the node (unset again: null, the host's)
+    const cap = "maxHeightFraction" in props ? { maxHeightFraction: thunk(() => props.maxHeightFraction) } : {};
+    return h("BottomSheet", { open: thunk(() => !!props.open), ...cap, onDismiss: forward(props, "onDismiss") }, content);
+}
+
+export interface DialogProps<T = boolean> {
+    /** Truthy shows the dialog, falsy takes it away. Pass the data the dialog is about to get it as a snapshot in `children`. */
+    open: T;
+    /** Fires after the user tapped the scrim or pressed back; make `open` falsy in it. */
+    onDismiss?: () => void;
+    /** Builds the content, once per opening, with the value `open` had at that moment. */
+    children: (value: Truthy<T>) => Node;
+}
+
+/**
+ * M3 dialog centred over the page, with content of the page's own (docs/components.md §3): built anew each time it
+ * opens and kept while it closes, as a `BottomSheet`'s. A plain-text question is `ui.alert` / `ui.confirm`.
+ */
+export function Dialog<T>(props: DialogProps<T>): Node {
+    const content = contentPerOpening("Dialog", props);
+    return h("Dialog", { open: thunk(() => !!props.open), onDismiss: forward(props, "onDismiss") }, content);
+}
+
+/**
+ * The content of a surface over the page: built when `open` becomes truthy or another truthy value, after disposing the
+ * one before. Going falsy disposes nothing, so the surface has something to show while it animates out.
+ */
+function contentPerOpening<T>(name: string, props: { open: T; children: (value: Truthy<T>) => Node }): Slot {
     const render = props.children;
-    if (typeof render !== "function") throw new Error("<BottomSheet> children must be a function: {() => <Content />}");
+    if (typeof render !== "function") throw new Error(`<${name}> children must be a function: {() => <Content />}`);
     const slot = new Slot();
     let current: { owner: Owner; node: number } | null = null;
     let last: unknown = undefined;
@@ -209,14 +238,12 @@ export function BottomSheet<T>(props: BottomSheetProps<T>): Node {
                 slot.remove(current.node);
                 current = null;
             }
-            current = renderInOwner(() => render(value as Truthy<T>), "<BottomSheet> children");
+            current = renderInOwner(() => render(value as Truthy<T>), `<${name}> children`);
             slot.insert(current.node, 0);
         });
     });
     onCleanup(() => { if (current) disposeOwner(current.owner); });
-    // bound whenever the page passes it, even unset at first: a later value must still reach the node (unset again: null, the host's)
-    const cap = "maxHeightFraction" in props ? { maxHeightFraction: thunk(() => props.maxHeightFraction) } : {};
-    return h("BottomSheet", { open: thunk(() => !!props.open), ...cap, onDismiss: forward(props, "onDismiss") }, slot);
+    return slot;
 }
 
 export interface PullToRefreshProps extends LayoutProps {

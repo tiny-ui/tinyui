@@ -952,6 +952,8 @@ final object app.tinyui.components.generated/BuiltinSchemas { // app.tinyui.comp
         final fun <get-CodeField>(): app.tinyui.components/ComponentSchema // app.tinyui.components.generated/BuiltinSchemas.CodeField.<get-CodeField>|<get-CodeField>(){}[0]
     final val Column // app.tinyui.components.generated/BuiltinSchemas.Column|{}Column[0]
         final fun <get-Column>(): app.tinyui.components/ComponentSchema // app.tinyui.components.generated/BuiltinSchemas.Column.<get-Column>|<get-Column>(){}[0]
+    final val Dialog // app.tinyui.components.generated/BuiltinSchemas.Dialog|{}Dialog[0]
+        final fun <get-Dialog>(): app.tinyui.components/ComponentSchema // app.tinyui.components.generated/BuiltinSchemas.Dialog.<get-Dialog>|<get-Dialog>(){}[0]
     final val Divider // app.tinyui.components.generated/BuiltinSchemas.Divider|{}Divider[0]
         final fun <get-Divider>(): app.tinyui.components/ComponentSchema // app.tinyui.components.generated/BuiltinSchemas.Divider.<get-Divider>|<get-Divider>(){}[0]
     final val Icon // app.tinyui.components.generated/BuiltinSchemas.Icon|{}Icon[0]

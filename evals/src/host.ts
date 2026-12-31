@@ -476,7 +476,7 @@ export class Page {
 }
 
 /** Nodes that float over the page and exist in the tree while closed. */
-const FLOATING = new Set(["BottomSheet", "Popover", "Menu"]);
+const FLOATING = new Set(["BottomSheet", "Dialog", "Popover", "Menu"]);
 /** Nodes whose `text` is words on screen. */
 const TEXTUAL = new Set(["Text", "Button", "Option", "Tab"]);
 

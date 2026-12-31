@@ -32,7 +32,7 @@ defineComponent("TextField", {
     events: { onChange: { text: field.string() } },
     commands: { setText: { text: field.string() }, focus: {} },
     children: false,   // 是否接受 children
-    layout: true,      // 是否接受公共布局 prop，默认 true；false 即不占父容器版面（Menu / Popover / BottomSheet / Option / BackHandler / IndexBar），Row / Column 的 gap 不计它。AnimatedShow 也是 false，但占不占、占多少看它的内容
+    layout: true,      // 是否接受公共布局 prop，默认 true；false 即不占父容器版面（Menu / Popover / BottomSheet / Dialog / Option / BackHandler / IndexBar），Row / Column 的 gap 不计它。AnimatedShow 也是 false，但占不占、占多少看它的内容
 });
 ```
 
@@ -115,7 +115,7 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 
 | 组件 | prop | 事件 | 命令 | children |
 |---|---|---|---|---|
-| `Column` / `Row` | `gap`（只隔开占版面的子节点，schema `layout: false` 的 `Menu` / `Popover` / `BottomSheet` / `Option` / `BackHandler` / `IndexBar` 不计；先扣掉全部 `gap`，剩下的空间才按 `weight` 分）、`align`（交叉轴 start / center / end / stretch）、`justify`（主轴 start / center / end / spaceBetween；spaceBetween 同样不计浮层）、`scroll`（沿主轴滚动；`padding` 在滚动内容之外，不随内容滚）；`Row` 另有 `label`（读屏念它，不念里面的内容，见下） | `onClick`、`onLongPress` | | 是 |
+| `Column` / `Row` | `gap`（只隔开占版面的子节点，schema `layout: false` 的 `Menu` / `Popover` / `BottomSheet` / `Dialog` / `Option` / `BackHandler` / `IndexBar` 不计；先扣掉全部 `gap`，剩下的空间才按 `weight` 分）、`align`（交叉轴 start / center / end / stretch）、`justify`（主轴 start / center / end / spaceBetween；spaceBetween 同样不计浮层）、`scroll`（沿主轴滚动；`padding` 在滚动内容之外，不随内容滚）；`Row` 另有 `label`（读屏念它，不念里面的内容，见下） | `onClick`、`onLongPress` | | 是 |
 | `Box` | `align`（九宫格） | `onClick`、`onLongPress` | | 是 |
 | `Text` | `text`（必填）、`style`（M3 文字样式名，§6）、`color`、`fontSize`、`fontWeight`（normal / medium / semibold / bold，即 400 / 500 / 600 / 700，2026-11-26 加 semibold；设了就覆盖 `style` 的对应字段，不设则跟 `style`）、`tabularNums`（数字等宽，见下）、`maxLines`（0 = 不限，超出省略号）、`align`、`contentTransition`（rollUp / rollDown，`text` 变化时新旧文字上下滑动，[animation.md](./animation.md) §4.1）、`markup`（设了才读 `text` 里的行内标记：`**文案**` 粗体、`[文案](id)` 链接；缺省照原样显示） | `onClick`、`onLongPress`、`onLinkClick{id}`（点了 `[文案](id)` 链接；链接只在设了 `markup` 时才有） | | |
 | `Button` | `text`、`enabled`、`variant`（filled / outlined / text） | `onClick` | | 可选：有 children 就当标签渲染、忽略 `text`（按钮内放加载指示或图标；2026-09-17 加） |
@@ -133,6 +133,7 @@ prop 类型：`string` / `number` / `boolean` / `dp` / `sp` / `color`（`#RRGGBB
 | `Icon` | `icon`（必填，`icon` 类型）、`size`（dp，默认 24）、`tint`（color，缺省跟随内容色）、`label`（读屏念的名字；紧挨文字的装饰图标不设） | `onClick` | | |
 | `Loading` | `size`（dp，默认 24）、`color`（缺省 `primary`） | | | |
 | `BottomSheet` | `open`（必填，真值即打开）、`maxHeightFraction`（number，(0, 1]，见 §6）；不接受布局 prop | `onDismiss` | | 一个函数：每次打开调用一次，返回弹层的内容 |
+| `Dialog` | `open`（必填，真值即打开）；不接受布局 prop | `onDismiss` | | 一个函数：每次打开调用一次，返回对话框的内容 |
 | `Popover` | `open`（必填）、`placement`（above / below，默认 below）、`matchAnchorWidth`；不接受布局 prop | `onDismiss`（点了弹层外面） | | 是：卡片的内容 |
 | `TopAppBar` | `title`、`backIcon`（`icon` 类型，设了才有返回按钮）、`backLabel`（返回按钮的读屏名）、`backIconSize`（dp，返回图标的尺寸；不设用图标自带的 24dp） | | | 是：右侧的操作 |
 | `BackHandler` | `enabled`（默认 true）；不接受布局 prop | `onBack` | | |
@@ -186,7 +187,7 @@ const ICONS: Record<string, string> = { quota: bolt };
 
 `Loading` 是 M3 的不定进度指示器，缺省是 M3 Expressive 的 `LoadingIndicator`，宿主可以统一换成 M3 的圆环 `CircularProgressIndicator`（§6 `TinyUIDefaults.loading`）；有进度的进度条等需求。`LoadingIndicator` 只在 CMP material3 的 alpha 线上有，库因此依赖与 CMP 同代的 material3 alpha（catalog `composeMaterial3`）。
 
-`BottomSheet` 是 M3 `ModalBottomSheet`，浮在页面之上，不占父容器的布局（2026-10-12 加，第一个需要的业务页面触发）。`open` 由页面掌握：变 true 滑入，变 false 播完收起动画再离开组合；用户下滑、点遮罩或按返回时，弹层已经自己收起，再报 `onDismiss`，页面在里面把 `open` 置回 false——不置的话它保持收起，直到 `open` 先 false 再 true。只有展开一档（内容多高就多高，不停在半屏）；宿主可以给弹层设一个占窗口高度的上限（§6 `TinyUIDefaults.bottomSheet.maxHeightFraction`），撑满的内容（`height="fill"`、长列表）让弹层停在上限处、露出上面的遮罩，比上限矮的弹层不受影响。内容的布局（内边距、标题、关闭按钮）由页面用 children 自己写。容器色与内容色归宿主（§6 `TinyUIDefaults.bottomSheet`），缺省是 M3 的。命令式的 `ui.alert` / `ui.confirm` 仍是纯文本对话框；声明式 `Dialog` 继续推迟。
+`BottomSheet` 是 M3 `ModalBottomSheet`，浮在页面之上，不占父容器的布局（2026-10-12 加，第一个需要的业务页面触发）。`open` 由页面掌握：变 true 滑入，变 false 播完收起动画再离开组合；用户下滑、点遮罩或按返回时，弹层已经自己收起，再报 `onDismiss`，页面在里面把 `open` 置回 false——不置的话它保持收起，直到 `open` 先 false 再 true。只有展开一档（内容多高就多高，不停在半屏）；宿主可以给弹层设一个占窗口高度的上限（§6 `TinyUIDefaults.bottomSheet.maxHeightFraction`），撑满的内容（`height="fill"`、长列表）让弹层停在上限处、露出上面的遮罩，比上限矮的弹层不受影响。内容的布局（内边距、标题、关闭按钮）由页面用 children 自己写。容器色与内容色归宿主（§6 `TinyUIDefaults.bottomSheet`），缺省是 M3 的。居中的对话框见下面的 `Dialog`。
 
 ```tsx
 const [open, setOpen] = signal(false);
@@ -218,6 +219,24 @@ const [account, setAccount] = signal<Account | null>(null);
 弹层一打开就要输入时，给输入框写 `autoFocus`（`TextField`、`CodeField` 都有，2026-11-12 加）：内容每次打开都是新建的，所以每次打开都会聚焦、拉起键盘，页面不用等弹层进场再发 `focus` 命令。它只认创建时的值，只在输入框第一次出现时生效一次——页面从返回栈回来不会再拉一次键盘；之后要挪焦点仍用 `focus` 命令。各家都是这两样并存：HTML `autofocus`、React Native `autoFocus`、Flutter `autofocus` 管「一出现就聚焦」，命令式的 `focus()` 管之后。
 
 内容里不要再响应式地读 `account()`，读参数 `a`。过桥的 `open` 仍是布尔，Kotlin 侧不变；`BottomSheet` 在 `tinyui-core` 里是包着同名节点的一个组件（runtime-api.md §4.4）。
+
+`Dialog` 是居中的对话框，内容由页面写（2026-12-31 加，[#175](https://github.com/tiny-ui/tinyui/issues/175) 触发：首页的「联系客服」，里面有可点的邮箱、复制按钮和跳转）。底层是 M3 `BasicAlertDialog`，也就是 Compose 官方的 `Dialog`：独立窗口、遮罩、返回键、读屏的对话框语义都是它的；框架只在里面放一层 M3 `Surface`，圆角与底色取 `AlertDialogDefaults`，所以与 `ui.alert` 长得一样、跟着宿主主题走。
+
+```tsx
+const [open, setOpen] = signal(false);
+<Dialog open={open()} onDismiss={() => setOpen(false)}>
+    {() => <Column width="fill" padding={24} gap={16} scroll>…</Column>}
+</Dialog>
+```
+
+- **与 `ui.alert` / `ui.confirm` 的分工**：一段纯文本加一两个按钮、要一个结果，用后者；内容里有别的东西才用 `Dialog`。底部滑出、内容较长的用 `BottomSheet`
+- 内容每次打开重建、数据交给 `open`、关闭后内容留到下次打开，都与 `BottomSheet` 相同（上文）
+- 点遮罩或按返回时，对话框先自己消失，再报 `onDismiss`，页面在里面把 `open` 置回 false；不置的话它不会再出现，直到 `open` 先 false 再 true。页面自己把 `open` 置回 false 不报
+- 宽度由 M3 限在 280–560dp，内容写 `width="fill"` 即撑满它；高度随内容，最高到屏幕的安全区。内容可能超过一屏时（小屏、横屏、大字号）给最外层的 `Column` 写 `scroll`，否则超出的部分看不到
+- **内边距由页面写**，M3 对话框是 24dp。框架不代加，是因为可点的行要铺满整个宽度，按下的水波纹才不会缩在中间
+- 开着时页面的 `ui.toast` 画在遮罩之上、窗口底部，关掉后还在显示的提示回到页面
+- 出现与消失的动画是系统的（Android 的窗口动画、iOS 侧 Compose 自带的），页面和宿主都不设
+- 不做：禁止点遮罩关闭、全屏对话框、标题与按钮的插槽、宿主级的 `DialogStyle`，等第一个需要的页面
 
 `Popover` 是锚在父节点上的浮动卡片（2026-10-29 加，注册流程触发：密码框聚焦时在它上方浮出规则清单，盖住上面的内容而不推开布局）。锚点就是父节点，不另设 ref：Compose `Popup` 本来就锚在调用处的父布局上，内置组件渲染 children 也不加包装。所以写法是用 `Box` 把锚元素和它包在一起；直接放进带 `gap` 的 `Column` 会锚到整列。它在组合里占一个零尺寸的位置，`Column` / `Row` 的 `gap` 与 `justify="spaceBetween"` 都不计它，开合时其他子节点不动。`placement` 是首选的一侧，那一侧放不下就翻到另一侧，两侧都放不下取空间大的一侧；水平方向与锚点起始边对齐，两个方向都不出窗口，页面滚动时跟着锚点走。`matchAnchorWidth` 让卡片与锚点同宽（输入框下的说明），不设就按内容宽（图标按钮旁的提示）。
 

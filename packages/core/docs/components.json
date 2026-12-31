@@ -706,6 +706,25 @@
             "example": "import { BottomSheet, Button, Column, signal, Text } from \"tinyui-core\";\n\nexport default function Example(props: { onDelete: () => void }) {\n    const [open, setOpen] = signal(false);\n    return (\n        <Column padding={16}>\n            <Button text=\"Delete\" variant=\"outlined\" onClick={() => setOpen(true)} />\n            {/* the content is a function: it is built anew at every opening */}\n            <BottomSheet open={open()} onDismiss={() => setOpen(false)}>\n                {() => (\n                    <Column width=\"fill\" paddingHorizontal={24} paddingVertical={16} gap={12}>\n                        <Text text=\"Delete this item?\" style=\"titleMedium\" />\n                        <Button text=\"Delete\" width=\"fill\" onClick={() => { setOpen(false); props.onDelete(); }} />\n                        <Button text=\"Cancel\" width=\"fill\" variant=\"text\" onClick={() => setOpen(false)} />\n                    </Column>\n                )}\n            </BottomSheet>\n        </Column>\n    );\n}\n"
         },
         {
+            "name": "Dialog",
+            "doc": "The node behind `Dialog`: an M3 dialog centred over the page, with content of the page's own, shown while `open`. Pages use the `Dialog` component of tinyui-core, which builds the content anew at every opening. For a plain-text question, `ui.alert` / `ui.confirm` of tinyui-native.",
+            "props": {
+                "open": {
+                    "kind": "boolean",
+                    "required": true,
+                    "doc": "true shows it, false takes it away"
+                }
+            },
+            "events": {
+                "onDismiss": {}
+            },
+            "commands": {},
+            "children": true,
+            "layout": false,
+            "intrinsics": true,
+            "example": "import { Button, Column, Dialog, signal, Text } from \"tinyui-core\";\n\nexport default function Example(props: { email: string; onChat: () => void }) {\n    const [open, setOpen] = signal(false);\n    return (\n        <Column padding={16}>\n            <Button text=\"Contact us\" variant=\"outlined\" onClick={() => setOpen(true)} />\n            {/* the content is a function: it is built anew at every opening. It brings its own padding, and scrolls when it is taller than the screen */}\n            <Dialog open={open()} onDismiss={() => setOpen(false)}>\n                {() => (\n                    <Column width=\"fill\" padding={24} gap={16} scroll>\n                        <Text text=\"Contact us\" style=\"headlineSmall\" />\n                        <Text text={props.email} color=\"onSurfaceVariant\" />\n                        <Button text=\"Chat with us\" width=\"fill\" onClick={() => { setOpen(false); props.onChat(); }} />\n                        <Button text=\"Close\" width=\"fill\" variant=\"text\" onClick={() => setOpen(false)} />\n                    </Column>\n                )}\n            </Dialog>\n        </Column>\n    );\n}\n"
+        },
+        {
             "name": "Divider",
             "doc": "M3 horizontal divider: a full-width line. Inset it with paddingHorizontal.",
             "props": {
